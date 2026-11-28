@@ -731,7 +731,7 @@
 				INFOPLIST_FILE = config/DevelopmentInfo.plist;
 				INFOPLIST_KEY_CatalogAPIBaseURL = "$(CATALOG_API_BASE_URL)";
 				INFOPLIST_KEY_FirebaseAppDelegateProxyEnabled = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing to add to your closet.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing for your closet and a full-body photo for your avatar.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -773,7 +773,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CatalogAPIBaseURL = "$(CATALOG_API_BASE_URL)";
 				INFOPLIST_KEY_FirebaseAppDelegateProxyEnabled = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing to add to your closet.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing for your closet and a full-body photo for your avatar.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -1,3 +1,23 @@
+## Avatar onboarding (November 28, 2026, branch `viz-avatar-onboarding`)
+
+After sign-in, each account sees `AvatarOnboardingView` once on each device (`dressed/Onboarding`):
+welcome, full-body photo guide (camera via `CameraCaptureView` or the photo library), review,
+generation, then a pixel-mosaic reveal adapted from Eric's `eric-avatar-exp` branch. Generation
+reuses `TryOnPipeline.prepareAvatar`, which saves the stylized avatar as the owner's current
+try-on avatar, so the Avatar tab dresses that avatar instead of `TryOnBitmap.neutralFigure()`.
+The photo stays in memory and is not saved or uploaded to Firebase. It is sent to OpenAI, and
+the guide screen says so. Skipping or finishing marks onboarding done (`UserDefaults`, per
+owner). The Avatar tab adds a change-photo button and a "No avatar yet" empty state that open
+the same flow. Debug flags: `-showAvatarOnboarding`, `-skipAvatarOnboarding` and
+`-mockAvatarCreator` (returns the neutral figure, with no API call). `-mockSignedIn` skips it.
+The app no longer generates an avatar from the neutral figure on its own (`ProfileView`,
+`GarmentBodyPartCoordinator` and `syncWornItems` wait for the owner's avatar), so a background
+job cannot overwrite the photo avatar and no credits are spent before the photo. The avatar
+prompt now asks the model to keep the person recognizable. Paid image requests are capped per
+launch (`TryOnRequestBudget`), and try-on job errors appear in a dismissible banner. No Figma
+frame exists. The production key path (server-side proxy) and a "remove avatar" action are TBD.
+Not yet built or run on a simulator.
+
 ## Try-on outfit composites (November 28, 2026)
 
 **Recommended path (implemented on client):** lazy **aligned outfit** rendering — one

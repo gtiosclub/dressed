@@ -17,9 +17,39 @@ struct ContentView: View {
                 Authentication(session: session)
 
             case .signedIn(let userId):
-                AppTabs(session: session, userId: userId)
+                SignedInRoot(session: session, userId: userId)
                     .id(userId)
             }
+        }
+    }
+}
+
+/// Shows avatar onboarding once per account on this device, then the tabs.
+private struct SignedInRoot: View {
+    @ObservedObject var session: SessionViewModel
+    let userId: String
+
+    @State private var showsOnboarding: Bool
+
+    init(session: SessionViewModel, userId: String) {
+        self.session = session
+        self.userId = userId
+        _showsOnboarding = State(initialValue: AvatarOnboardingStore.needsOnboarding(ownerId: userId))
+    }
+
+    var body: some View {
+        if showsOnboarding {
+            AvatarOnboardingView(
+                ownerId: userId,
+                creator: AvatarOnboardingStore.creator(ownerId: userId),
+                onFinish: {
+                    withAnimation(.easeOut(duration: 0.25)) { showsOnboarding = false }
+                }
+            )
+            .transition(.opacity)
+        } else {
+            AppTabs(session: session, userId: userId)
+                .transition(.opacity)
         }
     }
 }
