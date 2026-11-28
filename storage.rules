@@ -22,10 +22,10 @@ service firebase.storage {
     }
 
     // Full aligned outfit composite PNG (sorted worn item cache key); owner read/write only.
-    match /users/{uid}/outfits/{cacheKey}.png {
+    match /users/{uid}/outfits/{fileName} {
       allow read: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && cacheKey.matches('[a-f0-9]{64}')
+        && fileName.matches('[a-f0-9]{64}\\.png')
         && request.resource.size > 0
         && request.resource.size <= 12 * 1024 * 1024
         && request.resource.contentType == 'image/png';
