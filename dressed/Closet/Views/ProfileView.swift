@@ -195,7 +195,8 @@ struct ProfileView: View {
         .task {
             model.seedDefaultOutfitIfEmpty(from: items)
             GarmentBodyPartCoordinator.shared(for: username).attach(tryOn: tryOn)
-            await tryOn.begin(from: TryOnBitmap.neutralFigure())
+            // The avatar comes from the owner's photo (onboarding or the change-photo button), not the neutral figure.
+            await tryOn.reload()
             let photos = Dictionary(
                 uniqueKeysWithValues: items.compactMap { item -> (String, UIImage)? in
                     guard let photo = uiImage?(item) else { return nil }

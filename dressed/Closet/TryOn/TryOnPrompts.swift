@@ -4,6 +4,8 @@ enum TryOnPrompts {
     static func avatar() -> String {
         """
         Create one stylized 2D fashion avatar from the supplied photo.
+        Keep the person recognizable: preserve their face shape, hairstyle, hair color, skin tone and body proportions. \
+        Do not beautify, slim, age or change their apparent gender.
         The person is front-facing, full body, standing in a neutral pose, with both feet visible \
         and the arms held slightly away from the torso. Use one consistent illustration style and line weight.
         Keep a simple fitted neutral base layer so later garments can be composited on top. \
