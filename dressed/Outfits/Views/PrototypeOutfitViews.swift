@@ -109,7 +109,7 @@ struct PrototypeOutfitEditorView: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: createdCount)
-        .alert("Could not create outfit", isPresented: Binding(
+        .alert("Couldn’t create outfit", isPresented: Binding(
             get: { saveError != nil },
             set: { if !$0 { saveError = nil } }
         )) {
@@ -241,7 +241,7 @@ struct PrototypeOutfitDetailView: View {
         } message: {
             Text("Its pieces stay in your closet.")
         }
-        .alert("Could not delete outfit", isPresented: Binding(
+        .alert("Couldn’t delete outfit", isPresented: Binding(
             get: { deleteError != nil },
             set: { if !$0 { deleteError = nil } }
         )) {

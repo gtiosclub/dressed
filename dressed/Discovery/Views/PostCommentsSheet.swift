@@ -42,7 +42,7 @@ struct PostCommentsSheet: View {
                         DSEmptyState(
                             icon: "TablerMessageCircle",
                             title: "No comments yet",
-                            message: "Be the first to say something about this look."
+                            message: "Add the first one below."
                         )
                         .frame(minHeight: 360)
                     }
@@ -62,7 +62,7 @@ struct PostCommentsSheet: View {
                             .accessibilityIdentifier("comments.error")
                             .padding(.top, DSSpacing.md)
                         if !model.isRemoved {
-                            Button("Refresh comments") { Task { await model.load() } }
+                            Button("Refresh Comments") { Task { await model.load() } }
                                 .buttonStyle(.ds(.secondary))
                                 .disabled(model.isLoading || model.isSending)
                                 .padding(.top, DSSpacing.sm)
@@ -131,7 +131,7 @@ struct PostCommentsSheet: View {
                             Task { await model.delete(commentId: comment.id) }
                         }
                     } else if moderationEnabled {
-                        Button("Report comment") {
+                        Button("Report Comment") {
                             Task {
                                 _ = await moderation.report(
                                     targetType: .comment,
@@ -141,7 +141,7 @@ struct PostCommentsSheet: View {
                                 )
                             }
                         }
-                        Button("Block user", role: .destructive) {
+                        Button("Block User", role: .destructive) {
                             Task { await moderation.block(userId: comment.authorId) }
                         }
                     }
@@ -169,7 +169,7 @@ struct PostCommentsSheet: View {
                     if model.isSending {
                         ProgressView().tint(.white)
                     } else if model.hasPendingSubmission {
-                        Text("Retry")
+                        Text("Try Again")
                     } else {
                         DSIcon("TablerArrowUp", size: 24)
                     }

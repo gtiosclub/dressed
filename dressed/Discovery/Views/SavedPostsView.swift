@@ -26,7 +26,7 @@ struct SavedPostsView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("savedPosts.loading")
         } else if !model.state.hasLoaded {
-            FeedStatusView(status: .error(message: "Couldn't load your saved posts."), onRetry: retry)
+            FeedStatusView(status: .error(message: "Couldn’t load your saved posts."), onRetry: retry)
         } else {
             // The banner scrolls with the grid. Placed above the scroll view, it hides the large title.
             ScrollView {
@@ -50,10 +50,10 @@ struct SavedPostsView: View {
         HStack(spacing: 10) {
             DSIcon("TablerAlertTriangle", size: 20)
                 .accessibilityHidden(true)
-            Text("Couldn't refresh. Showing your last saved posts.")
+            Text("Couldn’t refresh. Showing your last saved posts.")
                 .font(.footnote)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Retry", action: retry)
+            Button("Try Again", action: retry)
                 .buttonStyle(.bordered)
                 .tint(.primary)
                 .accessibilityIdentifier("savedPosts.retry")
@@ -79,7 +79,7 @@ struct SavedPostsView: View {
     }
 }
 
-#Preview("Couldn't load") {
+#Preview("Couldn’t load") {
     NavigationStack {
         SavedPostsView(model: SavedPostsViewModel(
             ownerId: "preview_user",

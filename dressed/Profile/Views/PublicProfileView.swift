@@ -135,15 +135,15 @@ struct AuthorProfileView: View {
             DSBackHeader(title: userProfiles.displayName(for: authorId), onBack: { dismiss() }) {
                 if !isOwnProfile {
                     DSMoreMenu(accessibilityLabel: "More options") {
-                        Button("Report user") {
+                        Button("Report User") {
                             isReportingUser = true
                         }
                         if isBlocked {
-                            Button("Unblock user") {
+                            Button("Unblock User") {
                                 Task { await moderation.unblock(userId: authorId) }
                             }
                         } else {
-                            Button("Block user", role: .destructive) {
+                            Button("Block User", role: .destructive) {
                                 confirmingBlock = true
                             }
                         }
@@ -202,7 +202,7 @@ struct AuthorProfileView: View {
             isPresented: $confirmingBlock,
             titleVisibility: .visible
         ) {
-            Button("Block user", role: .destructive) {
+            Button("Block User", role: .destructive) {
                 Task {
                     await moderation.block(userId: authorId)
                     if moderation.isBlocked(authorId), follows.isFollowing(authorId) {
@@ -212,7 +212,7 @@ struct AuthorProfileView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("You won't see their posts in your feed.")
+            Text("You won’t see their posts or comments.")
         }
         .sheet(isPresented: $isReportingUser) {
             ReportUserSheet(
@@ -252,7 +252,7 @@ struct AuthorProfileView: View {
                 icon: "TablerEyeOff",
                 title: "User blocked",
                 message: "You blocked this account. Unblock them to see their posts.",
-                actionTitle: "Unblock user"
+                actionTitle: "Unblock User"
             ) {
                 Task { await moderation.unblock(userId: authorId) }
             }
@@ -413,7 +413,7 @@ private struct ReportUserSheet: View {
         if succeeded {
             dismiss()
         } else {
-            errorMessage = moderation.errorMessage ?? "Could not submit report. Please try again."
+            errorMessage = moderation.errorMessage ?? "Couldn’t submit report. Please try again."
         }
     }
 }

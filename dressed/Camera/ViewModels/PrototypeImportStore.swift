@@ -24,7 +24,7 @@ nonisolated enum PrototypeImportError: LocalizedError {
         case .emptyName: "Enter a name before saving."
         case .invalidIdentifier: "This import has an invalid identifier. Choose the image again."
         case .missingItem: "This piece is no longer in your closet."
-        case .couldNotRemovePhoto: "Could not remove the private photo. Please try again."
+        case .couldNotRemovePhoto: "Couldn’t remove the private photo. Please try again."
         }
     }
 }
@@ -36,6 +36,8 @@ final class PrototypeClosetStore: ObservableObject {
 
     private let ownerId: String
     private let directory: URL
+    /// Decoded piece photos, so scrolling does not read and decode the same file on every redraw.
+    private let imageCache = NSCache<NSString, UIImage>()
 
     init(ownerId: String) {
         self.ownerId = ownerId
@@ -59,14 +61,19 @@ final class PrototypeClosetStore: ObservableObject {
                 .sorted { $0.createdAt > $1.createdAt }
             error = nil
         } catch {
-            self.error = "Could not load your saved pieces: \(error.localizedDescription)"
+            self.error = "Couldn’t load your saved pieces: \(error.localizedDescription)"
         }
     }
 
     func image(for item: ClothingItem) -> UIImage? {
         guard item.ownerId == ownerId,
               item.imagePath == "images/\(item.id).jpg" || item.imagePath == "images/\(item.id).png" else { return nil }
-        return UIImage(contentsOfFile: directory.appendingPathComponent(item.imagePath).path)
+        if let cached = imageCache.object(forKey: item.imagePath as NSString) { return cached }
+        let path = directory.appendingPathComponent(item.imagePath).path
+        guard let loaded = UIImage(contentsOfFile: path) else { return nil }
+        let image = loaded.preparingForDisplay() ?? loaded
+        imageCache.setObject(image, forKey: item.imagePath as NSString)
+        return image
     }
 
     func item(id: String) -> ClothingItem? {
@@ -107,11 +114,13 @@ final class PrototypeClosetStore: ObservableObject {
         let previousImage = fileManager.fileExists(atPath: imageURL.path)
             ? try Data(contentsOf: imageURL) : nil
         try encoded.write(to: imageURL, options: .atomic)
+        imageCache.removeObject(forKey: imagePath as NSString)
         do {
             try persist(updated)
             items = updated
             error = nil
         } catch {
+            imageCache.removeObject(forKey: imagePath as NSString)
             if let previousImage {
                 try previousImage.write(to: imageURL, options: .atomic)
             } else {
@@ -154,6 +163,7 @@ final class PrototypeClosetStore: ObservableObject {
             throw error
         }
         items = updated
+        imageCache.removeObject(forKey: item.imagePath as NSString)
         #if !RECOGNITION_LAB
         GarmentPresetStore.remove(for: id)
         #endif

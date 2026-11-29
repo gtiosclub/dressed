@@ -26,7 +26,7 @@ enum ProductLinkError: LocalizedError {
         switch self {
         case .invalidURL: "Enter a public HTTPS product link."
         case .emptyName: "Enter a product name before saving."
-        case .unavailableStorage: "Could not save this link on this device. Please try again."
+        case .unavailableStorage: "Couldn’t save this link on this device. Please try again."
         }
     }
 }

@@ -10,7 +10,7 @@ struct DSPageIndicator: View {
             ForEach(0..<count, id: \.self) { index in
                 let distance = abs(index - current)
                 Circle()
-                    .fill(DSColor.brand.opacity(max(0.1, 1 - Double(distance) * 0.15)))
+                    .fill(DSColor.iconMuted.opacity(max(0.1, 1 - Double(distance) * 0.15)))
                     .frame(width: distance == 0 ? 12 : 8, height: distance == 0 ? 12 : 8)
             }
         }

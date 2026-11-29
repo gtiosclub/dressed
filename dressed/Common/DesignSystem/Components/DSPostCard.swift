@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Friends feed card: handle and date, outfit photo, shop button, caption, comment and like counts.
+// Friends feed card (`922:1100`): handle and date, outfit photo, shop button, caption, comment and like counts.
 // Presentational only; the parent owns liking, comments and the shop sheet.
 struct DSPostCard<Photo: View>: View {
     let handle: String
@@ -23,12 +23,17 @@ struct DSPostCard<Photo: View>: View {
     var onRetryLike: (() -> Void)? = nil
     var onAuthorTap: (() -> Void)? = nil
     var isOwnPost = false
+    /// False for cards waiting behind the front one, which are drawn without a shadow.
+    var isFront = true
+    /// Width over height of the photo; nil lets the photo fill the height the parent proposes.
+    var photoAspectRatio: CGFloat? = 361 / 475
     var onDelete: (() -> Void)? = nil
     var onReport: (() -> Void)? = nil
     var onBlockAuthor: (() -> Void)? = nil
     @ViewBuilder let photo: () -> Photo
 
     @State private var isCaptionExpanded = false
+    @State private var isShowingOptions = false
 
     private var commentDisplayText: String {
         commentCountText ?? "\(commentCount)"
@@ -64,34 +69,43 @@ struct DSPostCard<Photo: View>: View {
                 Spacer(minLength: 0)
 
                 if hasMenuActions {
-                    DSMoreMenu(accessibilityLabel: "Post options") {
+                    // A plain button and dialog: the Friends rail's shader cannot draw a `Menu`.
+                    Button { isShowingOptions = true } label: {
+                        DSIcon("TablerDots", size: 24)
+                            .foregroundStyle(DSColor.iconMuted)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Post options")
+                    .confirmationDialog("Post options", isPresented: $isShowingOptions) {
                         if isOwnPost {
                             if let onDelete {
-                                Button("Delete post", role: .destructive, action: onDelete)
+                                Button("Delete Post", role: .destructive, action: onDelete)
                             }
                         } else {
                             if let onReport {
-                                Button("Report post", action: onReport)
+                                Button("Report Post", action: onReport)
                             }
                             if let onBlockAuthor {
-                                Button("Block user", role: .destructive, action: onBlockAuthor)
+                                Button("Block User", role: .destructive, action: onBlockAuthor)
                             }
                         }
                     }
                 }
             }
-            .padding(.leading, 18)
-            .padding(.trailing, hasMenuActions ? DSSpacing.sm : 18)
+            .padding(.leading, DSSpacing.lg)
+            .padding(.trailing, hasMenuActions ? DSSpacing.xs : DSSpacing.lg)
             .frame(height: 56)
 
             // Overlay keeps a scaledToFill photo from widening the card.
             Color.clear
-                .aspectRatio(4 / 5, contentMode: .fit)
+                .optionalAspectRatio(photoAspectRatio)
                 .overlay { photo() }
                 .clipShape(RoundedRectangle(cornerRadius: DSRadius.xs))
                 .overlay(alignment: .bottomTrailing) {
                     Button(action: onShop) {
-                        Image("TablerBuildingStore").resizable().frame(width: 24, height: 24)
+                        Image("TablerShoppingBagQuestion").resizable().frame(width: 24, height: 24)
                     }
                     .buttonStyle(.ds(.glass))
                     .accessibilityLabel("Shop this look")
@@ -128,7 +142,8 @@ struct DSPostCard<Photo: View>: View {
             .buttonStyle(.plain)
             .font(DSFont.bodyEmphasis)
             .foregroundStyle(DSColor.textPrimary)
-            .padding(.horizontal, 18)
+            .padding(.leading, DSSpacing.lg)
+            .padding(.trailing, DSSpacing.md)
             .padding(.vertical, isCaptionExpanded ? DSSpacing.sm : 0)
             .frame(minHeight: 56)
 
@@ -140,22 +155,18 @@ struct DSPostCard<Photo: View>: View {
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if let onRetryLike {
-                        Button("Retry", action: onRetryLike)
+                        Button("Try Again", action: onRetryLike)
                             .buttonStyle(.ds(.text))
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, DSSpacing.md)
                 .padding(.bottom, DSSpacing.sm)
             }
         }
         .background {
             RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
                 .fill(DSColor.background)
-                .overlay(
-                    RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
-                        .stroke(DSColor.brand.opacity(0.5), lineWidth: 0.5)
-                )
-                .dsShadow(.brandGlow)
+                .dsShadow(isFront ? .postCard : .none)
         }
     }
 
@@ -170,6 +181,15 @@ struct DSPostCard<Photo: View>: View {
 }
 
 private extension View {
+    @ViewBuilder
+    func optionalAspectRatio(_ ratio: CGFloat?) -> some View {
+        if let ratio {
+            aspectRatio(ratio, contentMode: .fit)
+        } else {
+            self
+        }
+    }
+
     @ViewBuilder
     func optionalAccessibilityIdentifier(_ id: String?) -> some View {
         if let id {

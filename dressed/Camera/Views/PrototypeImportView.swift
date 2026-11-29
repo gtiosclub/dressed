@@ -59,7 +59,7 @@ struct PrototypeImportView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Product links go to Wishlist after review; they do not become owned closet pieces.")
+            Text("You’ll review it before it’s saved to your Wishlist.")
         }
         .onChange(of: selectedPhoto) { _, photo in
             photoLoadingTask?.cancel()
@@ -82,7 +82,7 @@ struct PrototypeImportView: View {
                                       productURLText = ""
                                   })
         }
-        .alert("Could not import image", isPresented: Binding(
+        .alert("Couldn’t import image", isPresented: Binding(
             get: { importError != nil },
             set: { if !$0 { importError = nil } }
         )) {
@@ -412,7 +412,7 @@ struct ImportReviewView: View {
                             .foregroundStyle(.secondary)
                         Button("Try Recognition Again") { retryRecognition() }
                     case .failed:
-                        Text("Could not analyze photo automatically. Select a preset above.")
+                        Text("Couldn’t analyze photo automatically. Select a preset above.")
                             .foregroundStyle(.secondary)
                         Button("Try Recognition Again") { retryRecognition() }
                     case .manual:
@@ -630,7 +630,7 @@ struct ImportReviewView: View {
                 return
             } catch {
                 recognitionState = .failed
-                detectionMessage = "Could not find pieces automatically. You can enter one manually below."
+                detectionMessage = "Couldn’t find pieces automatically. You can enter one manually below."
             }
         }
     }

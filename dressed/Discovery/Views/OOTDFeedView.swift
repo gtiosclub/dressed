@@ -637,7 +637,10 @@ struct PostArtwork: View {
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
                 } else if model.isLoading {
-                    ProgressView("Loading outfit…")
+                    // Plain text: the Friends rail's shader cannot draw the UIKit-backed `ProgressView`.
+                    Text("Loading outfit…")
+                        .font(DSFont.search)
+                        .foregroundStyle(DSColor.textMuted)
                 } else {
                     VStack(spacing: DSSpacing.sm) {
                         DSIcon("TablerPhoto", size: 24)

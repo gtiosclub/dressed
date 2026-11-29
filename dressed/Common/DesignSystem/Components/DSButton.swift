@@ -63,7 +63,7 @@ extension ButtonStyle where Self == DSButtonStyle {
             Button("Skip") {}
                 .buttonStyle(.ds(.glass, width: 81))
             Button {} label: {
-                Image("TablerBuildingStore").resizable().frame(width: 24, height: 24)
+                Image("TablerShoppingBagQuestion").resizable().frame(width: 24, height: 24)
             }
             .buttonStyle(.ds(.glass))
             .accessibilityLabel("Shop")

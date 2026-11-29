@@ -111,7 +111,7 @@ final class PostComposerModel: ObservableObject {
             try selectPhoto(image)
         } catch {
             guard photoRequest == request, !Task.isCancelled else { return }
-            self.error = "Could not open that photo. Please choose another."
+            self.error = "Couldn’t open that photo. Please choose another."
         }
     }
 
@@ -135,7 +135,7 @@ final class PostComposerModel: ObservableObject {
         let ids = outfit.placements.sorted { $0.layer < $1.layer }.map(\.itemId)
         guard !ids.isEmpty, ids.count <= 10, Set(ids).count == ids.count,
               ids.allSatisfy({ id in items.contains { $0.id == id } }) else {
-            error = "This outfit contains missing pieces or too many items. Edit it in My Closet first."
+            error = "This outfit contains missing pieces or more than 10 pieces. Edit it in My Closet first."
             return
         }
         selectedIds = ids
@@ -162,7 +162,7 @@ final class PostComposerModel: ObservableObject {
             guard let pendingDraft else { return }
             try await onShare(pendingDraft)
         } catch is CancellationError {
-            error = "Sharing was cancelled. Retry to check whether it was saved."
+            error = "Sharing was cancelled. Try again to check whether your post was saved."
         } catch {
             self.error = error.localizedDescription
         }

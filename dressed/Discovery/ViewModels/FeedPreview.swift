@@ -55,7 +55,7 @@ struct FeedPreview: View {
                     Text(message)
                         .foregroundStyle(.red)
 
-                    Button("Retry") {
+                    Button("Try Again") {
                         Task { await model.retry() }
                     }
                     .buttonStyle(.borderedProminent)

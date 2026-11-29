@@ -16,6 +16,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     @StateObject private var model: ChronologicalFeedModel
     @Binding private var section: Int
     @State private var nearBottom = false
+    @State private var frontFriendPostID: String?
     @State private var pageTask: Task<Void, Never>?
     @State private var itemsPost: Post?
     @State private var previewItemsPost: Post?
@@ -184,8 +185,12 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             && follows.hasLoadedFollowing
     }
 
+    private var frontFriendIndex: Int {
+        friendsPosts.firstIndex { $0.id == frontFriendPostID } ?? 0
+    }
+
     var body: some View {
-        VStack(spacing: 0) {
+        GeometryReader { viewport in
             ScrollView {
                 LazyVStack(spacing: DSSpacing.lg) {
                     if section == 0 {
@@ -217,14 +222,15 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                             message: "Follow people from For You to see their outfits here."
                         )
                         .padding(.top, DSSpacing.lg)
-                    } else {
-                        ForEach(friendsPosts) { post in
-                            friendCard(post)
-                        }
+                        .padding(.horizontal, DSSpacing.lg)
+                    } else if !friendsPosts.isEmpty {
+                        friendsRail(viewport: viewport.size)
                     }
                     footer
+                        .padding(.horizontal, section == 0 ? 0 : DSSpacing.lg)
                 }
-                .padding(.horizontal, DSSpacing.lg)
+                // The Friends rail spans the screen and sets its own margins.
+                .padding(.horizontal, section == 0 ? DSSpacing.lg : 0)
                 .padding(.top, DSSpacing.md)
                 .padding(.bottom, section == 0 ? DSFloatingSearchButton.height + 2 * DSSpacing.lg : DSSpacing.lg)
             }
@@ -275,6 +281,9 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             }
         }
         .onAppear { loadNextPageIfNeeded() }
+        // The Friends rail pages sideways, so vertical scrolling alone cannot request more posts.
+        .onChange(of: frontFriendPostID) { loadNextPageIfNeeded() }
+        .onChange(of: model.isLoading) { loadNextPageIfNeeded() }
         .onDisappear { pageTask?.cancel() }
         .navigationDestination(isPresented: $showingCreate) {
             OOTDCreatePostView(canShare: canSharePreview || (publisher != nil && authorId != nil), isDemo: canSharePreview, source: compositionSource) { draft in
@@ -287,6 +296,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                 FirebasePublishedPostImageLoader.cache(draft: draft, post: post)
                 previewPosts.removeAll { $0.id == post.id }
                 previewPosts.insert(post, at: 0)
+                frontFriendPostID = post.id
                 section = 1
                 showingCreate = false
             }
@@ -324,7 +334,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                             blockAuthor: $previewAuthorPendingBlock
                         )
                     )
-                    .navigationTitle("Outfit preview")
+                    .navigationTitle("Outfit Preview")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -367,19 +377,19 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                     .font(DSFont.body)
                     .foregroundStyle(DSColor.textMuted)
                     .multilineTextAlignment(.center)
-                Button("Retry") { Task { await model.retry() } }
+                Button("Try Again") { Task { await model.retry() } }
                     .buttonStyle(.ds(.primary))
                     .accessibilityIdentifier("infinite.retry")
             }
             .padding(DSSpacing.lg)
-        } else if showFriendsEmptyState {
+        } else if showFriendsEmptyState || (section == 1 && frontFriendIndex < friendsPosts.count - 1) {
             EmptyView()
         } else if model.hasLoaded && !model.hasMore {
             if remainingPosts.isEmpty && visiblePreviewPosts.isEmpty {
                 DSEmptyState(
                     icon: "TablerHanger2",
                     title: "No outfits yet",
-                    message: "Share your first look or check back soon."
+                    message: "Post an outfit or check back later."
                 )
                 .accessibilityIdentifier("infinite.end")
             } else {
@@ -423,11 +433,21 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     }
 
     private func loadNextPageIfNeeded() {
-        guard nearBottom, model.hasMore, !model.isLoading, model.errorMessage == nil else { return }
+        let wantsMore = section == 0 ? nearBottom : frontFriendIndex >= friendsPosts.count - 3
+        guard wantsMore, model.hasMore, !model.isLoading, model.errorMessage == nil else { return }
         pageTask = Task { @MainActor in await model.loadMore() }
     }
 
-    private func friendCard(_ post: Post, inPreview: Bool = false) -> some View {
+    /// Friends posts as a swipeable closet rail.
+    private func friendsRail(viewport: CGSize) -> some View {
+        // Fill the screen apart from the padding above and below the rail.
+        let height = max(420, viewport.height - 3 * DSSpacing.lg)
+        return ClosetRail(items: friendsPosts, currentID: $frontFriendPostID, width: viewport.width, height: height) { post, isFront in
+            friendCard(post, isFront: isFront)
+        }
+    }
+
+    private func friendCard(_ post: Post, inPreview: Bool = false, isFront: Bool = true) -> some View {
         let like = postLikes.state(for: post)
         let commentCount = commentCounts[post.id] ?? 0
         let isOwnPost = authorId != nil && post.authorId == authorId
@@ -459,6 +479,8 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                 }
             },
             isOwnPost: isOwnPost,
+            isFront: isFront,
+            photoAspectRatio: inPreview ? 361 / 475 : nil,
             onDelete: isOwnPost ? {
                 if inPreview { previewPostPendingDelete = post } else { postPendingDelete = post }
             } : nil,
@@ -583,7 +605,7 @@ private struct PostActionDialogsModifier: ViewModifier {
                 titleVisibility: .visible,
                 presenting: deletePost
             ) { post in
-                Button("Delete post", role: .destructive) {
+                Button("Delete Post", role: .destructive) {
                     deletePost = nil
                     onConfirmDelete(post)
                 }
@@ -623,7 +645,7 @@ private struct PostActionDialogsModifier: ViewModifier {
                 titleVisibility: .visible,
                 presenting: blockAuthor
             ) { targetUserId in
-                Button("Block user", role: .destructive) {
+                Button("Block User", role: .destructive) {
                     blockAuthor = nil
                     onConfirmBlock(targetUserId)
                 }
@@ -631,7 +653,7 @@ private struct PostActionDialogsModifier: ViewModifier {
                     blockAuthor = nil
                 }
             } message: { _ in
-                Text("You will no longer see posts or comments from this user.")
+                Text("You won’t see their posts or comments.")
             }
     }
 }

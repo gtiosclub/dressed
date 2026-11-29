@@ -15,7 +15,7 @@ The Figma file has no published variables, so token values were read from the fr
 | `DSSpacing` | 2, 4, 8, 12, 20 pt |
 | `DSRadius` | 5, 8, 12 (crop frame), 16, 26 pt |
 | `DSFont` | 16 regular/medium, 14 medium button, 13 medium search, 20 nav title, 11 badge, 10 tab and field label |
-| `DSShadow` | raised, floating, card, brand glow, selected tile glow, selected row, and inner shadows (`pressedInner`, `recessedInner`) |
+| `DSShadow` | raised, floating, card, selected tile glow, selected row, and inner shadows (`pressedInner`, `recessedInner`) |
 
 ### Raised and pressed controls
 
@@ -56,7 +56,7 @@ shows every component on one screen: preview it, or launch a Debug build with
 | Component | Mockup use |
 | --- | --- |
 | `DSChip` | Closet category pills; with `icon: "TablerX"`, removable filter chips (Discovery styles); `style: .flat` is the black/grey filter row on Create Outfit |
-| `DSSegmentedControl` | For You / Friends switch; the thumb springs with a bounce and a selection haptic |
+| `DSSegmentedControl` | For You / Friends switch; the thumb stretches, springs and squashes inside the track, with a selection haptic |
 | `DSCircleButton` | Profile initial, new-post plus |
 | `DSTile` | Closet item and For You photo grid tiles; `isHighlighted` is the purple outline on the newest piece, `isChecked` adds the Create Outfit select circle |
 | `DSBadge` | "New" on closet tiles, "3 of 3" counter on the share photo |
@@ -65,7 +65,7 @@ shows every component on one screen: preview it, or launch a Debug build with
 | `DSItemRow` | Piece row with bordered thumbnail and "more" dots: outfit detail, import |
 | `DSFloatingActionButton` | Purple 56 pt new-outfit button beside the floating search pill |
 | `DSBackHeader` | Chevron and 20 pt title for pushed screens (Outfit Name, Select Items) |
-| `DSLabeledField` | Outline text field with small label (Outfit Name) |
+| `DSLabeledField` | Outline text field with small label (Outfit Name, sign-in email and password; `isSecure` for passwords) |
 | `DSSearchSheet` | Search mode: dimming scrim, white close button, suggestion sheet, pill field. Discovery presents it over the whole screen (`DiscoverySearchOverlay`) |
 | `DSCloseButton`, `DSCloseIcon` | The camera's 50 pt glass close control: camera, piece review and its search sheet |
 | `DSSearchField` | Bordered floating pill search field used by `DSSearchSheet` and the review search |
@@ -73,7 +73,7 @@ shows every component on one screen: preview it, or launch a Debug build with
 | `DSFloatingSearchButton` | "Search Your Closet" / "Search Styles" pinned above the tab bar; opens search mode. Pad scroll content by `DSFloatingSearchButton.height` |
 | `DSButtonStyle` (`.ds(.primary/.secondary/.glass/.text)`) | Search, Back, Skip, Next, shop, close, full-width Import / Create Outfit (put `.frame(maxWidth: .infinity)` on the label, inside the `Button`, not on the button), Find More (`.text`) |
 | `DSPostCard` | Friends feed card |
-| `DSPageIndicator` | Friends carousel dots |
+| `DSPageIndicator` | Carousel dots (in the gallery only; the Friends rail has none) |
 | `DSCandidateRow` | Share-to-Dressed product rows; `isSelected` adds the purple outline |
 | `DSThumbnailSlot`, `DSCropFrame` | Share flow queued pieces and detection frame (`color:` white, or brand once a candidate is selected) |
 | `DSTabBar` | Bottom navigation: Closet, Discovery, Avatar, Camera |
@@ -92,7 +92,17 @@ Components are presentational: callers own state, data and actions.
 
 | My profile (`MyProfileView`) | none yet | Opened from the Discovery header's initial circle (`DSCircleButton(.initial)`, first letter of the account name). `DSBackHeader`, `ProfileHeader` with an initial avatar and closet summary, Posts / Followers / Following row, a 3-column grid of the user's posts, and Sign Out (`.ds(.secondary)` with a confirmation). No Figma frame exists; the name comes from the Firebase account (display name, else the email before "@") until a UserProfile service exists. Followers and Following show "–" placeholders, and posts are filtered from the 20 most recent until `PostFunctions` has an author query. |
 
+The asset-catalog `AccentColor` matches `DSColor.brand`, so system controls (alerts, links, toggles, form buttons) are purple instead of blue.
+
+Sign-in (`Authentication`) uses `DSLabeledField`. It has no Figma frame.
+
 Other feature views still use their own styling.
+
+## Copy
+
+- Titles, buttons and menu actions use Title Case; messages are sentences.
+- A closet entry is a "piece". The Figma string "Select Items" is the exception.
+- Failures start with "Couldn’t"; the retry button says "Try Again".
 
 ## Navigation
 
@@ -149,6 +159,11 @@ below it compile but were not compared to their frames.
 
 ## Open items
 
+- The closet chip row sits on a solid white bar so the grid does not show through it (product decision, November 28).
+- The app icon uses a darker purple gradient (November 28).
+- The post card's outfit details button uses Tabler `shopping-bag-question` (product decision, November 28) in place of the frame's store icon.
+- The Friends feed is a horizontal stack of `DSPostCard`s (`ClosetRail`, `Drape.metal`) that follows frame `922:1100`, with these product decisions from November 28: no page dots, no purple outline or shadow on the waiting cards, and a swing and fabric ripple while swiping (off with Reduce Motion). The post menu is a button and dialog because the shader cannot draw a `Menu`. Building the shader needs Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`).
+- `DSColor.brand` text on white (system links and form buttons) is about 3:1 contrast, below 4.5:1 for small text. A darker text accent is TBD.
 - Raised chips and the segment thumb have a thin white edge (and a faint inner highlight) in `915:526` and `915:933` that the app does not draw.
 - Closet screens are migrated except `PrototypeItemDetailView` (Form layout) and the Wishlist list. Camera and shared-image review follow `777:6352`, `1012:282` and `1253:449`; the multi-photo import review still uses its own styling. Deviations: those frames have no close control, so review places the camera's `DSCloseButton` over the top-left corner (it discards the photo); the outfit name field was dropped to match the import frame (outfits save as "Shared outfit"); a piece with no catalog match shows one "Your photo" row.
 - Create Outfit drops the old drag-and-resize arranger: pieces are placed automatically. The Figma filter row starts with "Outfits"; this uses "All" instead because there is nothing to pick from an outfit. Outfit detail keeps a "Try On Outfit" button that is not in the frame. The camera screen uses `DSCameraControls`.

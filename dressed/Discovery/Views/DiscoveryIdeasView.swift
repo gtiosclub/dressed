@@ -137,7 +137,7 @@ struct DiscoveryIdeasView: View {
             } description: {
                 Text(message)
             } actions: {
-                Button("Retry", action: search)
+                Button("Try Again", action: search)
             }
         case .loaded(let products):
             let visible = products.filter(matchesStyles)
@@ -344,7 +344,7 @@ struct DiscoveryIdeaDetailView: View {
             }
             .padding(DSSpacing.lg)
         }
-        .navigationTitle("Retail product")
+        .navigationTitle("Product")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }

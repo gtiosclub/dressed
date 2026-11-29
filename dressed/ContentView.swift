@@ -11,7 +11,7 @@ struct ContentView: View {
         Group {
             switch session.state {
             case .checking:
-                ProgressView("Checking your session…")
+                ProgressView("Signing you in…")
 
             case .signedOut:
                 Authentication(session: session)
@@ -320,7 +320,12 @@ private struct AppTabs: View {
         .animation(.easeOut(duration: 0.2), value: isSearchingDiscovery)
         .animation(.easeOut(duration: 0.2), value: isSearchingCloset)
         #if DEBUG
-        .task { DemoClosetSeeder.seedIfNeeded(closet: closet, outfits: outfits) }
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("-seedClosetFixture") {
+                try? ClosetFixture.seed(into: closet)
+            }
+            DemoClosetSeeder.seedIfNeeded(closet: closet, outfits: outfits)
+        }
         #endif
         .task {
             await userProfiles.ensureOwnProfile(userId: userId, accountName: session.accountName)
@@ -340,7 +345,7 @@ private struct AppTabs: View {
         // MARK: - Sign Out Error
 
         .alert(
-            "Could not sign out",
+            "Couldn’t sign out",
             isPresented: Binding(
                 get: { signOutError != nil },
                 set: {

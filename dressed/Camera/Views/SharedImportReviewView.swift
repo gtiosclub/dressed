@@ -77,7 +77,7 @@ struct SharedImportReviewView: View {
                 } else if let errorMessage {
                     VStack(spacing: DSSpacing.md) {
                         Text(errorMessage).font(DSFont.body).foregroundStyle(DSColor.textMuted)
-                        Button("Retry", action: loadDraft).buttonStyle(.ds(.secondary))
+                        Button("Try Again", action: loadDraft).buttonStyle(.ds(.secondary))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -505,7 +505,7 @@ struct SharedImportReviewView: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 mutateDraft { $0.status = .review }
-                errorMessage = "Could not recognize pieces. Use Find More to add them yourself, or try again."
+                errorMessage = "Couldn’t recognize pieces. Use Find More to add them yourself, or try again."
             }
         }
     }

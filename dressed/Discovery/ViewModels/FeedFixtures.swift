@@ -17,7 +17,7 @@ final class FeedFixtures {
         var errorDescription: String? {
             switch self {
             case .unavailable:
-                return "Could not load more posts. Please retry."
+                return "Couldn’t load more posts. Try again."
             case .invalidCursor:
                 return "Unknown fixture page."
             }

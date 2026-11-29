@@ -19,8 +19,8 @@ struct PublishedOutfitDetailsView: View {
                     if post.outfitSnapshot.items.isEmpty {
                         DSEmptyState(
                             icon: "TablerHanger2",
-                            title: "No outfit items",
-                            message: "No outfit items were attached to this post."
+                            title: "No pieces tagged",
+                            message: "This post doesn’t list any pieces."
                         )
                     }
                     ForEach(Array(post.outfitSnapshot.items.enumerated()), id: \.offset) { _, item in
@@ -44,7 +44,7 @@ struct PublishedOutfitDetailsView: View {
             }
             .background(DSColor.background)
             .foregroundStyle(DSColor.textPrimary)
-            .navigationTitle("Outfit details")
+            .navigationTitle("Outfit Details")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
