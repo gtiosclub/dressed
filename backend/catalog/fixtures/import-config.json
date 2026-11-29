@@ -1,0 +1,7 @@
+{
+  "allowedHosts": [],
+  "intervalSeconds": 86400,
+  "monthlyRequestLimit": 10,
+  "detailsPerQuery": 1,
+  "queries": ["fixture baggy jeans", "fixture empty search"]
+}
