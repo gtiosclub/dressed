@@ -4,9 +4,9 @@ The iOS app keeps **Firestore + Firebase Storage** as the outfit cache (`outfitC
 
 ## Flow
 
-1. `ClosetCloudSync` uploads JPEG + Firestore item.
+1. `ClosetCloudSync` uploads the closet JPEG to ImgBB (when `IMGBB_API_KEY` is set), stores the HTTPS URL in Firestore `imagePath`, then saves the item doc.
 2. App `POST`s `prefetch-outfits` with **Firebase ID token** + `{ "itemId": "..." }`.
-3. Edge function (Admin SDK) reads closet + tryOn profile from Firebase, runs combos in parallel, writes PNGs + Firestore metadata (same contract as `backend/functions`).
+3. Edge function (Admin SDK) reads closet + tryOn profile from Firebase, runs combos in parallel, writes PNGs + Firestore metadata (same contract as `backend/functions`). Closet `imagePath` values may be legacy Storage paths or **HTTPS URLs** (ImgBB); garment bytes are fetched over HTTP when the path starts with `http`.
 
 ## Deploy
 

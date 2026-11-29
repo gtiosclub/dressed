@@ -77,7 +77,7 @@ final class TryOnEditorModel {
         draining
     }
 
-    /// False when a worn outfit still needs the aligned AI composite (OpenAI key required).
+    /// False while a composite refresh is in flight; cached L1 / fallback overlays count as ready.
     var wornBodyPartCompositeReady: Bool {
         guard let draft, avatar != nil else { return true }
         let slotGarmentIDs = draft.selectedGarmentIDs.filter { id in
@@ -87,11 +87,17 @@ final class TryOnEditorModel {
             return true
         }
         guard !slotGarmentIDs.isEmpty else { return true }
-        if TryOnAPIKey.isConfigured {
-            let cacheKey = alignedOutfitCacheKey(for: draft) ?? ""
-            if !cacheKey.isEmpty, outfitCompositeOverlayFallbackKey == cacheKey { return true }
-            if awaitingOutfitComposite || outfitCompositeRefreshInFlight { return false }
-            return draft.alignedOutfitFittingActive
+        if awaitingOutfitComposite || outfitCompositeRefreshInFlight { return false }
+        if draft.alignedOutfitFittingActive { return true }
+        let cacheKey = alignedOutfitCacheKey(for: draft) ?? ""
+        if !cacheKey.isEmpty,
+           outfitCompositeOverlayFallbackKey == cacheKey
+           || FileManager.default.fileExists(
+               atPath: root.appendingPathComponent(
+                   OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)
+               ).path
+           ) {
+            return true
         }
         if TryOnVersions.bodyPartTileCompositingEnabled {
             return draft.bodyPartFittingActive
@@ -128,7 +134,7 @@ final class TryOnEditorModel {
 
     /// Fits a closet piece onto the canonical avatar and wears it. Creates the avatar first if needed.
     func garmentFitIsCurrent(_ asset: TryOnGarmentAsset) -> Bool {
-        guard matchesAvatar(asset) else { return false }
+        guard canWearClosetAsset(asset) else { return false }
         if !TryOnVersions.bodyPartTileCompositingEnabled {
             guard asset.status == .ready || asset.status == .needsReview else { return false }
             if asset.processingVersion >= TryOnVersions.closetReferenceProcessing {
@@ -510,9 +516,22 @@ final class TryOnEditorModel {
     }
 
     func setWorn(_ asset: TryOnGarmentAsset, category: ClothingCategory, on: Bool) {
-        guard matchesAvatar(asset) else { return }
+        guard canWearClosetAsset(asset) else {
+            #if DEBUG
+            NSLog(
+                "[TryOn] setWorn skipped id=%@ avatar=%@ assetAv=%i curAv=%i status=%@",
+                asset.id,
+                avatar?.id ?? "nil",
+                asset.avatarVersion,
+                avatar?.version ?? -1,
+                asset.status.rawValue
+            )
+            #endif
+            return
+        }
         if isWorn(asset.id) == on {
             selectedGarmentID = asset.id
+            if on { reconcileOutfitCompositeNow() }
             return
         }
         toggleWorn(asset, category: category)
@@ -534,6 +553,20 @@ final class TryOnEditorModel {
             && asset.avatarVersion == avatar?.version
     }
 
+    /// Closet wear tolerates avatar version drift (cloud sync) without forcing a refit.
+    private func canWearClosetAsset(_ asset: TryOnGarmentAsset) -> Bool {
+        guard asset.status == .ready || asset.status == .needsReview else { return false }
+        guard let avatar, asset.avatarID == avatar.id else { return false }
+        return true
+    }
+
+    private func alignGarmentAvatarVersion(_ assetID: String) {
+        guard let avatar,
+              let index = garments.firstIndex(where: { $0.id == assetID }),
+              garments[index].avatarVersion != avatar.version else { return }
+        garments[index].avatarVersion = avatar.version
+    }
+
     nonisolated fileprivate func showActivity(_ text: String, generation: Int) {
         #if DEBUG
         Task { @MainActor in
@@ -544,7 +577,7 @@ final class TryOnEditorModel {
     }
 
     private func toggleWorn(_ asset: TryOnGarmentAsset, category: ClothingCategory) {
-        guard matchesAvatar(asset), var draft else { return }
+        guard canWearClosetAsset(asset), var draft else { return }
         if let index = draft.selectedGarmentIDs.firstIndex(of: asset.id) {
             draft.selectedGarmentIDs.remove(at: index)
             draft.placements.removeAll { $0.garmentID == asset.id }
@@ -572,12 +605,13 @@ final class TryOnEditorModel {
                 draft.placements.append(.identity(garmentID: asset.id))
             }
             selectedGarmentID = asset.id
+            alignGarmentAvatarVersion(asset.id)
         }
         draft.revision += 1
         draft.updatedAt = Date()
         self.draft = draft
         persistDraft()
-        reconcileOutfitCompositeIfNeeded()
+        reconcileOutfitCompositeNow()
     }
 
     private func replace(_ asset: TryOnGarmentAsset) {
@@ -841,20 +875,57 @@ final class TryOnEditorModel {
     }
 
     func reconcileOutfitCompositeIfNeeded() {
-        outfitCompositeReconcileTask?.cancel()
-        outfitCompositeReconcileTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled else { return }
-            reconcileOutfitCompositeNow()
-        }
+        reconcileOutfitCompositeNow()
     }
 
+    /// Resolves L1 PNG path for the worn set, including composites keyed under a prior avatar version.
+    private func findLocalAlignedOutfitPath(garmentIds: [String], avatarVersion: Int) -> String? {
+        for version in stride(from: avatarVersion, through: max(1, avatarVersion - 8), by: -1) {
+            let key = OutfitCompositeRecord.cacheKey(garmentIds: garmentIds, avatarVersion: version)
+            let relative = OutfitCompositeRecord.localRelativePath(cacheKey: key)
+            let url = root.appendingPathComponent(relative)
+            if TryOnLibrary.validatePNG(at: url) { return relative }
+        }
+        return nil
+    }
+
+    private func applyLocalAlignedOutfit(
+        relative: String,
+        visibleWorn: [String],
+        draft: inout TryOnOutfit
+    ) {
+        outfitCompositeOverlayFallbackKey = nil
+        let baked = Set(draft.compositeBakedGarmentIDs ?? [])
+        let wornSet = Set(visibleWorn)
+        let needsDraftPatch = baked != wornSet
+            || draft.compositeProcessingVersion != TryOnVersions.alignedOutfitProcessing
+            || draft.compositeImagePath != relative
+            || !draft.alignedOutfitFittingActive
+        if needsDraftPatch {
+            draft.compositeImagePath = relative
+            draft.compositeBakedGarmentIDs = visibleWorn
+            draft.compositeProcessingVersion = TryOnVersions.alignedOutfitProcessing
+            draft.revision += 1
+            draft.updatedAt = Date()
+            self.draft = draft
+            persistDraft()
+        }
+        textureEpoch += 1
+        #if DEBUG
+        NSLog(
+            "[TryOn] L1 aligned outfit applied path=%@ active=%@",
+            relative,
+            draft.alignedOutfitFittingActive ? "yes" : "no"
+        )
+        #endif
+    }
+
+    /// Same garment set as prefetch / `refreshAlignedOutfitComposite` (visible + ready); must match cache keys on disk.
     private func visibleAlignedGarmentIDs(for draft: TryOnOutfit) -> [String] {
         draft.selectedGarmentIDs.filter { id in
             guard draft.placement(for: id).visible,
                   let garment = garments.first(where: { $0.id == id }),
-                  garment.status == .ready || garment.status == .needsReview,
-                  garment.tryOnBodySlot != nil else { return false }
+                  garment.status == .ready || garment.status == .needsReview else { return false }
             return true
         }
     }
@@ -882,82 +953,68 @@ final class TryOnEditorModel {
             }
             return
         }
-        if TryOnAPIKey.isConfigured {
-            let baked = Set(draft.compositeBakedGarmentIDs ?? [])
-            let wornSet = Set(visibleWorn)
-            let cacheKey = OutfitCompositeRecord.cacheKey(
-                garmentIds: visibleWorn,
-                avatarVersion: avatar.version
-            )
-            if outfitCompositeOverlayFallbackKey != nil, outfitCompositeOverlayFallbackKey != cacheKey {
-                outfitCompositeOverlayFallbackKey = nil
-            }
-            let l1Relative = OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)
-            let l1URL = root.appendingPathComponent(l1Relative)
-            if FileManager.default.fileExists(atPath: l1URL.path) {
-                if TryOnLibrary.validatePNG(at: l1URL) {
-                    outfitCompositeOverlayFallbackKey = nil
-                    if baked != wornSet
-                        || draft.compositeProcessingVersion != TryOnVersions.alignedOutfitProcessing
-                        || draft.compositeImagePath != l1Relative
-                        || !draft.alignedOutfitFittingActive {
-                        var updated = draft
-                        updated.compositeImagePath = l1Relative
-                        updated.compositeBakedGarmentIDs = visibleWorn
-                        updated.compositeProcessingVersion = TryOnVersions.alignedOutfitProcessing
-                        updated.revision += 1
-                        updated.updatedAt = Date()
-                        self.draft = updated
-                        persistDraft()
-                        textureEpoch += 1
-                        #if DEBUG
-                        NSLog(
-                            "[TryOn] composite saved path=%@ active=%@",
-                            l1Relative,
-                            updated.alignedOutfitFittingActive ? "yes" : "no"
-                        )
-                        #endif
-                    }
-                    return
-                }
-                #if DEBUG
-                NSLog("[TryOn] L1 outfit composite invalid, deleting and regenerating cacheKey=%@", cacheKey)
-                #endif
-                try? FileManager.default.removeItem(at: l1URL)
-                if draft.alignedOutfitFittingActive || draft.compositeImagePath == l1Relative {
-                    var cleared = draft
-                    cleared.compositeImagePath = nil
-                    cleared.compositeBakedGarmentIDs = nil
-                    cleared.compositeProcessingVersion = nil
-                    self.draft = cleared
-                    persistDraft()
-                    textureEpoch += 1
-                }
-            }
-            if let activePath = draft.compositeImagePath,
-               draft.compositeProcessingVersion == TryOnVersions.alignedOutfitProcessing,
-               !TryOnLibrary.validatePNG(at: root.appendingPathComponent(activePath)) {
-                var cleared = draft
-                cleared.compositeImagePath = nil
-                cleared.compositeBakedGarmentIDs = nil
-                cleared.compositeProcessingVersion = nil
-                self.draft = cleared
-                persistDraft()
-                textureEpoch += 1
-                draft = cleared
-            }
-            if outfitCompositeOverlayFallbackKey == cacheKey {
-                return
-            }
-            let staleBodyPart = draft.compositeProcessingVersion == TryOnVersions.bodyPartProcessing
-            let needsRefresh = staleBodyPart
-                || draft.compositeProcessingVersion != TryOnVersions.alignedOutfitProcessing
-                || !draft.alignedOutfitFittingActive
-                || baked != wornSet
-            guard needsRefresh else { return }
-            scheduleAlignedOutfitCompositeRefresh()
+        let baked = Set(draft.compositeBakedGarmentIDs ?? [])
+        let wornSet = Set(visibleWorn)
+        let cacheKey = OutfitCompositeRecord.cacheKey(
+            garmentIds: visibleWorn,
+            avatarVersion: avatar.version
+        )
+        if outfitCompositeOverlayFallbackKey != nil, outfitCompositeOverlayFallbackKey != cacheKey {
+            outfitCompositeOverlayFallbackKey = nil
+        }
+
+        if let activePath = draft.compositeImagePath,
+           draft.compositeProcessingVersion == TryOnVersions.alignedOutfitProcessing,
+           baked == wornSet,
+           TryOnLibrary.validatePNG(at: root.appendingPathComponent(activePath)) {
+            applyLocalAlignedOutfit(relative: activePath, visibleWorn: visibleWorn, draft: &draft)
             return
         }
+
+        if let l1Relative = findLocalAlignedOutfitPath(
+            garmentIds: visibleWorn,
+            avatarVersion: avatar.version
+        ) {
+            applyLocalAlignedOutfit(relative: l1Relative, visibleWorn: visibleWorn, draft: &draft)
+            return
+        }
+
+        #if DEBUG
+        let l1Relative = OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)
+        NSLog(
+            "[TryOn] L1 miss cacheKey=%@ path=%@ visibleSlots=%ld",
+            cacheKey,
+            l1Relative,
+            visibleWorn.count
+        )
+        #endif
+
+        if let activePath = draft.compositeImagePath,
+           draft.compositeProcessingVersion == TryOnVersions.alignedOutfitProcessing,
+           !TryOnLibrary.validatePNG(at: root.appendingPathComponent(activePath)) {
+            var cleared = draft
+            cleared.compositeImagePath = nil
+            cleared.compositeBakedGarmentIDs = nil
+            cleared.compositeProcessingVersion = nil
+            self.draft = cleared
+            persistDraft()
+            textureEpoch += 1
+            draft = cleared
+        }
+
+        let skipAlignedOpenAI = outfitCompositeOverlayFallbackKey == cacheKey
+
+        let staleBodyPart = draft.compositeProcessingVersion == TryOnVersions.bodyPartProcessing
+        let needsRefresh = staleBodyPart
+            || draft.compositeProcessingVersion != TryOnVersions.alignedOutfitProcessing
+            || !draft.alignedOutfitFittingActive
+            || baked != wornSet
+
+        if needsRefresh {
+            scheduleAlignedOutfitCompositeRefresh(skipOpenAIGeneration: skipAlignedOpenAI)
+            return
+        }
+
         if TryOnVersions.bodyPartTileCompositingEnabled {
             reconcileBodyPartTileCompositeIfNeeded()
         } else if draft.bodyPartFittingActive || draft.compositeProcessingVersion == TryOnVersions.bodyPartProcessing {
@@ -994,7 +1051,7 @@ final class TryOnEditorModel {
         scheduleBodyPartTileCompositeRefresh()
     }
 
-    private func scheduleAlignedOutfitCompositeRefresh() {
+    private func scheduleAlignedOutfitCompositeRefresh(skipOpenAIGeneration: Bool = false) {
         guard !outfitCompositeRefreshInFlight else {
             outfitCompositeRefreshReschedule = true
             return
@@ -1013,7 +1070,10 @@ final class TryOnEditorModel {
                     model.reconcileOutfitCompositeNow()
                 }
             }
-            try await model.refreshAlignedOutfitComposite(generation: generation)
+            try await model.refreshAlignedOutfitComposite(
+                generation: generation,
+                skipOpenAIGeneration: skipOpenAIGeneration
+            )
         }
     }
 
@@ -1040,12 +1100,12 @@ final class TryOnEditorModel {
         }
     }
 
-    fileprivate func refreshAlignedOutfitComposite(generation: Int) async throws {
+    fileprivate func refreshAlignedOutfitComposite(
+        generation: Int,
+        skipOpenAIGeneration: Bool = false
+    ) async throws {
         guard var draft, let avatar else { return }
-        let wornReady = draft.selectedGarmentIDs.filter { id in
-            guard draft.placement(for: id).visible else { return false }
-            return garments.contains { $0.id == id && ($0.status == .ready || $0.status == .needsReview) }
-        }
+        let wornReady = visibleAlignedGarmentIDs(for: draft)
         guard !wornReady.isEmpty else {
             draft.compositeImagePath = nil
             draft.compositeBakedGarmentIDs = nil
@@ -1061,30 +1121,58 @@ final class TryOnEditorModel {
         )
         let wornSet = Set(wornReady)
 
-        if await library.alignedOutfitCacheExists(cacheKey) {
-            if await library.alignedOutfitCacheIsValid(cacheKey) {
-                let relative = await library.alignedOutfitCacheRelativePath(cacheKey)
+        if let l1Relative = findLocalAlignedOutfitPath(
+            garmentIds: wornReady,
+            avatarVersion: avatar.version
+        ) {
+            applyAlignedOutfitComposite(relative: l1Relative, wornReady: wornReady, draft: &draft)
+            self.draft = draft
+            persistDraft()
+            textureEpoch += 1
+            #if DEBUG
+            NSLog("[TryOn] L1 aligned outfit (refresh) path=%@", l1Relative)
+            #endif
+            return
+        }
+
+        for version in stride(from: avatar.version, through: max(1, avatar.version - 8), by: -1) {
+            let versionedKey = OutfitCompositeRecord.cacheKey(
+                garmentIds: wornReady,
+                avatarVersion: version
+            )
+            guard await library.alignedOutfitCacheExists(versionedKey) else { continue }
+            if await library.alignedOutfitCacheIsValid(versionedKey) {
+                let relative = await library.alignedOutfitCacheRelativePath(versionedKey)
                 applyAlignedOutfitComposite(relative: relative, wornReady: wornReady, draft: &draft)
                 self.draft = draft
                 persistDraft()
                 textureEpoch += 1
                 return
             }
-            await library.deleteAlignedOutfitCache(cacheKey: cacheKey)
+            await library.deleteAlignedOutfitCache(cacheKey: versionedKey)
             #if DEBUG
-            NSLog("[TryOn] local aligned outfit cache invalid; will regenerate cacheKey=%@", cacheKey)
+            NSLog("[TryOn] local aligned outfit cache invalid; will regenerate cacheKey=%@", versionedKey)
             #endif
         }
 
         if OutfitCompositeFunctions.isOwnerSignedIn(ownerId) {
             showActivity("Loading cached aligned outfit", generation: generation)
             do {
-                if let remote = try await OutfitCompositeFunctions.downloadMetadata(ownerId: ownerId, cacheKey: cacheKey),
-                   remote.processingVersion == TryOnVersions.alignedOutfitProcessing,
-                   remote.avatarVersion == avatar.version,
-                   Set(remote.garmentIds) == wornSet,
-                   remote.status == .ready,
-                   let storagePath = remote.storagePath {
+                for version in stride(from: avatar.version, through: max(1, avatar.version - 8), by: -1) {
+                    let versionedKey = OutfitCompositeRecord.cacheKey(
+                        garmentIds: wornReady,
+                        avatarVersion: version
+                    )
+                    guard let remote = try await OutfitCompositeFunctions.downloadMetadata(
+                        ownerId: ownerId,
+                        cacheKey: versionedKey
+                    ),
+                    remote.processingVersion == TryOnVersions.alignedOutfitProcessing,
+                    remote.avatarId == nil || remote.avatarId == avatar.id,
+                    Set(remote.garmentIds) == wornSet,
+                    remote.status == .ready,
+                    let storagePath = remote.storagePath else { continue }
+
                     let pngData = try await OutfitCompositeFunctions.downloadPNG(storagePath: storagePath)
                     guard pngData.count > 128,
                           pngData.starts(with: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]),
@@ -1092,13 +1180,16 @@ final class TryOnEditorModel {
                           image.width > 8,
                           image.height > 8,
                           TryOnBitmap.rgba(from: image) != nil else {
-                        throw TryOnStoreError.unreadableImage
+                        continue
                     }
                     let relative = try await library.saveAlignedOutfitCache(image, cacheKey: cacheKey)
                     applyAlignedOutfitComposite(relative: relative, wornReady: wornReady, draft: &draft)
                     self.draft = draft
                     persistDraft()
                     textureEpoch += 1
+                    #if DEBUG
+                    NSLog("[TryOn] remote aligned outfit → L1 cacheKey=%@", cacheKey)
+                    #endif
                     return
                 }
             } catch is CancellationError {
@@ -1106,6 +1197,20 @@ final class TryOnEditorModel {
             } catch {
                 logCompositeError(error, context: "remote aligned outfit cache")
             }
+        }
+
+        if skipOpenAIGeneration {
+            #if DEBUG
+            NSLog("[TryOn] aligned composite cache miss; OpenAI skipped (prior fallback) cacheKey=%@", cacheKey)
+            #endif
+            return
+        }
+
+        guard TryOnAPIKey.isConfigured else {
+            #if DEBUG
+            NSLog("[TryOn] aligned composite generate skipped — no client OpenAI key (use L1/remote cache)")
+            #endif
+            return
         }
 
         showActivity("Rendering aligned outfit on avatar", generation: generation)

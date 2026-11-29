@@ -19,16 +19,18 @@ Create one front-facing full-body stylized figure wearing every listed garment a
 
 AVATAR (image 1)
 Use the canonical avatar as the identity anchor: preserve face, hair, skin tone, body proportions, standing pose, illustration style, and line weight. Avatar version ${avatarVersion}. Do not replace the person or change the pose.
+The figure must face the camera squarely (front view); no turned hips, no over-the-shoulder, no profile.
 
 WORN GARMENTS
 Additional images are photos of a person wearing each exact piece. Match colors, patterns, logos, construction, fit, and natural drape on this avatar body. Wear all slots together — top, bottom, shoes, and headwear when listed.
 ${garmentLine}
 
 OUTPUT
-One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, transparent background, single neutral standing pose. No text, no garment-only layers, no letterboxing or empty bands.
+One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, transparent background, single neutral standing pose facing front. No text, no garment-only layers, no letterboxing or empty bands.
 
 DO NOT
-Return flat overlays, cropped regions, missing face, or cleared white rectangles above or below the torso.`;
+Return flat overlays, cropped regions, missing face, or cleared white rectangles above or below the torso.
+Do not draw props from the source photos (phones, bags, cups, accessories not listed as worn garments, pets, etc.). Empty hands unless a listed garment requires otherwise.`;
 }
 
 /**

@@ -68,6 +68,22 @@ enum OutfitCompositeFunctions {
     }
 
     static func downloadPNG(storagePath: String, maxBytes: Int64 = 12 * 1024 * 1024) async throws -> Data {
-        try await Storage.storage().reference(withPath: storagePath).data(maxSize: maxBytes)
+        let trimmed = storagePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.hasPrefix("http://") || trimmed.hasPrefix("https://") {
+            guard let url = URL(string: trimmed) else { throw NSError(domain: "OutfitComposite", code: 0) }
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard let http = response as? HTTPURLResponse, http.statusCode < 400, !data.isEmpty else {
+                throw NSError(domain: "OutfitComposite", code: httpStatus(from: response))
+            }
+            guard Int64(data.count) <= maxBytes else {
+                throw NSError(domain: "OutfitComposite", code: -2, userInfo: [NSLocalizedDescriptionKey: "Image too large"])
+            }
+            return data
+        }
+        return try await Storage.storage().reference(withPath: trimmed).data(maxSize: maxBytes)
+    }
+
+    private static func httpStatus(from response: URLResponse) -> Int {
+        (response as? HTTPURLResponse)?.statusCode ?? 0
     }
 }

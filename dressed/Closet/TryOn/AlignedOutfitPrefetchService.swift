@@ -39,15 +39,36 @@ actor AlignedOutfitPrefetchService {
       if garments.contains(where: { $0.id == id && $0.avatarVersion == avatar.version }) {
         continue
       }
-      guard let item = closet.first(where: { $0.id == id }),
-            let template = TryOnTemplateID.suggested(for: item.category),
-            let image = photo(id) else { continue }
+      guard let item = closet.first(where: { $0.id == id }) else {
+        #if DEBUG
+        await MainActor.run {
+          NSLog("[TryOn] prefetch missing closet item id=%@", id)
+        }
+        #endif
+        continue
+      }
+      guard let template = TryOnTemplateID.suggested(for: item.category),
+            let image = photo(id) else {
+        #if DEBUG
+        await MainActor.run {
+          NSLog("[TryOn] prefetch missing photo or template item=%@", id)
+        }
+        #endif
+        continue
+      }
       guard let asset = try? await pipeline.ensureClosetReference(
         item: item,
         template: template,
         photo: image,
         avatar: avatar
-      ) else { continue }
+      ) else {
+        #if DEBUG
+        await MainActor.run {
+          NSLog("[TryOn] prefetch ensureClosetReference failed item=%@", id)
+        }
+        #endif
+        continue
+      }
       if let idx = garments.firstIndex(where: { $0.id == id }) {
         garments[idx] = asset
       } else {
@@ -62,7 +83,19 @@ actor AlignedOutfitPrefetchService {
           && ($0.status == .ready || $0.status == .needsReview)
       }
     }
-    guard readyIds.count == garmentIds.count else { return }
+    guard readyIds.count == garmentIds.count else {
+      #if DEBUG
+      await MainActor.run {
+        NSLog(
+          "[TryOn] prefetch skipped cacheKey=%@ — garments not ready (%d/%d)",
+          cacheKey,
+          readyIds.count,
+          garmentIds.count
+        )
+      }
+      #endif
+      return
+    }
 
     var outfit = snapshot.draft ?? TryOnOutfit(
       id: UUID().uuidString,

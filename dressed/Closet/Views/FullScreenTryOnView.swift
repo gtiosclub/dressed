@@ -34,6 +34,10 @@ struct FullScreenTryOnView: View {
   @State private var viewportOffset: CGSize = .zero
   @State private var viewportOffsetBase: CGSize = .zero
   @State private var canvasHeight: CGFloat = 1
+  @State private var canvasWidth: CGFloat = 1
+  @State private var viewportSize: CGSize = .zero
+  /// Last scale within an active pinch — keeps zoom roughly centered while scaling.
+  @State private var pinchScaleLast: CGFloat = 1
   /// Pinch / pan in progress — outfit tap zones must not steal touches.
   @State private var isViewportGestureActive = false
 
@@ -345,13 +349,34 @@ struct FullScreenTryOnView: View {
     }
 
     private var zoomRegionLabel: ZoomBodyRegion? {
-        guard viewportScale > 1.02, canvasHeight > 1 else { return nil }
-        let normalizedCenterY = 0.5 - Double(viewportOffset.height / (canvasHeight * viewportScale))
-        let y = min(max(normalizedCenterY, 0), 1)
-        if y < 0.16 { return .top }
-        if y < 0.48 { return .torso }
-        if y < 0.84 { return .legs }
-        return .feet
+        guard viewportScale > 1.05, canvasHeight > 1 else { return nil }
+        let y = figureNormalizedYAtViewportCenter
+        if y < 0.14 { return .top }
+        if y < 0.40 { return .torso }
+        if y < 0.72 { return .legs }
+        if y > 0.88 { return .feet }
+        return .torso
+    }
+
+    /// 0 = figure head, 1 = feet — at the center of the visible viewport.
+    private var figureNormalizedYAtViewportCenter: CGFloat {
+        guard canvasHeight > 0, viewportScale > 1 else { return 0.5 }
+        let scaledHeight = canvasHeight * viewportScale
+        // Positive offset moves the figure down, revealing higher parts (lower normalized Y).
+        let y = 0.5 - viewportOffset.height / scaledHeight
+        return min(max(y, 0), 1)
+    }
+
+    private func clampedOffset(_ offset: CGSize, scale: CGFloat) -> CGSize {
+        guard scale > 1.02, canvasWidth > 0, canvasHeight > 0, viewportSize.width > 0 else {
+            return .zero
+        }
+        let excessW = max(0, canvasWidth * scale - viewportSize.width) / 2
+        let excessH = max(0, canvasHeight * scale - viewportSize.height) / 2
+        return CGSize(
+            width: min(max(offset.width, -excessW), excessW),
+            height: min(max(offset.height, -excessH), excessH)
+        )
     }
 
     // MARK: - Avatar and tap zones
@@ -378,8 +403,14 @@ struct FullScreenTryOnView: View {
             .simultaneousGesture(viewportPan)
             .frame(width: size.width, height: size.height)
             .frame(width: geo.size.width, height: geo.size.height)
-            .onAppear { canvasHeight = height }
+            .onAppear {
+                canvasHeight = height
+                canvasWidth = size.width
+                viewportSize = geo.size
+            }
             .onChange(of: height) { _, newHeight in canvasHeight = newHeight }
+            .onChange(of: size.width) { _, w in canvasWidth = w }
+            .onChange(of: geo.size) { _, newSize in viewportSize = newSize }
         }
     }
 
@@ -392,15 +423,29 @@ struct FullScreenTryOnView: View {
         MagnificationGesture()
             .onChanged { value in
                 isViewportGestureActive = true
-                let next = viewportScaleBase * value
-                viewportScale = min(max(next, 1), Self.maxViewportScale)
+                let next = min(max(viewportScaleBase * value, 1), Self.maxViewportScale)
+                let previous = pinchScaleLast > 0 ? pinchScaleLast : viewportScale
+                if previous > 1.001, next != previous {
+                    let ratio = next / previous
+                    viewportOffset = CGSize(
+                        width: viewportOffset.width * ratio,
+                        height: viewportOffset.height * ratio
+                    )
+                }
+                pinchScaleLast = next
+                viewportScale = next
+                viewportOffset = clampedOffset(viewportOffset, scale: next)
             }
             .onEnded { _ in
                 viewportScaleBase = viewportScale
+                pinchScaleLast = viewportScale
+                viewportOffset = clampedOffset(viewportOffset, scale: viewportScale)
+                viewportOffsetBase = viewportOffset
                 if viewportScale < 1.02 {
                     withAnimation(.interactiveSpring(duration: 0.35, extraBounce: 0.12)) {
                         viewportScale = 1
                         viewportScaleBase = 1
+                        pinchScaleLast = 1
                         viewportOffset = .zero
                         viewportOffsetBase = .zero
                     }
@@ -410,16 +455,18 @@ struct FullScreenTryOnView: View {
     }
 
     private var viewportPan: some Gesture {
-        DragGesture(minimumDistance: 2)
+        DragGesture(minimumDistance: 4)
             .onChanged { value in
                 guard viewportScale > 1.02 else { return }
                 isViewportGestureActive = true
-                viewportOffset = CGSize(
+                let raw = CGSize(
                     width: viewportOffsetBase.width + value.translation.width,
                     height: viewportOffsetBase.height + value.translation.height
                 )
+                viewportOffset = clampedOffset(raw, scale: viewportScale)
             }
             .onEnded { _ in
+                viewportOffset = clampedOffset(viewportOffset, scale: viewportScale)
                 viewportOffsetBase = viewportOffset
                 isViewportGestureActive = false
             }

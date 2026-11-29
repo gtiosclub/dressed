@@ -332,6 +332,10 @@ struct PrototypeItemDetailView: View {
                         }
                     }
                 }
+                .scrollContentBackground(.hidden)
+                .background {
+                    DSColor.textPrimary.ignoresSafeArea()
+                }
                 .confirmationDialog("Delete this piece?", isPresented: $confirmsDeletion) {
                     Button("Delete Piece", role: .destructive, action: deletePiece)
                 } message: {
@@ -340,10 +344,13 @@ struct PrototypeItemDetailView: View {
             } else {
                 ContentUnavailableView("Piece unavailable", tabler: "TablerHanger2",
                                        description: Text("It may have been deleted."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DSColor.textPrimary.ignoresSafeArea())
             }
         }
         .navigationTitle(isEditing ? "Edit Item Details" : "Piece Details")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarColorScheme(.dark, for: .navigationBar)
         .alert("Could not update piece", isPresented: Binding(
             get: { actionError != nil },
             set: { if !$0 { actionError = nil } }

@@ -6,8 +6,11 @@ enum TryOnPrompts {
         Create one stylized 2D fashion avatar from the supplied photo.
         Keep the person recognizable: preserve their face shape, hairstyle, hair color, skin tone and body proportions. \
         Do not beautify, slim, age or change their apparent gender.
-        The person is front-facing, full body, standing in a neutral pose, with both feet visible \
-        and the arms held slightly away from the torso. Use one consistent illustration style and line weight.
+        The person is front-facing toward the camera (not three-quarter or profile), full body, standing in a neutral \
+        pose, with both feet visible and the arms held slightly away from the torso. Use one consistent illustration \
+        style and line weight.
+        Do not copy phones, bags, drinks, umbrellas, pets, or other objects the person may be holding or carrying in \
+        the photo. Draw empty hands at the sides unless a later garment layer requires otherwise.
         Keep a simple fitted neutral base layer so later garments can be composited on top. \
         Do not design a fashion outfit. Use a transparent background. Do not add text, extra people, or extra poses.
         The canvas is portrait, 1024 wide by 1536 tall.
@@ -203,6 +206,7 @@ enum TryOnPrompts {
         AVATAR (image 1)
         Use the canonical avatar as the identity anchor: preserve face, hair, skin tone, body proportions, standing pose, \
         illustration style, and line weight. Avatar version \(avatarVersion). Do not replace the person or change the pose.
+        The figure must face the camera squarely (front view); no turned hips, no over-the-shoulder, no profile.
 
         WORN GARMENTS
         Additional images are photos of a person wearing each exact piece. Match colors, patterns, logos, construction, \
@@ -211,10 +215,13 @@ enum TryOnPrompts {
 
         OUTPUT
         One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, \
-        transparent background, single neutral standing pose. No text, no garment-only layers, no letterboxing or empty bands.
+        transparent background, single neutral standing pose facing front. No text, no garment-only layers, \
+        no letterboxing or empty bands.
 
         DO NOT
         Return flat overlays, cropped regions, missing face, or cleared white rectangles above or below the torso.
+        Do not draw props from the source photos (phones, bags, cups, accessories not listed as worn garments, pets, etc.). \
+        Empty hands unless a listed garment requires otherwise.
         """
     }
 

@@ -36,13 +36,27 @@ enum TryOnCloudSync {
                 .collection("tryOn").document(profileDoc)
                 .getDocument()
             guard doc.exists, let data = doc.data() else { return false }
-            let storage = Storage.storage()
-            let pngRef = storage.reference(withPath: "users/\(ownerId)/\(canonicalStoragePath)")
-            let jsonRef = storage.reference(withPath: "users/\(ownerId)/\(avatarJSONStoragePath)")
-            let maxBytes = 12 * 1024 * 1024
-            async let pngData = pngRef.data(maxSize: Int64(maxBytes))
-            async let jsonData = jsonRef.data(maxSize: Int64(maxBytes))
-            let (png, json) = try await (pngData, jsonData)
+            let canonicalField = data["canonicalStoragePath"] as? String ?? ""
+            let (png, json): (Data, Data)
+            if canonicalField.hasPrefix("https://") || canonicalField.hasPrefix("http://") {
+                guard let url = URL(string: canonicalField) else { return false }
+                let (pngBytes, pngResp) = try await URLSession.shared.data(from: url)
+                guard let http = pngResp as? HTTPURLResponse, http.statusCode < 400 else { return false }
+                png = pngBytes
+                if let embedded = data["avatarJSON"] as? String, let jsonBytes = embedded.data(using: .utf8) {
+                    json = jsonBytes
+                } else {
+                    return false
+                }
+            } else {
+                let storage = Storage.storage()
+                let pngRef = storage.reference(withPath: "users/\(ownerId)/\(canonicalStoragePath)")
+                let jsonRef = storage.reference(withPath: "users/\(ownerId)/\(avatarJSONStoragePath)")
+                let maxBytes = 12 * 1024 * 1024
+                async let pngData = pngRef.data(maxSize: Int64(maxBytes))
+                async let jsonData = jsonRef.data(maxSize: Int64(maxBytes))
+                (png, json) = try await (pngData, jsonData)
+            }
             let avatar = try TryOnCoding.decoder.decode(TryOnAvatar.self, from: json)
             try await library.restoreAvatarFromCloud(avatar, canonicalPNG: png)
             #if DEBUG
@@ -87,23 +101,38 @@ enum TryOnCloudSync {
         let storagePath = "users/\(ownerId)/\(canonicalStoragePath)"
         let jsonStoragePath = "users/\(ownerId)/\(avatarJSONStoragePath)"
         do {
-            let bucket = Storage.storage()
-            let pngRef = bucket.reference(withPath: storagePath)
-            let pngMeta = StorageMetadata()
-            pngMeta.contentType = "image/png"
-            _ = try await pngRef.putDataAsync(png, metadata: pngMeta)
-            let jsonRef = bucket.reference(withPath: jsonStoragePath)
-            let jsonMeta = StorageMetadata()
-            jsonMeta.contentType = "application/json"
-            _ = try await jsonRef.putDataAsync(json, metadata: jsonMeta)
             let db = Firestore.firestore()
-            try await db.collection("users").document(ownerId).collection("tryOn").document(profileDoc).setData([
-                "avatarId": avatar.id,
-                "avatarVersion": avatar.version,
-                "canonicalStoragePath": storagePath,
-                "avatarJSONStoragePath": jsonStoragePath,
-                "updatedAt": FieldValue.serverTimestamp()
-            ], merge: true)
+            if ImgBBAPIKey.isConfigured {
+                let publicURL = try await ImgBBClient.uploadPNG(png)
+                let jsonText = String(data: json, encoding: .utf8) ?? ""
+                try await db.collection("users").document(ownerId).collection("tryOn").document(profileDoc).setData([
+                    "avatarId": avatar.id,
+                    "avatarVersion": avatar.version,
+                    "canonicalStoragePath": publicURL,
+                    "avatarJSON": jsonText,
+                    "updatedAt": FieldValue.serverTimestamp()
+                ], merge: true)
+                #if DEBUG
+                NSLog("[TryOnCloudSync] avatar synced to ImgBB v%i", avatar.version)
+                #endif
+            } else {
+                let bucket = Storage.storage()
+                let pngRef = bucket.reference(withPath: storagePath)
+                let pngMeta = StorageMetadata()
+                pngMeta.contentType = "image/png"
+                _ = try await pngRef.putDataAsync(png, metadata: pngMeta)
+                let jsonRef = bucket.reference(withPath: jsonStoragePath)
+                let jsonMeta = StorageMetadata()
+                jsonMeta.contentType = "application/json"
+                _ = try await jsonRef.putDataAsync(json, metadata: jsonMeta)
+                try await db.collection("users").document(ownerId).collection("tryOn").document(profileDoc).setData([
+                    "avatarId": avatar.id,
+                    "avatarVersion": avatar.version,
+                    "canonicalStoragePath": storagePath,
+                    "avatarJSONStoragePath": jsonStoragePath,
+                    "updatedAt": FieldValue.serverTimestamp()
+                ], merge: true)
+            }
         } catch {
             #if DEBUG
             NSLog("[TryOnCloudSync] avatar sync failed %@", error.localizedDescription)

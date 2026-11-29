@@ -120,7 +120,13 @@ final class PrototypeClosetStore: ObservableObject {
                 AlignedOutfitPrefetchCoordinator.shared(for: ownerId).itemSaved(
                     record,
                     closet: updated,
-                    image: savedImage
+                    image: savedImage,
+                    resolvePhoto: { [weak self] id in
+                        guard let self else { return nil }
+                        if id == record.id { return savedImage }
+                        guard let piece = updated.first(where: { $0.id == id }) else { return nil }
+                        return self.image(for: piece)
+                    }
                 )
                 Task {
                     await ClosetCloudSync.syncSavedItem(record, imageData: encoded)

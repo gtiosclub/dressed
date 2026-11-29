@@ -5,6 +5,12 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function validClosetImagePath(uid, itemId, imagePath) {
+      // Legacy Firebase Storage paths, or public HTTPS URLs (e.g. ImgBB client upload).
+      return imagePath.matches('users/' + uid + '/items/' + itemId + '/original\\.jpg')
+        || imagePath.matches('https://.+');
+    }
+
     function validItem(uid, itemId) {
       let item = request.resource.data;
       return item.keys().hasAll(['id', 'ownerId', 'name', 'category', 'imagePath', 'createdAt'])
@@ -14,7 +20,7 @@ service cloud.firestore {
         && item.name.matches('[\\s\\S]{1,80}')
         && item.category in ['tops', 'pants', 'skirts', 'dresses', 'shoes', 'outerwear', 'accessories', 'other']
         && item.imagePath is string
-        && item.imagePath.matches('users/' + uid + '/items/' + itemId + '/original\\.jpg')
+        && validClosetImagePath(uid, itemId, item.imagePath)
         && item.createdAt is timestamp;
     }
 

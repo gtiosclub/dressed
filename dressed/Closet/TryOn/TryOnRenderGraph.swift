@@ -31,7 +31,6 @@ enum TryOnRenderGraph {
         let ready = Dictionary(uniqueKeysWithValues: garments.filter {
             ($0.status == .ready || $0.status == .needsReview)
                 && $0.avatarID == avatar.id
-                && $0.avatarVersion == avatar.version
         }.map { ($0.id, $0) })
         var items: [TryOnDrawItem] = []
         func addLayer(_ id: String, _ path: String?) {

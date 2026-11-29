@@ -14,8 +14,14 @@ const parallelLimit = defineString("OUTFIT_PARALLEL_LIMIT", { default: "8" });
 const maxCombos = defineString("OUTFIT_MAX_COMBOS", { default: "0" });
 const ALIGNED_OUTFIT_PV = 16;
 
-async function downloadBuffer(bucket, path) {
-  const [buf] = await bucket.file(path).download();
+async function downloadImageBytes(bucket, pathOrUrl) {
+  const trimmed = String(pathOrUrl ?? "").trim();
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    const res = await fetch(trimmed);
+    if (!res.ok) throw new Error(`HTTP ${res.status} fetching closet image`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+  const [buf] = await bucket.file(trimmed).download();
   return buf;
 }
 
@@ -50,7 +56,7 @@ async function renderOne({ uid, garmentIds, closet, avatarBuf, avatarVersion, ap
   for (const item of items) {
     const path = item.imagePath;
     if (!path) continue;
-    images.push(await downloadBuffer(bucket, path));
+    images.push(await downloadImageBytes(bucket, path));
     if (images.length >= 4) break;
   }
 
