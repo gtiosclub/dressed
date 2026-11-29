@@ -81,3 +81,9 @@ Run `python -m unittest discover -s backend/catalog -p 'test_*.py'`. Contributio
 ### Main synchronization
 
 Merged main’s reviewed cutout catalog update (`ab9c7a6`). Discovery retains cutout-only product imagery and its cache; raw contribution photos remain available in submission review and matching, not the Discovery product gallery. Attribution, scoped verification and optional retailer URLs are retained. A reviewed photo-only contribution still needs an approved cutout before it can supply a Discovery tile; the contribution pipeline does not generate studio cutouts automatically.
+
+### Contribution navigation
+
+Discovery now provides a labeled Add product action beside search, including the catalog results view and its empty state. New drafts offer Paste a link or Upload photos and explain the shared-catalog destination. Camera Upload no longer offers direct catalog contribution. Product details provide Suggest an edit with a separate owner/product draft and an explicit existing-product target; operator review remains required. My contributions on the profile retains its label when points load. The existing link-review handoff remains an explicit secondary action.
+
+The admin web dashboard and full cover-approval workflow remain planned. This navigation change does not deploy backend services or implement the admin pipeline. Native interaction checks are deferred to the user’s manual testing preference.

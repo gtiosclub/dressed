@@ -166,8 +166,10 @@ final class ProductContributionModel: ObservableObject {
     @Published var matchUnavailable = false
     let service: any ProductContributionService
     private let file: URL
+    let targetProduct: CatalogProduct?
 
-    init(ownerId: String, initialURL: String = "", service: (any ProductContributionService)? = nil) {
+    init(ownerId: String, initialURL: String = "", product: CatalogProduct? = nil, service: (any ProductContributionService)? = nil) {
+        targetProduct = product
         #if DEBUG
         let fixture = ProcessInfo.processInfo.arguments.contains("-mockSignedIn") && ProcessInfo.processInfo.arguments.contains("-contributionFixture")
         self.service = service ?? (fixture ? FixtureContributionService() : HTTPProductContributionService(ownerId: ownerId) as any ProductContributionService)
@@ -180,12 +182,14 @@ final class ProductContributionModel: ObservableObject {
         #else
         let directory = "Contributions"
         #endif
-        file = root.appendingPathComponent(directory).appendingPathComponent(Data(ownerId.utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_") + ".json")
+        file = root.appendingPathComponent(directory).appendingPathComponent(Data((ownerId + (product.map { "-product-" + $0.id } ?? "")).utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_") + ".json")
         if let data = try? Data(contentsOf: file), let stored = try? JSONDecoder().decode(ContributionDraft.self, from: data) {
             draft = stored
             step = stored.receipt == nil ? (stored.submissionLocked ? .preview : .details) : .submitted
         } else {
-            draft = ContributionDraft(); draft.url = initialURL
+            draft = ContributionDraft(); draft.url = product?.productURL?.absoluteString ?? initialURL
+            draft.title = product?.title ?? ""
+            draft.category = product?.category.rawValue ?? "other"
         }
         #if DEBUG
         if fixture && ProcessInfo.processInfo.arguments.contains("-contributionFixtureReset") {
@@ -238,6 +242,10 @@ final class ProductContributionModel: ObservableObject {
                 persist()
             }
             progress = "Looking for existing products…"
+            if let targetProduct {
+                choose("same", target: targetProduct.id)
+                return
+            }
             matches = try await service.matches(draft)
             draft.choice = ""; draft.targetId = ""; step = .matches
             persist()
@@ -264,7 +272,13 @@ final class ProductContributionModel: ObservableObject {
             }
         } catch { self.error = error.localizedDescription }
     }
-    func startNew() { draft = ContributionDraft(); matches = []; step = .details; error = nil; persist() }
+    func startNew() {
+        draft = ContributionDraft()
+        draft.title = targetProduct?.title ?? ""
+        draft.category = targetProduct?.category.rawValue ?? "other"
+        draft.url = targetProduct?.productURL?.absoluteString ?? ""
+        matches = []; step = .details; error = nil; persist()
+    }
 }
 
 @MainActor

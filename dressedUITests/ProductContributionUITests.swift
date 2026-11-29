@@ -4,13 +4,12 @@ import XCTest
 final class ProductContributionUITests: XCTestCase {
     private func openContribution(failure: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showCamera", "-contributionFixture", "-contributionFixtureReset"]
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery", "-contributionFixture", "-contributionFixtureReset"]
         if failure { app.launchArguments.append("-contributionFixtureFailure") }
         app.launch()
-        let upload = app.buttons["Upload"]
-        XCTAssertTrue(upload.waitForExistence(timeout: 15))
-        upload.tap()
-        app.buttons["Contribute a Product"].tap()
+        let addProduct = app.buttons["discovery.addProduct"]
+        XCTAssertTrue(addProduct.waitForExistence(timeout: 15))
+        addProduct.tap()
         XCTAssertTrue(app.textFields["contribution.title"].waitForExistence(timeout: 5))
         return app
     }

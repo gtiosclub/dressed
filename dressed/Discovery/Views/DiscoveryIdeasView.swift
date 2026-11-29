@@ -58,13 +58,16 @@ struct DiscoveryIdeasView: View {
         .background(DSColor.background)
         .overlay(alignment: .bottom) {
             if !isSearchFocused {
-                DSFloatingSearchButton(
-                    title: submittedQuery.isEmpty ? "Search Products" : submittedQuery,
-                    // Clearing the results returns to the Discovery feed.
-                    onClear: submittedQuery.isEmpty ? nil : { dismiss() },
-                    identifier: "discovery.searchButton"
-                ) {
-                    isSearchFocused = true
+                HStack(spacing: DSSpacing.sm) {
+                    DSFloatingSearchButton(
+                        title: submittedQuery.isEmpty ? "Search Products" : submittedQuery,
+                        // Clearing the results returns to the Discovery feed.
+                        onClear: submittedQuery.isEmpty ? nil : { dismiss() },
+                        identifier: "discovery.searchButton"
+                    ) {
+                        isSearchFocused = true
+                    }
+                    ProductContributionEntryButton()
                 }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.bottom, DSSpacing.sm)
@@ -147,8 +150,13 @@ struct DiscoveryIdeasView: View {
         case .loaded(let products):
             let visible = products.filter(matchesStyles)
             if visible.isEmpty {
-                ContentUnavailableView("No matching ideas", tabler: "TablerSearch",
-                                       description: Text("Try another search or style."))
+                ContentUnavailableView {
+                    Label("No matching ideas", tabler: "TablerSearch", size: 48)
+                } description: {
+                    Text("Try another search or contribute a missing product.")
+                } actions: {
+                    ProductContributionEntryButton(title: "Can’t find it? Add a product")
+                }
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: DSSpacing.md) {
@@ -312,6 +320,7 @@ struct DiscoveryIdeaDetailView: View {
                     }
                 }
                 ProductContributionEvidenceView(product: product)
+                ProductContributionEntryButton(title: "Suggest an edit", product: product)
                 Text("Source: \(product.sourceName)")
                     .font(DSFont.body)
                 if let price = product.formattedPrice {

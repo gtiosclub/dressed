@@ -221,8 +221,10 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         }
         .overlay(alignment: .bottom) {
             if section == 0 {
-                DSFloatingSearchButton(title: "Search Styles") { isSearching = true }
-                    .accessibilityIdentifier("discovery.searchButton")
+                HStack(spacing: DSSpacing.sm) {
+                    DSFloatingSearchButton(title: "Search Styles", identifier: "discovery.searchButton") { isSearching = true }
+                    ProductContributionEntryButton()
+                }
                     .padding(.horizontal, DSSpacing.lg)
                     .padding(.bottom, DSSpacing.sm)
             }

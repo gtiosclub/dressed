@@ -5,6 +5,9 @@ import SwiftUI
 struct ProductContributionView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var model: ProductContributionModel
+    @State private var sourceChosen = false
+    @State private var showsPhotoPicker = false
+    @FocusState private var linkFocused: Bool
     @State private var selectedPhotos: [PhotosPickerItem] = []
     @State private var comparison: ContributionMatch?
     @State private var confirmsPublication = false
@@ -12,8 +15,8 @@ struct ProductContributionView: View {
     @State private var work: Task<Void, Never>?
     private let photoRoles = ["front", "back", "detail", "tag", "on-body", "other"]
 
-    init(ownerId: String, initialURL: String = "", showHistory: Bool = false, service: (any ProductContributionService)? = nil) {
-        _model = StateObject(wrappedValue: ProductContributionModel(ownerId: ownerId, initialURL: initialURL, service: service))
+    init(ownerId: String, initialURL: String = "", showHistory: Bool = false, product: CatalogProduct? = nil, service: (any ProductContributionService)? = nil) {
+        _model = StateObject(wrappedValue: ProductContributionModel(ownerId: ownerId, initialURL: initialURL, product: product, service: service))
         _showsHistory = State(initialValue: showHistory)
     }
 
@@ -26,7 +29,9 @@ struct ProductContributionView: View {
                     }
                     if model.busy { ProgressView(model.progress).accessibilityIdentifier("contribution.progress") }
                     switch model.step {
-                    case .details: details
+                    case .details:
+                        if sourceChosen || !model.draft.title.isEmpty || !model.draft.url.isEmpty || !model.draft.photos.isEmpty { details }
+                        else { sourceSelection }
                     case .matches: matchList
                     case .preview: preview
                     case .submitted: receipt
@@ -36,7 +41,7 @@ struct ProductContributionView: View {
                 .padding(DSSpacing.lg)
             }
             .background(DSColor.background)
-            .navigationTitle("Add Product")
+            .navigationTitle(model.targetProduct == nil ? "Add Product" : "Suggest an Edit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -50,6 +55,7 @@ struct ProductContributionView: View {
                     .accessibilityIdentifier("contribution.history")
                 }
             }
+            .photosPicker(isPresented: $showsPhotoPicker, selection: $selectedPhotos, maxSelectionCount: 8, matching: .images)
             .sheet(item: $comparison) { candidate in comparisonView(candidate) }
             .sheet(isPresented: $showsHistory) { historyView }
             .task { if showsHistory { await model.refreshHistory() } }
@@ -71,6 +77,23 @@ struct ProductContributionView: View {
         .preferredColorScheme(.light)
     }
 
+    private var sourceSelection: some View {
+        VStack(alignment: .leading, spacing: DSSpacing.lg) {
+            Text("Contribute to the shared catalog").font(DSFont.navTitle)
+            Text("Help others discover a product. This is separate from adding clothing to your private closet.")
+            Text("Your photos help identify the product. Only approved product images appear in Discovery.")
+                .foregroundStyle(DSColor.textMuted)
+            action("Paste a link", id: "contribution.start.link") {
+                sourceChosen = true
+                linkFocused = true
+            }
+            action("Upload photos", id: "contribution.start.photos") {
+                sourceChosen = true
+                showsPhotoPicker = true
+            }
+        }
+    }
+
     private var details: some View {
         VStack(alignment: .leading, spacing: DSSpacing.lg) {
             Text("Contribute a product for others to discover.").font(DSFont.navTitle)
@@ -87,6 +110,9 @@ struct ProductContributionView: View {
             TextField("Retailer link (optional)", text: $model.draft.url)
                 .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityIdentifier("contribution.url")
+                .focused($linkFocused)
+            Text("Your photos help identify the product. Only approved product images appear in Discovery.")
+                .foregroundStyle(DSColor.textMuted)
             Text("A link is evidence to review, not a verification badge.").foregroundStyle(DSColor.textMuted)
             photoGallery(editable: true)
             if model.draft.photos.count < 8 {
@@ -96,7 +122,7 @@ struct ProductContributionView: View {
                 .buttonStyle(.ds(.secondary))
                 .accessibilityIdentifier("contribution.photos")
             }
-            action("Check Existing Products", id: "contribution.find") {
+            action(model.targetProduct == nil ? "Check Existing Products" : "Review Suggested Edit", id: "contribution.find") {
                 work = Task { await model.findMatches() }
             }.disabled(!model.valid || model.busy)
             if model.matchUnavailable {
@@ -202,7 +228,9 @@ struct ProductContributionView: View {
                 work = Task { await model.submit() }
             }.disabled(!confirmsPublication || model.busy)
             if !model.draft.submissionLocked {
-                Button("Back to Matches") { model.step = .matches }.buttonStyle(.ds(.text))
+                Button(model.targetProduct == nil ? "Back to Matches" : "Edit Details") {
+                    model.step = model.targetProduct == nil ? .matches : .details
+                }.buttonStyle(.ds(.text))
             } else {
                 Text("This submission is locked for safe retry. Check My Contributions if the response was interrupted.")
             }
@@ -219,7 +247,7 @@ struct ProductContributionView: View {
             }
             if let reason = model.draft.receipt?.reason { Text(reason) }
             action("Refresh Status", id: "contribution.refresh") { work = Task { await model.refreshHistory() } }
-            action("Add Another Product", id: "contribution.another") { model.startNew(); confirmsPublication = false }
+            action(model.targetProduct == nil ? "Add Another Product" : "Suggest Another Edit", id: "contribution.another") { model.startNew(); confirmsPublication = false; sourceChosen = false }
         }
     }
 
@@ -315,9 +343,9 @@ struct ProfileContributionSummary: View {
     var body: some View {
         Button { showingContributions = true } label: {
             VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                Text(points.map { "\($0) contribution points" } ?? "My Contributions")
+                Text("My contributions")
                     .font(DSFont.bodyEmphasis)
-                Text("Accepted products, photos and matches")
+                Text(points.map { "\($0) points · Drafts and submission history" } ?? "Drafts, status and points")
                     .font(DSFont.button).foregroundStyle(DSColor.textMuted)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.buttonStyle(.ds(.secondary))
@@ -326,5 +354,21 @@ struct ProfileContributionSummary: View {
                 ProductContributionView(ownerId: ownerId, showHistory: true)
             }
             .task { points = try? await HTTPProductContributionService(ownerId: ownerId).history().points }
+    }
+}
+
+/// Catalog contribution entry, separate from Camera and OOTD publication.
+struct ProductContributionEntryButton: View {
+    var title = "Add product"
+    var product: CatalogProduct? = nil
+    @State private var isPresented = false
+
+    var body: some View {
+        Button(title) { isPresented = true }
+            .buttonStyle(.ds(.secondary))
+            .accessibilityIdentifier(product == nil ? "discovery.addProduct" : "catalog.suggestEdit")
+            .sheet(isPresented: $isPresented) {
+                ProductContributionView(ownerId: ContributionCurrentUser.id, product: product)
+            }
     }
 }

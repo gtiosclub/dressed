@@ -6,7 +6,7 @@ Status: user-approved direction; initial implementation on `codex/product-contri
 
 - One shared product can have many contributors, photos, variants and retailer offers. Keep the private six-field ClothingItem unchanged.
 - Existing RetailProduct supports photos, variants, offers and evidence. The uncommitted local import pipeline supports authenticated URL submissions, exact-URL deduplication and operator review; native integration, multi-photo community submissions and visual matching remain proposed.
-- Keep three independent dimensions: publication state, evidence/verification state and search-index readiness. A successful upload is not publication or verification.
+- Keep independent publication, evidence/verification, cover-image approval and search-index readiness states. A successful upload is not publication or verification.
 - Canonical catalog writes and verification belong to the backend. Users submit changes; they cannot overwrite another contributor’s work or grant themselves badges.
 
 ## Recommendation
@@ -37,8 +37,43 @@ Planning assumptions: 1,000 submissions/month, three retained photos each, 10,00
 2. **Photos:** propose 1–8 selected images per submission, including imported retailer images. Choose cover, reorder, remove and optionally label front/back/detail/tag/on-body. Keep alternate colors attached to their variant. Multiple garments require separate submissions.
 3. **Details:** review name/category and optional brand, color, style code and link. Show which values came from the retailer versus the user; unknown price stays unknown.
 4. **Possible existing product:** compare candidates with explanations: “Same retailer product ID,” “Same brand/style code,” or “Looks similar.” Choose “This is the same product—add my photos/details,” “Different variant,” or “None of these.” User selection is a review request, not authority to merge.
-5. **Public preview:** show exactly which photos, fields and contributor credit will be visible. Wishlist and closet saves are separate, opt-in actions.
+5. **Publication preview:** distinguish private review evidence from proposed public fields, credit and cover image. Only an approved clean cutout may become the public product cover; uploading evidence does not publish it. Obtain explicit consent for public derivatives. Wishlist and closet saves are separate, opt-in actions.
 6. **Submit:** preserve the draft and display upload progress, retry per failed photo, and durable processing/review status. Confirm publication separately from submission acceptance.
+
+### Separate scan and contribution flows
+
+User-approved direction: clothing scans help users add items to their private closet; product contributions help build the shared catalog. Keep distinct entry points, destination wording and confirmation screens. A closet scan may suggest an existing catalog match and reuse its approved cover, but saving to the closet never publishes photos or creates a public contribution automatically.
+
+After a closet save with no existing match, an optional “Contribute this item to the catalog” action may open a separate prefilled contribution draft. Require explicit sharing consent and separate public derivatives; never expose private closet originals.
+
+### Admin review and public image quality
+
+User-approved direction: a private admin review queue sits between submissions and publication. Initial backend review commands exist; the admin dashboard, complete image-quality gate and requested-changes workflow below are planned, not deployed.
+
+Proposed flow: **Submit → suggest matches → admin review → approve product and cover → publish**. Extraction and background removal may prepare drafts; they do not approve or publish them.
+
+A reviewer sees source links and evidence timestamps, original submission photos, proposed details and credit, possible duplicate/variant matches, and the proposed cutout against the product-grid background. Actions:
+
+- **Match existing product:** accept useful information, preserve attribution, reuse its approved cover and avoid a duplicate listing.
+- **Approve new product:** confirm identity/details and separately approve the cover before publication.
+- **Request changes:** explain missing information or unsuitable imagery; allow a revised submission without losing its history.
+- **Reject:** record a reason for spam, unusable submissions or duplicates with no useful contribution.
+
+Product evidence and image approval are separate decisions. A retailer link alone grants neither verification nor image approval. Community-submitted products can publish without retailer verification when their identity/details pass review and their cover meets the image standard. A checked retailer product with an unsuitable cover stays out of the public product feed.
+
+An approved cover must show one clearly isolated item with a clean, accurate cutout, no people/backgrounds/text/watermarks, consistent framing and sufficient resolution. Poor masks, cropped garments and misleading alterations fail review. Preserve garment details; do not fabricate missing parts. Unsuitable source images require a replacement or a reviewed derivative rather than simply removing a watermark. Multiple submitted photos are evidence, not an automatically published gallery. These restrictions apply to product tiles and product imagery in Discovery; OOTD outfit posts remain a distinct content type.
+
+Enforce feed eligibility on the backend: accepted product plus approved cover, with index readiness handled separately. Never fall back to raw evidence photos if the approved cover is missing. Cover replacements require review; revocation removes affected imagery from public results and caches. Restrict reviewer actions through backend roles and record actor, timestamp, decision, reason and approved media revision. Users cannot approve themselves or award points.
+
+Award points only after an accepted useful contribution, preserving the existing once-per-person/product rule. Pending, requested-change, rejected and no-op submissions earn nothing. Moderator assignment and deployment remain TBD. First dashboard scope is queue, submission detail, comparison, cover preview, decisions and history; automatic publication is deferred.
+
+Submission copy: “Your photos help identify the product. Only approved product images appear in Discovery.”
+
+### Submission entry point — approved direction
+
+Recommended primary home: the public product catalog in **Discovery**, with a labeled **“Add product”** action near search. It opens a choice of retailer link or photos and explains that this is a contribution to the shared catalog. Do not add another top-level tab or place this action in the clothing scanner. On a future website, use the equivalent catalog/search header; no website implementation is implied.
+
+Secondary entry points: “Can’t find it? Add a product” after catalog searches with no suitable match; “Suggest an edit” on an existing product; and **My contributions** on the profile for drafts, requested changes, status and points. The optional post-scan handoff above remains secondary. Keep the OOTD new-post action distinct from product submission. User approved this placement. The branch implements the Discovery, search-empty-state, product-detail and profile entry points; see the implementation notes for remaining workflow limits.
 
 ### Attribution
 
@@ -69,7 +104,7 @@ Start with backend submission/media/credit contracts, then the native link/photo
 
 ## Decision gates
 
-- **Product:** Neal to confirm photo-only submissions, the proposed eight-photo limit and optional public credit; photo-only products would be eligible after review with Community submitted status.
+- **Product:** Neal to confirm photo-only submissions, the proposed eight-photo limit and optional public credit; photo-only products would be eligible after product review and cover approval with Community submitted status.
 - **Quality:** before visual matching release, evaluate at least 200 labeled same/different/variant pairs; proposed target is at least 90% top-five recall on held-out same-product cases. Never auto-merge visual-only matches. Test concurrent exact duplicates, wrong variants and reversible merges.
 - **Operations:** designate a reviewer and budget before public intake. Require cross-owner denial, interrupted-upload recovery, no duplicate publication on retries, retained credits after merges, and badge revocation/recheck tests.
 
