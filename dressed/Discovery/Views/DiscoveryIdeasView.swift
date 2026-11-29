@@ -289,9 +289,9 @@ struct DiscoveryIdeaDetailView: View {
     let product: CatalogProduct
 
     private var usableProductURL: URL? {
-        guard product.productURL.scheme == "https",
-              product.productURL.host?.hasSuffix(".example") != true else { return nil }
-        return product.productURL
+        guard let url = product.productURL, url.scheme == "https",
+              url.host?.hasSuffix(".example") != true else { return nil }
+        return url
     }
 
     var body: some View {
@@ -313,9 +313,7 @@ struct DiscoveryIdeaDetailView: View {
                     ScrollView(.horizontal) {
                         HStack(spacing: DSSpacing.sm) {
                             ForEach(Array(photos.dropFirst().enumerated()), id: \.offset) { _, photo in
-                                AsyncImage(url: photo.url) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: { ProgressView() }
+                                CatalogMediaImage(url: photo.url)
                                 .frame(width: 160, height: 200)
                                 .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg))
                             }
@@ -329,6 +327,7 @@ struct DiscoveryIdeaDetailView: View {
                             .font(DSFont.body)
                     }
                 }
+                ProductContributionEvidenceView(product: product)
                 Text("Source: \(product.sourceName)")
                     .font(DSFont.body)
                 if let price = product.formattedPrice {

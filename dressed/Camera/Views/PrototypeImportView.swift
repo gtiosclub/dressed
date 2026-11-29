@@ -21,6 +21,7 @@ struct PrototypeImportView: View {
     @State private var showsLinkPrompt = false
     @State private var isLoadingSelectedPhoto = false
     @State private var importError: String?
+    @State private var showsContribution = false
     @State private var productURLText = ""
     @State private var productLink: ReviewProductLink?
 
@@ -40,6 +41,7 @@ struct PrototypeImportView: View {
         .confirmationDialog("Upload", isPresented: $showsUploadChoices) {
             Button("Photo") { showsPhotoPicker = true }
             Button("Product Link") { showsLinkPrompt = true }
+            Button("Contribute a Product") { showsContribution = true }
             Button("Cancel", role: .cancel) {}
         }
         .photosPicker(isPresented: $showsPhotoPicker, selection: $selectedPhoto, matching: .images)
@@ -64,6 +66,9 @@ struct PrototypeImportView: View {
         .onChange(of: selectedPhoto) { _, photo in
             photoLoadingTask?.cancel()
             photoLoadingTask = Task { await load(photo) }
+        }
+        .sheet(isPresented: $showsContribution) {
+            ProductContributionView(ownerId: ownerId)
         }
         .sheet(item: $review) { image in
             ImportReviewView(

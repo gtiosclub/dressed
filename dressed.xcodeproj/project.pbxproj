@@ -22,6 +22,8 @@
 		B20100000000000000000003 /* NavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000003 /* NavigationUITests.swift */; };
 		B20100000000000000000004 /* OutfitUndoRedoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000004 /* OutfitUndoRedoUITests.swift */; };
 		B20100000000000000000005 /* OutfitHeartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000005 /* OutfitHeartUITests.swift */; };
+		B20100000000000000000005 /* ProductContributionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000006 /* ProductContributionUITests.swift */; };
+		B20100000000000000000006 /* ProductContributionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000006 /* ProductContributionUITests.swift */; };
 		C10100000000000000000001 /* InjectionNext in Frameworks */ = {isa = PBXBuildFile; productRef = C10300000000000000000001 /* InjectionNext */; };
 		C10100000000000000000002 /* Inject in Frameworks */ = {isa = PBXBuildFile; productRef = C10300000000000000000002 /* Inject */; };
 		D30100000000000000000001 /* MultiPhotoCandidateGrouperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30200000000000000000001 /* MultiPhotoCandidateGrouperTests.swift */; };
@@ -99,6 +101,7 @@
 		B20200000000000000000003 /* NavigationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000004 /* OutfitUndoRedoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitUndoRedoUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000005 /* OutfitHeartUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitHeartUITests.swift; sourceTree = "<group>"; };
+		B20200000000000000000006 /* ProductContributionUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductContributionUITests.swift; sourceTree = "<group>"; };
 		D20200000000000000000002 /* dressedTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = dressedTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D30200000000000000000001 /* MultiPhotoCandidateGrouperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiPhotoCandidateGrouperTests.swift; sourceTree = "<group>"; };
 		D30200000000000000000002 /* dressedUnitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = dressedUnitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -243,6 +246,7 @@
 				B20200000000000000000003 /* NavigationUITests.swift */,
 				B20200000000000000000004 /* OutfitUndoRedoUITests.swift */,
 				B20200000000000000000005 /* OutfitHeartUITests.swift */,
+				B20200000000000000000006 /* ProductContributionUITests.swift */,
 			);
 			path = dressedUITests;
 			sourceTree = "<group>";
@@ -526,6 +530,7 @@
 				B20100000000000000000003 /* NavigationUITests.swift in Sources */,
 				B20100000000000000000004 /* OutfitUndoRedoUITests.swift in Sources */,
 				B20100000000000000000005 /* OutfitHeartUITests.swift in Sources */,
+				B20100000000000000000006 /* ProductContributionUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -730,6 +735,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = config/DevelopmentInfo.plist;
 				INFOPLIST_KEY_CatalogAPIBaseURL = "$(CATALOG_API_BASE_URL)";
+				INFOPLIST_KEY_ContributionAPIBaseURL = "$(CONTRIBUTION_API_BASE_URL)";
 				INFOPLIST_KEY_FirebaseAppDelegateProxyEnabled = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing for your closet and a full-body photo for your avatar.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -772,6 +778,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CatalogAPIBaseURL = "$(CATALOG_API_BASE_URL)";
+				INFOPLIST_KEY_ContributionAPIBaseURL = "$(CONTRIBUTION_API_BASE_URL)";
 				INFOPLIST_KEY_FirebaseAppDelegateProxyEnabled = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing for your closet and a full-body photo for your avatar.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

@@ -1,6 +1,6 @@
 # Product contributions: photos, credit and verification
 
-Status: proposal for discussion, not an implementation commitment. Prepared November 29, 2026. “User-submitted project” is interpreted as a product.
+Status: user-approved direction; initial implementation on `codex/product-contributions`. See [implementation and verification](product-contributions-implementation.md) for what is built and what remains deferred. Prepared November 29, 2026. “User-submitted project” is interpreted as a product.
 
 ## Key architecture points
 
@@ -79,3 +79,7 @@ Decision requested: agree on this user flow and the three product defaults befor
 
 Observed sources: main’s ProductLinkReviewView and ProductLinkStore; shared RetailProduct model; local backend/catalog/retail_product.py and IMPORTS.md; docs/final-stretch-roadmap.md. The local import files and roadmap contain unfinished work and are not proof of deployed behavior. This proposal changes no code, backend configuration or existing contract.
 
+
+## Contribution rewards
+
+User-approved direction: show “Is your item already here?” before submission. Proposed rewards are 10 for a new useful product, 5 for a useful confirmed match, 3 for useful photos/details, and 5 for newly checked retailer evidence. The initial implementation awards at most once per person/product, after operator acceptance; retries, repeated information and rejection award nothing. No cash redemption or leaderboard.

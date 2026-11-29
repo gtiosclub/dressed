@@ -5,13 +5,15 @@ struct RetailCatalogRecord: Decodable {
     let id: String
     let category: ClothingCategory
     let retailer: String
-    let productURL: URL
+    let productURL: URL?
     let title: String
     let imageURL: URL?
     let source: String
     let status: String
     let retailProduct: RetailProduct
     /// An https URL in a hosted catalog, or a pack-relative path in a local catalog pack.
+    var contributions: [ProductContributionCredit]? = nil
+    var verification: ProductVerification? = nil
     var cutoutImageURL: String? = nil
 
     var catalogProduct: CatalogProduct {
@@ -24,6 +26,8 @@ struct RetailCatalogRecord: Decodable {
             status: status, lastCheckedAt: retailProduct.observedAt
         )
         result.retailProduct = retailProduct
+        result.contributions = contributions
+        result.verification = verification
         result.cutoutImageURL = cutoutImageURL.flatMap(URL.init(string:)).flatMap { $0.scheme == "https" ? $0 : nil }
         return result
     }

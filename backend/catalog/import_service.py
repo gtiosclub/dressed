@@ -34,6 +34,8 @@ def development_verifier(token):
 
 
 def make_handler(store, verify):
+    from contributions import Contributions
+    contributions = Contributions(store)
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -68,11 +70,20 @@ def make_handler(store, verify):
                     if self.headers.get('Transfer-Encoding'):
                         raise ValueError('chunked bodies unsupported')
                     size = int(self.headers.get('Content-Length', '0'))
-                    if not 0 < size <= 8192:
+                    limit = 2_800_000 if parts.path == '/v1/contribution-photos' else 16384
+                    if not 0 < size <= limit:
                         raise ValueError('body must be 1 byte to 8 KB')
                     data = json.loads(self.rfile.read(size))
                     if not isinstance(data, dict):
                         raise ValueError('JSON object required')
+                    if parts.path == '/v1/contribution-photos':
+                        if set(data) != {'clientRequestId', 'image'}:
+                            raise ValueError('invalid upload')
+                        return self.send(201, contributions.upload(owner, data['clientRequestId'], data['image']))
+                    if parts.path == '/v1/contribution-matches':
+                        return self.send(200, contributions.matches(owner, data))
+                    if parts.path == '/v1/contributions':
+                        return self.send(202, contributions.submit(owner, data))
                     if parts.path == '/v1/product-submissions':
                         if set(data) != {'url', 'clientRequestId', 'confirmSharedCatalog'}:
                             raise ValueError('expected url, clientRequestId, confirmSharedCatalog')
@@ -83,6 +94,19 @@ def make_handler(store, verify):
                         if not store.submission(sid, owner):
                             return self.send(404, {'error': 'not_found'})
                         return self.send(202, store.retry(sid, owner))
+                elif parts.path == '/v1/contributions':
+                    return self.send(200, contributions.history(owner))
+                elif parts.path.startswith('/v1/contribution-photos/'):
+                    image = contributions.photo(owner, parts.path.rsplit('/', 1)[-1])
+                    if image is None:
+                        return self.send(404, {'error': 'not_found'})
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'image/jpeg')
+                    self.send_header('Content-Length', str(len(image)))
+                    self.send_header('Cache-Control', 'private, no-store')
+                    self.end_headers()
+                    self.wfile.write(image)
+                    return
                 elif parts.path == '/v1/products':
                     query = parse_qs(parts.query)
                     result = store.search(query.get('q', [''])[0], query.get('category', [None])[0],

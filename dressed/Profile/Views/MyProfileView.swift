@@ -46,6 +46,11 @@ struct MyProfileView: View {
 
                     statsSection
 
+                    if let ownerId {
+                        ProfileContributionSummary(ownerId: ownerId)
+                            .padding(.horizontal, DSSpacing.lg)
+                    }
+
                     postsSection
 
                     Button(role: .destructive) {

@@ -27,7 +27,7 @@ struct CatalogProductRow: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.primary)
                     }
-                    Label("View at \(product.sourceName)", tabler: "TablerArrowUpRight", size: 12)
+                    Label(product.productURL == nil ? "View product" : "View at \(product.sourceName)", tabler: "TablerArrowUpRight", size: 12)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -69,12 +69,18 @@ struct CatalogProductImage: View {
     let product: CatalogProduct
 
     var body: some View {
+        Group {
+            if product.displayImageURL?.absoluteString.hasPrefix("/v1/contribution-photos/") == true {
+                CatalogMediaImage(url: product.displayImageURL)
+            } else {
         AsyncImage(url: product.displayImageURL, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
             if case .success(let image) = phase {
                 image.resizable().scaledToFill().transition(.opacity)
             } else {
                 GarmentArtwork(category: product.category)
                     .padding(DSSpacing.md)
+            }
+        }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

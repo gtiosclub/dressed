@@ -62,6 +62,16 @@ def main():
     replay.add_argument('--details-per-query', type=int, default=4)
     replay.add_argument('--output', type=Path)
     sub.add_parser('candidates')
+    sub.add_parser('contributions')
+    sub.add_parser('cleanup-photos')
+    contribution = sub.add_parser('review-contribution')
+    contribution.add_argument('id')
+    contribution.add_argument('--accept', action='store_true')
+    contribution.add_argument('--target-id', default='')
+    contribution.add_argument('--verified-candidate', default='')
+    contribution.add_argument('--reason', default='')
+    contribution.add_argument('--reviewer', required=True)
+    contribution.add_argument('--photos-approved', action='store_true')
     quality = sub.add_parser('quality', help='read-only coverage, metadata completeness, and category suggestions')
     quality.add_argument('--output', type=Path)
     sub.add_parser('index-jobs', help='inspect pending image-index handoff; no embedding worker is configured')
@@ -91,7 +101,19 @@ def main():
     args = parser.parse_args()
     store = ImportStore(args.db or ROOT / 'local-data' / (args.mode + '-imports.sqlite'), args.mode)
     result = None
-    if args.command == 'submit':
+    if args.command in ('contributions', 'review-contribution', 'cleanup-photos'):
+        from contributions import Contributions
+        service = Contributions(store)
+        if args.command == 'contributions':
+            result = service.pending()
+        elif args.command == 'cleanup-photos':
+            service.cleanup()
+            result = {'cleaned': True}
+        else:
+            result = service.review(args.id, accept=args.accept, target_id=args.target_id,
+                                    verified_candidate=args.verified_candidate, reason=args.reason,
+                                    reviewer=args.reviewer, photos_approved=args.photos_approved)
+    elif args.command == 'submit':
         result = store.submit(args.owner, args.request_id, args.url, args.confirm_shared_catalog)
     elif args.command in ('work', 'poll'):
         config = json.loads(args.config.read_text())

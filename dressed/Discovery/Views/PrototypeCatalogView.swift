@@ -70,7 +70,7 @@ struct PrototypeCatalogView: View {
     }
 
     private func productRow(_ product: CatalogProduct) -> some View {
-        Link(destination: product.productURL) {
+        NavigationLink { DiscoveryIdeaDetailView(product: product) } label: {
             HStack(alignment: .top, spacing: 12) {
                 AsyncImage(url: product.displayImageURL) { image in
                     image.resizable().scaledToFill()

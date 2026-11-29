@@ -250,6 +250,10 @@ class ImportStore:
         terms = query.casefold().split()
         with self.db() as db:
             records = [json.loads(row[0]) for row in db.execute("SELECT record FROM catalog WHERE state='active' ORDER BY id")]
+        for record in records:
+            verification = record.get('verification', {})
+            if verification.get('state') == 'retailer_link_checked' and verification.get('expiresAt', 0) <= self.clock():
+                verification['state'] = 'needs_recheck'
         records = [p for p in records if (category is None or p['category'] == category) and
                    all(t in ' '.join([p['title'], p['retailer'], p['retailProduct'].get('brand') or '', p['category']]).casefold() for t in terms)]
         return {'products': records[offset:offset+limit], 'total': len(records),

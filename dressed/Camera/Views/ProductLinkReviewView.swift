@@ -7,6 +7,7 @@ struct ProductLinkReviewView: View {
     let onLater: () -> Void
     let onSaved: () -> Void
 
+    @State private var showsContribution = false
     @State private var name = ""
     @State private var category: ClothingCategory = .other
     @State private var confirmed = false
@@ -79,6 +80,12 @@ struct ProductLinkReviewView: View {
                     Section { Text(errorMessage).foregroundStyle(.red) }
                 }
 
+                Section("Shared Catalog") {
+                    Button("Contribute This Product") { showsContribution = true }
+                        .accessibilityIdentifier("productLink.contribute")
+                    Text("Review public photos, credits and existing products before submitting. Wishlist saves stay private.")
+                }
+
                 Section {
                     Button(saving ? "Saving…" : "Save to Wishlist", action: save)
                         .disabled(saving || !confirmed || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -90,6 +97,9 @@ struct ProductLinkReviewView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(link.isShared ? "Later" : "Cancel", action: onLater)
                 }
+            }
+            .sheet(isPresented: $showsContribution) {
+                ProductContributionView(ownerId: ownerId, initialURL: link.url.absoluteString)
             }
             .task(id: link.id) { await loadDetails() }
         }

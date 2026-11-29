@@ -7,7 +7,7 @@ struct CatalogProduct: Codable, Identifiable {
     let sourceName: String
     let externalId: String
     let title: String
-    let productURL: URL
+    let productURL: URL?
     let category: ClothingCategory
     let brand: String?
     let imageURL: URL?
@@ -18,6 +18,8 @@ struct CatalogProduct: Codable, Identifiable {
     let lastCheckedAt: String
     var retailProduct: RetailProduct? = nil
     /// The product alone on a transparent background, when ingest made one. Preferred for display.
+    var contributions: [ProductContributionCredit]? = nil
+    var verification: ProductVerification? = nil
     var cutoutImageURL: URL? = nil
 
     var displayImageURL: URL? { cutoutImageURL ?? imageURL }
