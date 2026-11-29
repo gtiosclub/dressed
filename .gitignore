@@ -85,3 +85,4 @@ backend/catalog/local-data/
 *.mlpackage
 dressed/Camera/Models/
 CatalogPack/
+dressed.xcodeproj/xcshareddata/xcschemes/dressed.xcscheme

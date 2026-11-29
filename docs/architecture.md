@@ -1,3 +1,45 @@
+## Avatar onboarding (November 28, 2026, branch `viz-avatar-onboarding`)
+
+After sign-in, each account sees `AvatarOnboardingView` once on each device (`dressed/Onboarding`):
+welcome, full-body photo guide (camera via `CameraCaptureView` or the photo library), review,
+generation, then a pixel-mosaic reveal adapted from Eric's `eric-avatar-exp` branch. Generation
+reuses `TryOnPipeline.prepareAvatar`, which saves the stylized avatar as the owner's current
+try-on avatar, so the Avatar tab dresses that avatar instead of `TryOnBitmap.neutralFigure()`.
+The photo stays in memory and is not saved or uploaded to Firebase. It is sent to OpenAI, and
+the guide screen says so. Skipping or finishing marks onboarding done (`UserDefaults`, per
+owner). The Avatar tab adds a change-photo button and a "No avatar yet" empty state that open
+the same flow. Debug flags: `-showAvatarOnboarding`, `-skipAvatarOnboarding` and
+`-mockAvatarCreator` (returns the neutral figure, with no API call). `-mockSignedIn` skips it.
+The app no longer generates an avatar from the neutral figure on its own (`ProfileView`,
+`GarmentBodyPartCoordinator` and `syncWornItems` wait for the owner's avatar), so a background
+job cannot overwrite the photo avatar and no credits are spent before the photo. The avatar
+prompt now asks the model to keep the person recognizable. Paid image requests are capped per
+launch (`TryOnRequestBudget`), and try-on job errors appear in a dismissible banner. No Figma
+frame exists. The production key path (server-side proxy) and a "remove avatar" action are TBD.
+Not yet built or run on a simulator.
+
+## Try-on outfit composites (November 28, 2026)
+
+**Recommended path (implemented on client):** lazy **aligned outfit** rendering — one
+OpenAI images call per worn combination when the user wears pieces or opens Full Screen Try
+On (`TryOnVersions.alignedOutfitProcessing`, `refreshAlignedOutfitComposite`). Inputs are
+the canonical avatar plus up to three worn-source references (originals, body-part cache, or
+fitted assets). Output is saved on the draft as `compositeImagePath`; cache invalidation is
+sorted visible worn garment IDs plus avatar version. Body-part PNGs remain optional **input
+references** only; `TryOnVersions.bodyPartTileCompositingEnabled` is **false**, so slot
+stacking and skin-slot baking are not the primary display path.
+
+**Later (template, not deployed):** a Firebase Callable or Storage trigger
+`onClosetItemWritten` may queue regeneration for that item against the current closet,
+capped (e.g. 20 outfits), storing metadata under
+`users/{uid}/outfitComposites/{hash}`. See [backend/functions/README.md](../backend/functions/README.md)
+and [garment-body-part.md](../backend/schemas/garment-body-part.md). Full combinatorial
+generation on every upload is explicitly **not** done on the client.
+
+Per-item **body-region** layers still cache locally/Firestore for reuse as references.
+See [garment-body-part.md](../backend/schemas/garment-body-part.md). Firestore/Storage
+rule changes are in-repo and not deployed unless published separately.
+
 ## Post photo and outfit publication (November 19, 2026)
 
 The current New post composer now requires an explicitly selected Photos image and
@@ -416,7 +458,7 @@ The current `main` working tree contains a local-only import prototype under
 `dressed/Camera/Views/PrototypeImportView.swift`, and
 `DressedShareExtension/ShareViewController.swift`. A share extension accepts one
 supported image from file, data, or UIImage share representations, converts it
-to a bounded JPEG, writes a user-bound draft into `group.com.jdayal.dresseddev`, and tells the
+to a bounded JPEG, writes a user-bound draft into `group.gtiosclub.dressed`, and tells the
 user to open Dressed. Camera and photo-library images enter the same review
 screen. Apple's on-device Vision classifier may suggest a category for one
 garment in the whole image; no-match and failure states allow manual details.
@@ -528,7 +570,7 @@ The original baseline below describes the project before #50:
 As of commit `5c10212`:
 
 - `dressed.xcodeproj` is at the repository root. Swift and assets live in `dressed/`.
-- `dressed/DressedApp.swift` configures Firebase once at launch.
+- `dressed/DressedApp.swift` calls `FirebaseBootstrap.configureIfNeeded()` once at launch (App Check providers only when enabled; see `docs/IOS_DEVELOPMENT.md`).
 - `dressed/ContentView.swift` displays `Authentication` from `dressed/firebase/AuthPage.swift`.
 - Email/password sign-in and account creation exist; success prints to the console. There is no authenticated tab shell yet.
 - Firebase packages include Core, Auth, Storage, Firestore, Database, AI and AILogic. Linking a package does not mean its service is provisioned or used.
