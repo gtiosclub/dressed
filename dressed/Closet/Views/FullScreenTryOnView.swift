@@ -131,14 +131,7 @@ struct FullScreenTryOnView: View {
 
     var body: some View {
         avatarArea
-            .background(
-                LinearGradient(
-                    colors: [DSColor.raised, DSColor.secondaryFill],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea()
-            )
+            .background(DSColor.background.ignoresSafeArea())
             .overlay { noAvatarState }
             .overlay {
                 if let zone = selectedZone {

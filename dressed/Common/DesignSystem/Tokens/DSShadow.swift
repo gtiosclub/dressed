@@ -12,7 +12,7 @@ struct DSShadow {
     static let floating = DSShadow(color: .black.opacity(0.25), radius: 25, x: 0, y: 4)    // search bar
     static let card = DSShadow(color: .black.opacity(0.1), radius: 5, x: 1, y: 1)          // list rows
 
-    static let postCard = DSShadow(color: Color(hex: 0xBEBEBE, opacity: 0.25), radius: 5, x: 2, y: 2)        // front Friends card
+    static let postCard = DSShadow(color: .black.opacity(0.18), radius: 16, x: 0, y: 6)                     // front Friends card
 
     static let selectedGlow = DSShadow(color: DSColor.brandLight.opacity(0.3), radius: 30, x: 1, y: 1) // selected closet tile
     static let selectedRow = DSShadow(color: DSColor.brandLight.opacity(0.5), radius: 5, x: 1, y: 1)   // selected candidate row
