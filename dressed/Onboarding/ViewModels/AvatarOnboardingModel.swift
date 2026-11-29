@@ -114,6 +114,9 @@ final class AvatarOnboardingModel: ObservableObject {
         step = startsAtPhoto ? .photoGuide : .welcome
     }
 
+    // Avoid the isolated-deinit back-deployment runtime path on older simulators.
+    nonisolated deinit {}
+
     func start() {
         step = .photoGuide
     }
