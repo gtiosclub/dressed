@@ -1,32 +1,44 @@
-# Firebase Functions (try-on scaffolding)
+# Firebase Functions — parallel outfit composite prefetch (optional; requires Blaze)
 
-**Status:** template only — not deployed, not wired from the iOS client. Do not place
-service-account keys or OpenAI secrets in this repository.
+**Preferred path without Blaze:** [`supabase/README.md`](../../supabase/README.md) — Edge Function writes the same Firestore/Storage cache; iOS calls it after `ClosetCloudSync`.
 
-## Intended responsibilities
+When a signed-in user saves a closet item to `users/{uid}/items/{itemId}` (via `ClosetCloudSync`),
+**`prefetchOutfitsOnClosetItemCreated`** runs:
 
-| Trigger | Purpose |
-| --- | --- |
-| `onClosetItemWritten` (Firestore `users/{uid}/closetItems/{itemId}` or Storage object finalize) | When a piece is added or updated, enqueue **bounded** outfit-composite regeneration for outfits that include that item (cap e.g. 20 combinations with the user’s current closet). |
-| Callable `requestOutfitComposite` (optional) | Accept `{ wornItemIds[], avatarVersion }`; return or write `users/{uid}/outfitComposites/{hash}` metadata and a Storage PNG path. |
+1. Loads the full closet + try-on avatar profile (`users/{uid}/tryOn/profile`).
+2. Builds **all** outfit combinations that include the new item (one garment per slot: top / bottom / shoes / optional headwear).
+3. Skips combos that already have `outfitComposites/{cacheKey}` with `status: ready`.
+4. Calls OpenAI **in parallel** (`p-limit`, default **8** concurrent).
+5. Writes every PNG to Storage + Firestore metadata + `outfitCacheIndex.cachedKeys` **as each job finishes** (not one big batch at the end).
 
-The **client-first** milestone uses lazy `refreshAlignedOutfitComposite` on wear (see
-`docs/architecture.md`). This folder documents the optional **power-user batch** path.
+## Secrets & environment
 
-## Layout (TODO for lead / backend)
+| Param | Where | Purpose |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Firebase secret | Images API |
+| `OUTFIT_PARALLEL_LIMIT` | Functions env (optional) | Default `8` |
+| `OUTFIT_MAX_COMBOS` | Functions env (optional) | `0` = no cap (all combinations); set e.g. `48` to limit cost |
 
+Set the secret before deploy:
+
+```sh
+cd backend/functions && npm install
+firebase functions:secrets:set OPENAI_API_KEY --project out-fitted
+firebase deploy --only functions:prefetchOutfitsOnClosetItemCreated --project out-fitted
 ```
-backend/functions/
-  README.md                 # this file
-  onClosetItemWritten.template.mjs
-```
 
-Copy the template to your Firebase Functions project, set environment config for OpenAI
-server-side only, and deploy from an authorized maintainer machine.
+Also deploy **Firestore**, **Storage** rules (try-on profile + canonical PNG paths).
 
-## Metadata contract (draft)
+## Client prerequisites
 
-Document id: stable hash of sorted `wornItemIds` + `avatarVersion` + prompt/provider version.
+1. User **signed in** (`ClosetCloudSync` / `TryOnCloudSync`).
+2. **Avatar** created once (uploads `users/{uid}/tryOn/canonical.png` + profile doc).
+3. **Firebase Storage** enabled on the project.
+4. Closet item: JPEG at `users/{uid}/items/{itemId}/original.jpg` + Firestore item row.
 
-Fields mirror `TryOnOutfit.compositeImagePath` semantics: `storagePath`, `bakedGarmentIDs`,
-`processingVersion`, `updatedAt`, `status`.
+## Cost / scale warning
+
+“All combinations” is `|tops| × |bottoms| × |shoes| × |headwear?|` for combos containing the new piece.
+Use `OUTFIT_MAX_COMBOS` in production until budget is approved.
+
+The iOS client still prefetches up to 24 combos locally when offline from cloud; the function is the authoritative parallel batch for signed-in users.

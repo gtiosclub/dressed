@@ -1,0 +1,16 @@
+{
+  "name": "dressed-functions",
+  "description": "Outfit composite prefetch on closet item upload (parallel OpenAI)",
+  "type": "module",
+  "engines": { "node": "20" },
+  "main": "index.js",
+  "scripts": {
+    "lint": "node --check index.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.3.0",
+    "form-data": "^4.0.2",
+    "p-limit": "^6.2.0"
+  }
+}

@@ -24,6 +24,8 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     @Published private(set) var canRedo = false
     private var history = UndoHistory(initial: OutfitSnapshot())
     private var isRestoring = false
+    /// Nested `withoutWornHistory` calls commit once at the outermost scope (one user gesture).
+    private var wornHistorySuppressed = 0
 
     // nil for previews, which should not read or write anyone's saved avatar.
     private let ownerId: String?
@@ -34,9 +36,22 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     }
 
     private func recordWornChange() {
-        guard !isRestoring else { return }
+        guard !isRestoring, wornHistorySuppressed == 0 else { return }
         history.commit(OutfitSnapshot(worn))
         refreshHistoryFlags()
+    }
+
+    /// Applies several `worn` mutations as one undo step (zone clear + wear).
+    func withoutWornHistory(_ work: () -> Void) {
+        wornHistorySuppressed += 1
+        defer {
+            wornHistorySuppressed -= 1
+            if wornHistorySuppressed == 0, !isRestoring {
+                history.commit(OutfitSnapshot(worn))
+                refreshHistoryFlags()
+            }
+        }
+        work()
     }
 
     private func refreshHistoryFlags() {

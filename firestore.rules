@@ -253,6 +253,12 @@ service cloud.firestore {
       allow delete: if owns(uid);
     }
 
+    match /users/{uid}/tryOn/{docId} {
+      allow get, list: if owns(uid);
+      allow create, update: if owns(uid) && docId == 'profile';
+      allow delete: if false;
+    }
+
     match /users/{uid}/outfits/{outfitId} {
       allow get, list: if owns(uid);
       allow create: if owns(uid) && validOutfit(uid, outfitId);

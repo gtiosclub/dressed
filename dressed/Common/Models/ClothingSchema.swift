@@ -18,4 +18,9 @@ struct ClothingItem: Codable, Identifiable {
 extension ClothingItem {
     /// Scarves wear on the top body slot but stay categorized as accessories in the closet.
     var isScarfLike: Bool { TryOnBodySlot.scarfLikeName(name) }
+    var isHeadwearLike: Bool { TryOnBodySlot.headwearLikeName(name) }
+    /// Pendants, necklaces, and similar — top slot, not the hat zone.
+    var isTorsoAccessoryLike: Bool {
+        category == .accessories && !isScarfLike && !isHeadwearLike
+    }
 }

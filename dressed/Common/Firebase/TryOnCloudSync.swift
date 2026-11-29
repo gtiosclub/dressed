@@ -1,0 +1,113 @@
+import FirebaseAuth
+import FirebaseFirestore
+import FirebaseStorage
+import Foundation
+import UIKit
+
+/// Canonical avatar metadata + PNG for server prefetch and cross-device restore.
+enum TryOnCloudSync {
+    private static let profileDoc = "profile"
+    private static let canonicalStoragePath = "tryOn/canonical.png"
+    private static let avatarJSONStoragePath = "tryOn/avatar.json"
+
+    static func hasCloudAvatar(ownerId: String) async -> Bool {
+        guard Auth.auth().currentUser?.uid == ownerId else { return false }
+        do {
+            let doc = try await Firestore.firestore()
+                .collection("users").document(ownerId)
+                .collection("tryOn").document(profileDoc)
+                .getDocument()
+            return doc.exists && doc.data()?["canonicalStoragePath"] != nil
+        } catch {
+            return false
+        }
+    }
+
+    /// When this device has no local avatar, pulls Firestore metadata + Storage bundle into `TryOnLibrary`.
+    @discardableResult
+    static func restoreLocalAvatarIfNeeded(ownerId: String) async -> Bool {
+        guard Auth.auth().currentUser?.uid == ownerId else { return false }
+        let library = TryOnLibrary(ownerId: ownerId)
+        let snapshot = await library.snapshot()
+        guard snapshot.avatar == nil else { return false }
+        do {
+            let doc = try await Firestore.firestore()
+                .collection("users").document(ownerId)
+                .collection("tryOn").document(profileDoc)
+                .getDocument()
+            guard doc.exists, let data = doc.data() else { return false }
+            let storage = Storage.storage()
+            let pngRef = storage.reference(withPath: "users/\(ownerId)/\(canonicalStoragePath)")
+            let jsonRef = storage.reference(withPath: "users/\(ownerId)/\(avatarJSONStoragePath)")
+            let maxBytes = 12 * 1024 * 1024
+            async let pngData = pngRef.data(maxSize: Int64(maxBytes))
+            async let jsonData = jsonRef.data(maxSize: Int64(maxBytes))
+            let (png, json) = try await (pngData, jsonData)
+            let avatar = try TryOnCoding.decoder.decode(TryOnAvatar.self, from: json)
+            try await library.restoreAvatarFromCloud(avatar, canonicalPNG: png)
+            #if DEBUG
+            NSLog("[TryOnCloudSync] restored avatar v%i for %@", avatar.version, ownerId)
+            #endif
+            return true
+        } catch {
+            #if DEBUG
+            NSLog("[TryOnCloudSync] restore failed %@", error.localizedDescription)
+            #endif
+            return false
+        }
+    }
+
+    /// Uploads the current on-disk avatar after onboarding or avatar refresh.
+    static func syncCurrentLocalAvatar(ownerId: String) async {
+        guard Auth.auth().currentUser?.uid == ownerId else { return }
+        let library = TryOnLibrary(ownerId: ownerId)
+        let snapshot = await library.snapshot()
+        guard let avatar = snapshot.avatar else { return }
+        let file = snapshot.root.appendingPathComponent(avatar.canonicalImagePath)
+        await syncAvatar(ownerId: ownerId, avatar: avatar, canonicalFileURL: file, libraryRoot: snapshot.root)
+    }
+
+    static func syncAvatar(ownerId: String, avatar: TryOnAvatar, canonicalFileURL: URL) async {
+        let library = TryOnLibrary(ownerId: ownerId)
+        let root = await library.root
+        await syncAvatar(ownerId: ownerId, avatar: avatar, canonicalFileURL: canonicalFileURL, libraryRoot: root)
+    }
+
+    private static func syncAvatar(
+        ownerId: String,
+        avatar: TryOnAvatar,
+        canonicalFileURL: URL,
+        libraryRoot: URL
+    ) async {
+        guard Auth.auth().currentUser?.uid == ownerId else { return }
+        guard let png = try? Data(contentsOf: canonicalFileURL), !png.isEmpty else { return }
+        let jsonRelative = "avatars/\(avatar.id)/avatar.json"
+        let jsonURL = libraryRoot.appendingPathComponent(jsonRelative)
+        guard let json = try? Data(contentsOf: jsonURL), !json.isEmpty else { return }
+        let storagePath = "users/\(ownerId)/\(canonicalStoragePath)"
+        let jsonStoragePath = "users/\(ownerId)/\(avatarJSONStoragePath)"
+        do {
+            let bucket = Storage.storage()
+            let pngRef = bucket.reference(withPath: storagePath)
+            let pngMeta = StorageMetadata()
+            pngMeta.contentType = "image/png"
+            _ = try await pngRef.putDataAsync(png, metadata: pngMeta)
+            let jsonRef = bucket.reference(withPath: jsonStoragePath)
+            let jsonMeta = StorageMetadata()
+            jsonMeta.contentType = "application/json"
+            _ = try await jsonRef.putDataAsync(json, metadata: jsonMeta)
+            let db = Firestore.firestore()
+            try await db.collection("users").document(ownerId).collection("tryOn").document(profileDoc).setData([
+                "avatarId": avatar.id,
+                "avatarVersion": avatar.version,
+                "canonicalStoragePath": storagePath,
+                "avatarJSONStoragePath": jsonStoragePath,
+                "updatedAt": FieldValue.serverTimestamp()
+            ], merge: true)
+        } catch {
+            #if DEBUG
+            NSLog("[TryOnCloudSync] avatar sync failed %@", error.localizedDescription)
+            #endif
+        }
+    }
+}

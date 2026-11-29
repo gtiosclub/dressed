@@ -34,6 +34,8 @@ struct FullScreenTryOnView: View {
   @State private var viewportOffset: CGSize = .zero
   @State private var viewportOffsetBase: CGSize = .zero
   @State private var canvasHeight: CGFloat = 1
+  /// Pinch / pan in progress — outfit tap zones must not steal touches.
+  @State private var isViewportGestureActive = false
 
     /// Widest the figure gets is about 0.38 units (hands out to the sides, wide skirt hems); the view
     /// is 1/0.95 units tall. 0.40 leaves a little margin on top of that.
@@ -62,9 +64,10 @@ struct FullScreenTryOnView: View {
 
         func accepts(_ item: ClothingItem) -> Bool {
             switch self {
-            case .hat: return item.category == .accessories && !item.isScarfLike
+            case .hat: return item.category == .accessories && item.isHeadwearLike
             case .shirt:
-                return categories.contains(item.category) || item.isScarfLike || item.category == .other
+                return categories.contains(item.category) || item.isScarfLike || item.isTorsoAccessoryLike
+                    || item.category == .other
             case .pants: return [.pants, .skirts, .dresses].contains(item.category)
             case .shoes: return item.category == .shoes
             }
@@ -148,8 +151,7 @@ struct FullScreenTryOnView: View {
                 }
             }
             .overlay(alignment: .topLeading) { failureBanner }
-            .overlay(alignment: .topTrailing) { topTrailingControls }
-            .overlay(alignment: .bottomLeading) { undoRedoBar }
+            .overlay(alignment: .bottom) { bottomToolBar }
             .animation(.snappy, value: selectedZone)
             .animation(.snappy, value: viewportScale)
             .task(id: wornSignature) {
@@ -236,20 +238,6 @@ struct FullScreenTryOnView: View {
             .padding(.top, DSSpacing.sm)
     }
 
-    @ViewBuilder
-    private var topTrailingControls: some View {
-        VStack(alignment: .trailing, spacing: DSSpacing.sm) {
-            if isTabRoot {
-                avatarPhotoButton
-            }
-            shareButton
-            if let region = zoomRegionLabel {
-                zoomRegionBadge(region)
-            }
-        }
-        .padding(.trailing, DSSpacing.lg)
-        .padding(.top, DSSpacing.sm)
-    }
 
     @ViewBuilder
     private var failureBanner: some View {
@@ -272,7 +260,7 @@ struct FullScreenTryOnView: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
             .padding(.leading, isTabRoot ? DSSpacing.lg : DSSpacing.lg + 50 + DSSpacing.sm)
             // Leaves room for the 43 pt buttons on the right.
-            .padding(.trailing, DSSpacing.lg + 43 + DSSpacing.sm)
+            .padding(.trailing, DSSpacing.lg)
             .padding(.top, DSSpacing.sm)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("tryon.error")
@@ -335,14 +323,25 @@ struct FullScreenTryOnView: View {
         .accessibilityLabel("Zoomed in, showing \(region.rawValue)")
     }
 
-    private var undoRedoBar: some View {
-        OutfitUndoRedoButtons(
-            canUndo: model.canUndo,
-            canRedo: model.canRedo,
-            undo: { model.undo(available: itemIDs) },
-            redo: { model.redo(available: itemIDs) }
-        )
-        .padding(DSSpacing.sm)
+    private var bottomToolBar: some View {
+        HStack(alignment: .center, spacing: DSSpacing.sm) {
+            OutfitUndoRedoButtons(
+                canUndo: model.canUndo,
+                canRedo: model.canRedo,
+                undo: { model.undo(available: itemIDs) },
+                redo: { model.redo(available: itemIDs) }
+            )
+            Spacer(minLength: DSSpacing.sm)
+            if let region = zoomRegionLabel {
+                zoomRegionBadge(region)
+            }
+            if isTabRoot {
+                avatarPhotoButton
+            }
+            shareButton
+        }
+        .padding(.horizontal, DSSpacing.sm)
+        .padding(.bottom, DSSpacing.sm)
     }
 
     private var zoomRegionLabel: ZoomBodyRegion? {
@@ -366,7 +365,7 @@ struct FullScreenTryOnView: View {
                 TryOnFittedFigure(model: tryOn)
                     .allowsHitTesting(false)
 
-                if tryOn.avatar != nil {
+                if tryOn.avatar != nil, outfitZonesAcceptTouches {
                     ForEach(Zone.allCases) { zone in
                         zoneButton(zone, in: size)
                     }
@@ -374,7 +373,8 @@ struct FullScreenTryOnView: View {
             }
             .scaleEffect(viewportScale)
             .offset(viewportOffset)
-            .gesture(viewportMagnification)
+            .contentShape(Rectangle())
+            .highPriorityGesture(viewportMagnification)
             .simultaneousGesture(viewportPan)
             .frame(width: size.width, height: size.height)
             .frame(width: geo.size.width, height: geo.size.height)
@@ -383,22 +383,29 @@ struct FullScreenTryOnView: View {
         }
     }
 
+    /// Tap-to-change-outfit zones only at full-body zoom; pinch/pan take over when zoomed or active.
+    private var outfitZonesAcceptTouches: Bool {
+        !isViewportGestureActive && viewportScale <= 1.02 && selectedZone == nil
+    }
+
     private var viewportMagnification: some Gesture {
         MagnificationGesture()
             .onChanged { value in
+                isViewportGestureActive = true
                 let next = viewportScaleBase * value
                 viewportScale = min(max(next, 1), Self.maxViewportScale)
             }
             .onEnded { _ in
                 viewportScaleBase = viewportScale
                 if viewportScale < 1.02 {
-                    withAnimation(.snappy) {
+                    withAnimation(.interactiveSpring(duration: 0.35, extraBounce: 0.12)) {
                         viewportScale = 1
                         viewportScaleBase = 1
                         viewportOffset = .zero
                         viewportOffsetBase = .zero
                     }
                 }
+                isViewportGestureActive = false
             }
     }
 
@@ -406,6 +413,7 @@ struct FullScreenTryOnView: View {
         DragGesture(minimumDistance: 2)
             .onChanged { value in
                 guard viewportScale > 1.02 else { return }
+                isViewportGestureActive = true
                 viewportOffset = CGSize(
                     width: viewportOffsetBase.width + value.translation.width,
                     height: viewportOffsetBase.height + value.translation.height
@@ -413,6 +421,7 @@ struct FullScreenTryOnView: View {
             }
             .onEnded { _ in
                 viewportOffsetBase = viewportOffset
+                isViewportGestureActive = false
             }
     }
 
@@ -491,10 +500,11 @@ struct FullScreenTryOnView: View {
     private func wornItem(in zone: Zone) -> ClothingItem? {
         switch zone {
         case .hat:
-            if let item = model.worn[.accessories], !item.isScarfLike { return item }
+            if let item = model.worn[.accessories], item.isHeadwearLike { return item }
             return nil
         case .shirt:
             if let scarf = model.worn[.accessories], scarf.isScarfLike { return scarf }
+            if let jewelry = model.worn[.accessories], jewelry.isTorsoAccessoryLike { return jewelry }
             return zone.categories.compactMap { model.worn[$0] }.first
         default:
             return zone.categories.compactMap { model.worn[$0] }.first
@@ -508,9 +518,13 @@ struct FullScreenTryOnView: View {
     }
 
     private func clear(_ zone: Zone) {
+        model.withoutWornHistory { clearUnbatched(zone) }
+    }
+
+    private func clearUnbatched(_ zone: Zone) {
         switch zone {
         case .hat:
-            if let worn = model.worn[.accessories], !worn.isScarfLike {
+            if let worn = model.worn[.accessories], worn.isHeadwearLike {
                 tryOn.takeOff(itemID: worn.id, category: .accessories)
                 model.worn[.accessories] = nil
             }
@@ -523,6 +537,10 @@ struct FullScreenTryOnView: View {
             }
             if let scarf = model.worn[.accessories], scarf.isScarfLike {
                 tryOn.takeOff(itemID: scarf.id, category: .accessories)
+                model.worn[.accessories] = nil
+            }
+            if let jewelry = model.worn[.accessories], jewelry.isTorsoAccessoryLike {
+                tryOn.takeOff(itemID: jewelry.id, category: .accessories)
                 model.worn[.accessories] = nil
             }
         default:
@@ -541,22 +559,33 @@ struct FullScreenTryOnView: View {
             clear(zone)
             return
         }
-        clear(zone)
         var placed = item
         placed.category = category
-        model.worn[category] = placed
+        model.withoutWornHistory {
+            clearUnbatched(zone)
+            model.worn[category] = placed
+        }
         guard let template = TryOnTemplateID.suggested(for: category) else {
             return
         }
         guard let photo = photo(for: item) else {
             return
         }
-        tryOn.wearFromCloset(
-            item: placed,
-            template: template,
-            image: photo,
-            avatarSource: TryOnBitmap.neutralFigure()
-        )
+        if TryOnVersions.bodyPartTileCompositingEnabled {
+            tryOn.wearFromCloset(
+                item: placed,
+                template: template,
+                image: photo,
+                avatarSource: TryOnBitmap.neutralFigure()
+            )
+        } else {
+            tryOn.wearForAlignedOutfit(
+                item: placed,
+                template: template,
+                image: photo,
+                avatarSource: TryOnBitmap.neutralFigure()
+            )
+        }
     }
 
     private func optionButton(_ item: ClothingItem) -> some View {

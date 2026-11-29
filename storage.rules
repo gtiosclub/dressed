@@ -21,6 +21,25 @@ service firebase.storage {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
+    // Canonical try-on avatar for server prefetch (PNG).
+    match /users/{uid}/tryOn/canonical.png {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.size > 0
+        && request.resource.size <= 12 * 1024 * 1024
+        && request.resource.contentType == 'image/png';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid}/tryOn/avatar.json {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.size > 0
+        && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType == 'application/json';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Full aligned outfit composite PNG (sorted worn item cache key); owner read/write only.
     match /users/{uid}/outfits/{fileName} {
       allow read: if request.auth != null && request.auth.uid == uid;

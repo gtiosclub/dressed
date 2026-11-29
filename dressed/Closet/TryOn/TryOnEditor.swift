@@ -100,6 +100,7 @@ final class TryOnEditorModel {
     }
 
     func reload() async {
+        await TryOnCloudSync.restoreLocalAvatarIfNeeded(ownerId: ownerId)
         let snapshot = await library.snapshot()
         root = snapshot.root
         avatar = snapshot.avatar
@@ -128,6 +129,17 @@ final class TryOnEditorModel {
     /// Fits a closet piece onto the canonical avatar and wears it. Creates the avatar first if needed.
     func garmentFitIsCurrent(_ asset: TryOnGarmentAsset) -> Bool {
         guard matchesAvatar(asset) else { return false }
+        if !TryOnVersions.bodyPartTileCompositingEnabled {
+            guard asset.status == .ready || asset.status == .needsReview else { return false }
+            if asset.processingVersion >= TryOnVersions.closetReferenceProcessing {
+                return true
+            }
+            if asset.bodyPartImagePath != nil,
+               asset.bodyPartGenerationVersion == TryOnVersions.bodyPartGeneration {
+                return true
+            }
+            return asset.processingVersion >= TryOnVersions.processing
+        }
         if let record = bodyPartStore.record(for: asset.id), bodyPartStore.isCurrent(record) {
             return asset.bodyPartImagePath != nil
                 && asset.bodyPartGenerationVersion == TryOnVersions.bodyPartGeneration
@@ -206,14 +218,69 @@ final class TryOnEditorModel {
                 }
                 continue
             }
-            wearFromCloset(
-                item: item,
-                template: template,
-                image: photo,
-                avatarSource: avatarSource
-            )
+            if TryOnVersions.bodyPartTileCompositingEnabled {
+                wearFromCloset(
+                    item: item,
+                    template: template,
+                    image: photo,
+                    avatarSource: avatarSource
+                )
+            } else {
+                wearForAlignedOutfit(
+                    item: item,
+                    template: template,
+                    image: photo,
+                    avatarSource: avatarSource
+                )
+            }
         }
         reconcileOutfitCompositeIfNeeded()
+    }
+
+    /// Registers closet cutouts and wears them; per-garment landmark fitting is not required.
+    func wearForAlignedOutfit(
+        item: ClothingItem,
+        template: TryOnTemplateID,
+        image: UIImage,
+        avatarSource: UIImage
+    ) {
+        guard pendingFits.insert(item.id).inserted else { return }
+        run("Wearing \(item.name)") { model in
+            defer { model.pendingFits.remove(item.id) }
+            let generation = model.activityGeneration
+            if model.avatar == nil {
+                guard TryOnAPIKey.isConfigured else {
+                    throw TryOnImageError.missingAPIKey
+                }
+                let key = try model.key()
+                let created = try await model.pipeline.prepareAvatar(from: avatarSource, key: key) { text in
+                    model.showActivity(text, generation: generation)
+                }
+                model.avatar = created
+                model.draft = nil
+                model.ensureDraft()
+                model.textureEpoch += 1
+                model.syncAvatarToCloud(created)
+            }
+            guard let avatar = model.avatar else { return }
+            if let existing = model.asset(for: item.id), model.garmentFitIsCurrent(existing) {
+                model.setWorn(existing, category: item.category, on: true)
+                GarmentBodyPartCoordinator.shared(for: model.ownerId).itemSaved(item, image: image)
+                model.reconcileOutfitCompositeIfNeeded()
+                return
+            }
+            let asset = try await model.pipeline.ensureClosetReference(
+                item: item,
+                template: template,
+                photo: image,
+                avatar: avatar
+            )
+            model.replace(asset)
+            model.setWorn(asset, category: item.category, on: true)
+            GarmentBodyPartCoordinator.shared(for: model.ownerId).itemSaved(item, image: image)
+            model.reconcileOutfitCompositeIfNeeded()
+            model.textureEpoch += 1
+        }
     }
 
     func wearFromCloset(item: ClothingItem, template: TryOnTemplateID, image: UIImage, avatarSource: UIImage) {
@@ -300,6 +367,7 @@ final class TryOnEditorModel {
             model.draft = nil
             model.ensureDraft()
             model.textureEpoch += 1
+            model.syncAvatarToCloud(avatar)
         }
     }
 
@@ -558,6 +626,13 @@ final class TryOnEditorModel {
     private func persistDraft() {
         guard let draft else { return }
         Task { try? await library.saveDraft(draft) }
+    }
+
+    fileprivate func syncAvatarToCloud(_ avatar: TryOnAvatar) {
+        let file = root.appendingPathComponent(avatar.canonicalImagePath)
+        Task {
+            await TryOnCloudSync.syncAvatar(ownerId: ownerId, avatar: avatar, canonicalFileURL: file)
+        }
     }
 
     private func key() throws -> String {

@@ -55,6 +55,56 @@ actor TryOnPipeline {
         return try await library.saveAvatar(avatar, image: image, silhouette: analysis.silhouette)
     }
 
+    /// Saves the closet cutout as the garment reference for a one-shot aligned outfit render (no source-fit landmarks).
+    func ensureClosetReference(
+        item: ClothingItem,
+        template: TryOnTemplateID,
+        photo: UIImage,
+        avatar: TryOnAvatar
+    ) async throws -> TryOnGarmentAsset {
+        guard let source = TryOnBitmap.aspectFit(photo, canvas: .canonical) else {
+            throw TryOnImageError.emptyImage
+        }
+        let original = try await library.saveOriginalIfNeeded(garmentID: item.id, image: source)
+        let existing = await library.snapshot().garments.first { $0.id == item.id }
+        let now = Date()
+        let asset = TryOnGarmentAsset(
+            id: item.id,
+            userID: ownerId,
+            avatarID: avatar.id,
+            avatarVersion: avatar.version,
+            originalImagePath: original,
+            fittedReferencePath: existing?.fittedReferencePath,
+            bodyPartImagePath: existing?.bodyPartImagePath,
+            bodyPartGenerationVersion: existing?.bodyPartGenerationVersion,
+            components: [],
+            anchors: existing?.anchors ?? [:],
+            contentBounds: existing?.contentBounds ?? TryOnRect(x: 0, y: 0, width: 1, height: 1),
+            fit: existing?.fit ?? TryOnGarmentFit(
+                templateId: template.rawValue,
+                fitStyle: template.fitStyle,
+                preserveSilhouette: template.preserveSilhouette,
+                ease: TryOnEase(maxLocalDisplacement: TryOnVersions.maxLocalDisplacement, shoulderDrop: 0),
+                upperTemplateId: nil,
+                bypassedUpperTemplate: false
+            ),
+            meshPath: nil,
+            occlusionPath: nil,
+            sourceCategory: item.category.rawValue,
+            sourceName: item.name,
+            processingVersion: TryOnVersions.closetReferenceProcessing,
+            styleVersion: TryOnVersions.style,
+            promptVersion: TryOnVersions.prompt,
+            providerVersion: TryOnVersions.provider,
+            attemptCount: existing?.attemptCount ?? 0,
+            status: .ready,
+            validation: .empty,
+            createdAt: existing?.createdAt ?? now,
+            updatedAt: now
+        )
+        return try await library.saveGarment(asset, fitted: nil, mask: nil, components: [])
+    }
+
     func prepareGarment(
         item: ClothingItem,
         template: TryOnTemplateID,

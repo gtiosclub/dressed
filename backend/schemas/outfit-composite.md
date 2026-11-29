@@ -63,5 +63,16 @@ Hex-encoded SHA-256 (64 lowercase hex characters).
 2. If signed in: Firestore metadata + Storage download; validate `garmentIds`, `avatarVersion`, `processingVersion`
 3. On miss: OpenAI `composeAlignedOutfit`, then write L1, Storage, Firestore, and index `cachedKeys`
 
+## Prefetch on closet save (bounded, not full brute force)
+
+Full factorial prefetch (every subset of the closet) does not scale. On each save, the client
+enqueues up to `TryOnVersions.outfitPrefetchMaxCombos` (default **24**) renders where the **new**
+piece is fixed in its body slot and every other active slot (top / bottom / shoes / headwear)
+varies across closet items (Cartesian product, capped). That covers “new top with each bottom × shoe”
+without rendering every optional accessory permutation.
+
+Requires an existing avatar, OpenAI key, and runs in the background via `AlignedOutfitPrefetchCoordinator`.
+It does not change the active try-on draft; it only writes L1 (+ Firebase when signed in).
+
 Per-item body-region layers remain under `garmentBodyParts` / `body-part.png`; this contract
 is only for **combination** composites.

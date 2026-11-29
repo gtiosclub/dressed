@@ -8,8 +8,8 @@ enum TryOnAPIKey {
     nonisolated static var openAI: String {
         #if DEBUG
         ProcessInfo.processInfo.environment["OPENAI_API_KEY"] ?? ""
-        #else
-        ""
+                #else
+        ProcessInfo.processInfo.environment["OPENAI_API_KEY"] ?? ""
         #endif
     }
 

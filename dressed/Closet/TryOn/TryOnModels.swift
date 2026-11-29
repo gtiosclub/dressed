@@ -70,8 +70,12 @@ enum TryOnVersions {
     static let bodyPartProcessing = 14
     /// Single OpenAI image for the full worn outfit aligned to the avatar (preferred display path).
     static let alignedOutfitProcessing = 16
+    /// Closet cutout saved for aligned-outfit API — no worn-photo landmark fit required.
+    static let closetReferenceProcessing = 17
     /// When false, body-part PNGs are references only — not stacked or skin-slot baked for display.
     static let bodyPartTileCompositingEnabled = false
+    /// Max aligned-outfit AI renders queued when one new closet piece is saved (top × bottom × shoes, capped).
+    static let outfitPrefetchMaxCombos = 24
     static let maxLocalDisplacement = 0.02
 }
 
@@ -89,7 +93,8 @@ enum TryOnBodySlot: String, Codable, CaseIterable {
         case .shoes: return .shoes
         case .accessories:
             if let name, scarfLikeName(name) { return .top }
-            return .headwear
+            if let name, headwearLikeName(name) { return .headwear }
+            return .top
         case .other: return nil
         }
     }
@@ -101,6 +106,21 @@ enum TryOnBodySlot: String, Codable, CaseIterable {
     static func scarfLikeName(_ name: String) -> Bool {
         let words = name.lowercased().split { !$0.isLetter }
         return words.contains("scarf") || words.contains("shawl")
+    }
+
+    /// Hats and head coverings — not necklaces, pendants, or other torso jewelry.
+    static func headwearLikeName(_ name: String) -> Bool {
+        let words = Set(name.lowercased().split { !$0.isLetter }.map(String.init))
+        let jewelry: Set<String> = [
+            "pendant", "necklace", "chain", "locket", "earring", "earrings", "bracelet",
+            "ring", "brooch", "anklet", "jewelry", "jewellery", "choker", "bangle", "cuff"
+        ]
+        if !jewelry.isDisjoint(with: words) { return false }
+        let hats: Set<String> = [
+            "hat", "cap", "beanie", "beret", "visor", "fedora", "bucket", "snapback",
+            "trucker", "headband", "turban", "bonnet", "toque"
+        ]
+        return !hats.isDisjoint(with: words)
     }
 
     var displayName: String {

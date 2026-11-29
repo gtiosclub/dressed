@@ -117,6 +117,14 @@ final class PrototypeClosetStore: ObservableObject {
             #if !RECOGNITION_LAB
             if let savedImage = UIImage(data: encoded) {
                 GarmentBodyPartCoordinator.shared(for: ownerId).itemSaved(record, image: savedImage)
+                AlignedOutfitPrefetchCoordinator.shared(for: ownerId).itemSaved(
+                    record,
+                    closet: updated,
+                    image: savedImage
+                )
+                Task {
+                    await ClosetCloudSync.syncSavedItem(record, imageData: encoded)
+                }
             }
             #endif
         } catch {

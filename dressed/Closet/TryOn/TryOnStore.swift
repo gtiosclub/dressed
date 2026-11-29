@@ -32,6 +32,14 @@ actor TryOnLibrary {
         )
     }
 
+    /// Writes a cloud-downloaded avatar bundle (PNG + metadata) as the current avatar.
+    func restoreAvatarFromCloud(_ avatar: TryOnAvatar, canonicalPNG: Data) throws {
+        guard let image = UIImage(data: canonicalPNG)?.cgImage else {
+            throw TryOnStoreError.unreadableImage
+        }
+        _ = try saveAvatar(avatar, image: image, silhouette: nil)
+    }
+
     func saveAvatar(_ avatar: TryOnAvatar, image: CGImage, silhouette: CGImage?) throws -> TryOnAvatar {
         var stored = avatar
         let directory = "avatars/\(avatar.id)"

@@ -6,6 +6,7 @@ import SwiftUI
 /// No Figma frame yet; built from design system tokens.
 struct AvatarOnboardingView: View {
     @StateObject private var model: AvatarOnboardingModel
+    let ownerId: String
     /// Called after the user accepts the avatar or skips.
     let onFinish: () -> Void
     /// When set, a close button replaces "Skip for now".
@@ -28,6 +29,7 @@ struct AvatarOnboardingView: View {
             creator: creator,
             startsAtPhoto: startsAtPhoto
         ))
+        self.ownerId = ownerId
         self.onFinish = onFinish
         self.onClose = onClose
     }
@@ -280,6 +282,7 @@ struct AvatarOnboardingView: View {
 
     private func finish() {
         model.complete()
+        Task { await TryOnCloudSync.syncCurrentLocalAvatar(ownerId: ownerId) }
         onFinish()
     }
 

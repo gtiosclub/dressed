@@ -38,18 +38,27 @@ private struct SignedInRoot: View {
     }
 
     var body: some View {
-        if showsOnboarding {
-            AvatarOnboardingView(
-                ownerId: userId,
-                creator: AvatarOnboardingStore.creator(ownerId: userId),
-                onFinish: {
-                    withAnimation(.easeOut(duration: 0.25)) { showsOnboarding = false }
-                }
-            )
-            .transition(.opacity)
-        } else {
-            AppTabs(session: session, userId: userId)
+        Group {
+            if showsOnboarding {
+                AvatarOnboardingView(
+                    ownerId: userId,
+                    creator: AvatarOnboardingStore.creator(ownerId: userId),
+                    onFinish: {
+                        withAnimation(.easeOut(duration: 0.25)) { showsOnboarding = false }
+                    }
+                )
                 .transition(.opacity)
+            } else {
+                AppTabs(session: session, userId: userId)
+                    .transition(.opacity)
+            }
+        }
+        .task(id: userId) {
+            guard showsOnboarding else { return }
+            if await TryOnCloudSync.hasCloudAvatar(ownerId: userId) {
+                AvatarOnboardingStore(ownerId: userId).markComplete()
+                showsOnboarding = false
+            }
         }
     }
 }
