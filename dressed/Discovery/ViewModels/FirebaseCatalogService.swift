@@ -12,7 +12,7 @@ struct FirebaseCatalogService: CatalogSearching {
         let products = try snapshot.documents.map { document in
             try document.data(as: RetailCatalogRecord.self).catalogProduct
         }.filter { product in
-            (category == nil || category == product.category) && terms.allSatisfy { term in
+            product.cutoutImageURL != nil && (category == nil || category == product.category) && terms.allSatisfy { term in
                 [product.title, product.sourceName, product.brand ?? "", product.category.rawValue]
                     .contains { $0.localizedCaseInsensitiveContains(term) }
             }

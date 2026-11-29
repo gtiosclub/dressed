@@ -1,0 +1,40 @@
+{
+ "author": "dressed_demo",
+ "note": "Discovery demo posts. Photos ship in the app (asset catalog or DemoPosts.bundle/<id>.jpg); items are catalog products shown as their cutouts, matched by exact title prefix in the catalog manifest. Pieces are similar products, not the exact garments in the photo.",
+ "posts": [
+  {"id": "demo_front_tee_jeans", "caption": "Simple tee and jeans.", "outfit": "Tee and jeans", "photo": "asset:DemoFrontTeeJeans", "daysAgo": 1,
+   "items": ["Classic rib tee black", "ALD Relaxed Fit Denim", "Sport sneakers white/tan"]},
+  {"id": "demo_studio_puffer", "caption": "Black on black, one good puffer.", "outfit": "City puffer", "photo": "bundle", "daysAgo": 2,
+   "items": ["REVERSIBLE DOWN JACKET", "Straight cord trousers black", "Leather city boots black"]},
+  {"id": "demo_street_cardigan", "caption": "Oatmeal knit, wide denim, done.", "outfit": "Weekend errands", "photo": "asset:DemoOutfitPhoto4", "daysAgo": 3,
+   "items": ["The Boxy Cardigan in Everyday Cotton", "ALD Relaxed Fit Denim", "Classic Easy Tote"]},
+  {"id": "demo_studio_satin_tee", "caption": "Ivory top, sharp trousers.", "outfit": "Satin and wool", "photo": "bundle", "daysAgo": 4,
+   "items": ["Monogram embroidery knit bone", "Cropped suit trousers washed black", "Kiki Heel - Black"]},
+  {"id": "demo_front_jacket_trousers", "caption": "Jacket and trousers.", "outfit": "Olive layers", "photo": "asset:DemoFrontJacketTrousers", "daysAgo": 5,
+   "items": ["ReWool Flight Jacket", "Luxe Merino Quarter-Zip Pullover", "The Easy Pant | Graphite"]},
+  {"id": "demo_street_stripes", "caption": "Stripes and white linen.", "outfit": "Summer in the city", "photo": "asset:DemoOutfitPhoto2", "daysAgo": 6,
+   "items": ["Pleat trousers off-white", "Zeppa Slide - Black", "Alba Shoulder Bag - Black"]},
+  {"id": "demo_studio_utility", "caption": "Utility jacket over everything.", "outfit": "Utility", "photo": "bundle", "daysAgo": 7,
+   "items": ["The Cropped Utility Jacket", "Barrel Pant", "Leather Ballet Flat"]},
+  {"id": "demo_studio_maxi_skirt", "caption": "Camel knit, long black skirt.", "outfit": "Long lines", "photo": "bundle", "daysAgo": 8,
+   "items": ["The Boxy Cardigan in Everyday Cotton", "Short fluid jersey skirt black", "Slim nappa ankle boots cherry"]},
+  {"id": "demo_street_leather", "caption": "Leather jacket, easy trousers.", "outfit": "Off duty", "photo": "asset:DemoOutfitPhoto3", "daysAgo": 9,
+   "items": ["Plush shearling jacket black", "Alaior trousers beige melange", "Pina Evening Bag"]},
+  {"id": "demo_front_overshirt_chinos", "caption": "Overshirt and chinos.", "outfit": "Corduroy", "photo": "asset:DemoFrontOvershirtChinos", "daysAgo": 10,
+   "items": ["Wide Wale Corduroy Shirt", "Straight cord trousers black", "Low Profile Suede Trainer"]},
+  {"id": "demo_studio_cashmere_crew", "caption": "Green cashmere, dark cords.", "outfit": "Cashmere crew", "photo": "bundle", "daysAgo": 11,
+   "items": ["Cashmere Embroidered Logo Crewneck", "Straight cord trousers black", "Leather city boots black"]},
+  {"id": "demo_street_blouse", "caption": "White cotton and a silk scarf.", "outfit": "Beach dusk", "photo": "asset:DemoOutfitPhoto1", "daysAgo": 12,
+   "items": ["Puffed cardigan off-white", "Archival Print Silk Fringe Scarf"]},
+  {"id": "demo_studio_scarf", "caption": "A scarf that is also the top.", "outfit": "Draped", "photo": "bundle", "daysAgo": 13,
+   "items": ["Scarf Cape", "ALD Relaxed Fit Denim", "Bow satin sandals black"]}
+ ],
+ "bundlePhotos": {
+  "demo_studio_puffer": ["www.toteme-studio.com", "City puffer black", 0],
+  "demo_studio_satin_tee": ["www.toteme-studio.com", "Satin tee white", 0],
+  "demo_studio_utility": ["www.everlane.com", "The Utility Barrel Pant", 0],
+  "demo_studio_maxi_skirt": ["www.cuyana.com", "Washable Silk Maxi Skirt", 2],
+  "demo_studio_cashmere_crew": ["www.everlane.com", "The Grade-A Cashmere Crew", 2],
+  "demo_studio_scarf": ["www.toteme-studio.com", "Draped scarf top", 0]
+ }
+}

@@ -107,7 +107,8 @@ def build_apple_vision(directory: Path) -> Path:
                     str(root / "dressed/Camera/ViewModels/ClothesParser.swift"),
                     str(root / "dressed/Camera/ViewModels/GarmentMask.swift"),
                     str(root / "dressed/Common/Models/ImportSchema.swift"),
-                    str(root / "dressed/Common/Models/ClothingSchema.swift")], check=True)
+                    str(root / "dressed/Common/Models/ClothingSchema.swift"),
+                    str(root / "dressed/Closet/TryOn/TryOnModels.swift")], check=True)
     return binary
 
 
@@ -135,7 +136,8 @@ def build_embedder(directory: Path) -> Path:
                     str(root / "dressed/Camera/ViewModels/CatalogEmbedding.swift"),
                     str(root / "dressed/Camera/ViewModels/GarmentMask.swift"),
                     str(root / "dressed/Common/Models/ImportSchema.swift"),
-                    str(root / "dressed/Common/Models/ClothingSchema.swift")], check=True)
+                    str(root / "dressed/Common/Models/ClothingSchema.swift"),
+                    str(root / "dressed/Closet/TryOn/TryOnModels.swift")], check=True)
     return binary
 
 

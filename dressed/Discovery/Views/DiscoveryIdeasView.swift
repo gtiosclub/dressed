@@ -278,9 +278,7 @@ private struct DiscoveryIdeaTile: View {
     let product: CatalogProduct
 
     var body: some View {
-        DSTile(style: .photo) {
-            CatalogProductImage(product: product)
-        }
+        DSTile { CatalogProductImage(product: product) }
     }
 }
 
@@ -297,9 +295,7 @@ struct DiscoveryIdeaDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
-                DSTile(style: .photo) {
-                    CatalogProductImage(product: product)
-                }
+                DSTile { CatalogProductImage(product: product, maxPixel: 1200) }
                 Text(product.title)
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(DSColor.textPrimary)
@@ -308,20 +304,6 @@ struct DiscoveryIdeaDetailView: View {
                     .foregroundStyle(DSColor.textMuted)
                 if let description = product.retailProduct?.description, !description.isEmpty {
                     Text(description).font(DSFont.body)
-                }
-                if let photos = product.retailProduct?.photos, photos.count > 1 {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: DSSpacing.sm) {
-                            ForEach(Array(photos.dropFirst().enumerated()), id: \.offset) { _, photo in
-                                AsyncImage(url: photo.url) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: { ProgressView() }
-                                .frame(width: 160, height: 200)
-                                .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg))
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("catalog.photoGallery")
                 }
                 if let options = product.retailProduct?.variantOptions {
                     ForEach(options.keys.sorted(), id: \.self) { key in

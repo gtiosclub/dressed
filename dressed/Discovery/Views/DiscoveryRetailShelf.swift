@@ -7,10 +7,7 @@ struct DiscoveryRetailPhotoTile: View {
 
     var body: some View {
         NavigationLink { DiscoveryIdeaDetailView(product: product) } label: {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .overlay { CatalogProductImage(product: product) }
-                .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous))
+            DSTile { CatalogProductImage(product: product) }
         }
         .buttonStyle(.dsPress(0.98))
         .accessibilityLabel("\(product.title), \(product.sourceName)")

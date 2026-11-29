@@ -17,7 +17,8 @@ final class CatalogIndexTests: XCTestCase {
 
     private func writePack(_ items: [(id: String, category: String, vector: [Float])],
                            model: String = CatalogEmbedding.model,
-                           imagePath: String? = nil) throws {
+                           imagePath: String? = nil,
+                           colors: [[Float]]? = nil) throws {
         let products = items.map { item -> [String: Any] in
             ["id": item.id, "category": item.category, "retailer": "Fixture", "title": "Item \(item.id)",
              "productURL": "https://shop.example/\(item.id)", "source": "fixture", "status": "needsReview",
@@ -30,7 +31,8 @@ final class CatalogIndexTests: XCTestCase {
                 "requiresReview": true,
              ]]
         }
-        let index: [String: Any] = ["model": model, "dimension": 2, "products": products]
+        var index: [String: Any] = ["model": model, "dimension": 2, "products": products]
+        if let colors { index["colors"] = colors }
         try JSONSerialization.data(withJSONObject: index)
             .write(to: directory.appendingPathComponent("index.json"))
         let vectors = items.flatMap(\.vector)
@@ -71,6 +73,39 @@ final class CatalogIndexTests: XCTestCase {
                 RetailCatalogRecord.self, from: JSONSerialization.data(withJSONObject: record))
             XCTAssertEqual(decoded.catalogProduct.cutoutImageURL?.absoluteString, expected)
         }
+    }
+
+    /// A visually close product in the wrong colour ranks below a slightly less similar one in the right colour.
+    func testColourAgreementOutranksSmallVisualDifferences() throws {
+        let cream: [Float] = [90, 0, 8], green: [Float] = [30, -20, 5]
+        try writePack([("cream-knit", "tops", [1, 0]), ("green-crew", "tops", [0.95, 0.312])],
+                      colors: [cream, green])
+        let index = try CatalogIndex(directory: directory)
+        XCTAssertEqual(index.nearest(to: [1, 0], category: .tops).first?.product.id, "cream-knit")
+        XCTAssertEqual(index.nearest(to: [1, 0], category: .tops, color: GarmentColor.Lab(32, -18, 4))
+            .first?.product.id, "green-crew")
+    }
+
+    func testPackAcceptsWebPCutoutsAndProductsShowOnlyCutouts() throws {
+        try writePack([("a", "tops", [1, 0])], imagePath: "cutouts/a.webp")
+        let product = try XCTUnwrap(CatalogIndex(directory: directory).entries.first?.product)
+        XCTAssertEqual(product.displayImageURL, directory.appendingPathComponent("cutouts/a.webp"))
+        var withoutCutout = product
+        withoutCutout.cutoutImageURL = nil
+        XCTAssertNil(withoutCutout.displayImageURL, "A retailer photo must never stand in for a cutout")
+    }
+
+    func testGarmentColourReadsOpaquePixelsOfACutout() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40), format: format).pngData { context in
+            UIColor(red: 0.1, green: 0.4, blue: 0.2, alpha: 1).setFill()
+            context.fill(CGRect(x: 10, y: 10, width: 20, height: 20))
+        }
+        let lab = try XCTUnwrap(GarmentColor.lab(from: png))
+        XCTAssertLessThan(lab.y, -15, "green, not the transparent background")
+        XCTAssertEqual(GarmentColor.similarity(lab, lab), 1)
     }
 
     /// Canonical preparation hides the background, so only the cutout is compared.
