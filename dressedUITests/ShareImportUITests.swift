@@ -611,11 +611,10 @@ final class InfiniteFeedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["infinite.post.infinite_12"].waitForExistence(timeout: 5))
         XCTAssertFalse(retry.exists)
         for _ in 0..<30 {
-            if app.staticTexts["infinite.end"].isHittable { break }
+            if app.buttons["infinite.post.infinite_47"].exists { break }
             feed.swipeUp()
         }
-        XCTAssertTrue(app.staticTexts["infinite.end"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["infinite.post.infinite_47"].exists)
+        XCTAssertTrue(app.buttons["infinite.post.infinite_47"].waitForExistence(timeout: 5))
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Infinite feed reached last fixture page"
         attachment.lifetime = .keepAlways

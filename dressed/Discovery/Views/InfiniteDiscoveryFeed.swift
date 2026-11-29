@@ -191,69 +191,10 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
 
     var body: some View {
         GeometryReader { viewport in
-            ScrollView {
-                LazyVStack(spacing: DSSpacing.lg) {
-                    if section == 0 {
-                        LazyVGrid(columns: columns, spacing: DSSpacing.md) {
-                            ForEach(forYouEntries) { entry in
-                                switch entry {
-                                case .post(let post):
-                                    Button { selectedPost = post } label: {
-                                        // Fixed square first, photo filling it, so every tile is the same size
-                                        // whatever the photo's own proportions.
-                                        Color.clear
-                                            .aspectRatio(1, contentMode: .fit)
-                                            .overlay { artwork(post) }
-                                            .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous))
-                                    }
-                                    .buttonStyle(.dsPress(0.98))
-                                    .accessibilityLabel("\(post.caption), by \(userProfiles.displayName(for: post.authorId))")
-                                    .accessibilityIdentifier("infinite.post.\(post.id)")
-                                    .onAppear { exposureTracker.record(post: post) }
-                                case .product(let product):
-                                    DiscoveryRetailPhotoTile(product: product)
-                                }
-                            }
-                        }
-                    } else if showFriendsEmptyState {
-                        DSEmptyState(
-                            icon: "TablerUsers",
-                            title: "No friends' posts yet",
-                            message: "Follow people from For You to see their outfits here."
-                        )
-                        .padding(.top, DSSpacing.lg)
-                        .padding(.horizontal, DSSpacing.lg)
-                    } else if !friendsPosts.isEmpty {
-                        friendsRail(viewport: viewport.size)
-                    }
-                    footer
-                        .padding(.horizontal, section == 0 ? 0 : DSSpacing.lg)
-                }
-                // The Friends rail spans the screen and sets its own margins.
-                .padding(.horizontal, section == 0 ? DSSpacing.lg : 0)
-                .padding(.top, DSSpacing.md)
-                .padding(.bottom, section == 0 ? DSFloatingSearchButton.height + 2 * DSSpacing.lg : DSSpacing.lg)
-            }
-            .accessibilityIdentifier("infinite.scroll")
-            .onScrollGeometryChange(for: CGFloat?.self) { geometry in
-                geometry.visibleRect.maxY >= geometry.contentSize.height - 240
-                    ? geometry.contentSize.height
-                    : nil
-            } action: { _, nearBottomContentHeight in
-                nearBottom = nearBottomContentHeight != nil
-                loadNextPageIfNeeded()
-            }
-            .refreshable {
-                // Await a separately owned task, as in the working manual preview.
-                let refreshTask = Task { @MainActor in
-                    appliedPostExposureCounts = exposureTracker.postCounts
-                    appliedAuthorExposureCounts = exposureTracker.authorCounts
-                    postLikes.reset()
-                    commentCounts = [:]
-                    refreshGeneration += 1
-                    await model.refresh()
-                }
-                await refreshTask.value
+            if section == 0 {
+                forYouGrid
+            } else {
+                friendsPage(viewport: viewport.size)
             }
         }
         .background(DSColor.background)
@@ -364,6 +305,84 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         }
     }
 
+    private var forYouGrid: some View {
+        ScrollView {
+            LazyVStack(spacing: DSSpacing.lg) {
+                LazyVGrid(columns: columns, spacing: DSSpacing.md) {
+                    ForEach(forYouEntries) { entry in
+                        switch entry {
+                        case .post(let post):
+                            Button { selectedPost = post } label: {
+                                // Fixed square first, photo filling it, so every tile is the same size
+                                // whatever the photo's own proportions.
+                                Color.clear
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .overlay { artwork(post) }
+                                    .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous))
+                            }
+                            .buttonStyle(.dsPress(0.98))
+                            .accessibilityLabel("\(post.caption), by \(userProfiles.displayName(for: post.authorId))")
+                            .accessibilityIdentifier("infinite.post.\(post.id)")
+                            .onAppear { exposureTracker.record(post: post) }
+                        case .product(let product):
+                            DiscoveryRetailPhotoTile(product: product)
+                        }
+                    }
+                }
+                footer
+            }
+            .padding(.horizontal, DSSpacing.lg)
+            .padding(.top, DSSpacing.md)
+            .padding(.bottom, DSFloatingSearchButton.height + 2 * DSSpacing.lg)
+        }
+        .accessibilityIdentifier("infinite.scroll")
+        .onScrollGeometryChange(for: CGFloat?.self) { geometry in
+            geometry.visibleRect.maxY >= geometry.contentSize.height - 240
+                ? geometry.contentSize.height
+                : nil
+        } action: { _, nearBottomContentHeight in
+            nearBottom = nearBottomContentHeight != nil
+            loadNextPageIfNeeded()
+        }
+        .refreshable {
+            // Await a separately owned task, as in the working manual preview.
+            let refreshTask = Task { @MainActor in
+                appliedPostExposureCounts = exposureTracker.postCounts
+                appliedAuthorExposureCounts = exposureTracker.authorCounts
+                postLikes.reset()
+                commentCounts = [:]
+                refreshGeneration += 1
+                await model.refresh()
+            }
+            await refreshTask.value
+        }
+    }
+
+    /// Friends only swipes sideways, so there is no vertical scroll view around the rail.
+    @ViewBuilder
+    private func friendsPage(viewport: CGSize) -> some View {
+        if showFriendsEmptyState {
+            DSEmptyState(
+                icon: "TablerUsers",
+                title: "No friends' posts yet",
+                message: "Follow people from For You to see their outfits here."
+            )
+            .padding(DSSpacing.lg)
+        } else if !friendsPosts.isEmpty {
+            friendsRail(viewport: viewport)
+                .padding(.top, DSSpacing.md)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .overlay(alignment: .bottom) {
+                    if model.errorMessage != nil {
+                        footer.background(DSColor.background)
+                    }
+                }
+        } else {
+            footer
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
     @ViewBuilder private var footer: some View {
         if model.isLoading {
             ProgressView(model.isRefreshing ? "Refreshing…" : "Loading outfits…")
@@ -382,23 +401,13 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                     .accessibilityIdentifier("infinite.retry")
             }
             .padding(DSSpacing.lg)
-        } else if showFriendsEmptyState || (section == 1 && frontFriendIndex < friendsPosts.count - 1) {
-            EmptyView()
-        } else if model.hasLoaded && !model.hasMore {
-            if remainingPosts.isEmpty && visiblePreviewPosts.isEmpty {
-                DSEmptyState(
-                    icon: "TablerHanger2",
-                    title: "No outfits yet",
-                    message: "Post an outfit or check back later."
-                )
-                .accessibilityIdentifier("infinite.end")
-            } else {
-                Label("You're all caught up", tabler: "TablerCircleCheck")
-                    .font(DSFont.search)
-                    .foregroundStyle(DSColor.textMuted)
-                    .padding(DSSpacing.lg)
-                    .accessibilityIdentifier("infinite.end")
-            }
+        } else if model.hasLoaded && !model.hasMore && remainingPosts.isEmpty && visiblePreviewPosts.isEmpty {
+            DSEmptyState(
+                icon: "TablerHanger2",
+                title: "No outfits yet",
+                message: "Post an outfit or check back later."
+            )
+            .accessibilityIdentifier("infinite.end")
         }
     }
 

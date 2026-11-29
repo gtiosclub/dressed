@@ -42,7 +42,8 @@ struct TryOnMetalCanvas: UIViewRepresentable {
         view.enableSetNeedsDisplay = true
         view.framebufferOnly = true
         view.colorPixelFormat = .bgra8Unorm
-        view.clearColor = MTLClearColor(red: 0.94, green: 0.93, blue: 0.91, alpha: 1)
+        // Matches DSColor.background, so the canvas blends into the screen.
+        view.clearColor = MTLClearColor(red: 1, green: 1, blue: 1, alpha: 1)
         view.delegate = context.coordinator
         context.coordinator.prepare(device: view.device)
         return view

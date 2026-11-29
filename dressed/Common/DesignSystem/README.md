@@ -70,7 +70,7 @@ shows every component on one screen: preview it, or launch a Debug build with
 | `DSCloseButton`, `DSCloseIcon` | The camera's 50 pt glass close control: camera, piece review and its search sheet |
 | `DSSearchField` | Bordered floating pill search field used by `DSSearchSheet` and the review search |
 | `DSCameraControls` | Upload, shutter and flip inside the translucent capture bar |
-| `DSFloatingSearchButton` | "Search Your Closet" / "Search Styles" pinned above the tab bar; opens search mode. Pad scroll content by `DSFloatingSearchButton.height` |
+| `DSFloatingSearchButton` | "Search Your Closet" / "Search Styles" pinned above the tab bar; opens search mode. Pass `onClear` while a search is applied to show a clear button. Pad scroll content by `DSFloatingSearchButton.height` |
 | `DSButtonStyle` (`.ds(.primary/.secondary/.glass/.text)`) | Search, Back, Skip, Next, shop, close, full-width Import / Create Outfit (put `.frame(maxWidth: .infinity)` on the label, inside the `Button`, not on the button), Find More (`.text`) |
 | `DSPostCard` | Friends feed card |
 | `DSPageIndicator` | Carousel dots (in the gallery only; the Friends rail has none) |

@@ -9,6 +9,7 @@ struct DiscoveryIdeasView: View {
     @State private var dismissedStyles: Set<String> = []
     @State private var isSearchFocused = false
     private let usesDemoStyles: Bool
+    @Environment(\.dismiss) private var dismiss
 
     private let columns = [GridItem(.flexible(), spacing: DSSpacing.md), GridItem(.flexible(), spacing: DSSpacing.md)]
     private let styles = ["Y2K", "Colorful", "Trendy", "Comfortable", "Monotone", "Vintage", "Minimal", "Streetwear"]
@@ -57,10 +58,14 @@ struct DiscoveryIdeasView: View {
         .background(DSColor.background)
         .overlay(alignment: .bottom) {
             if !isSearchFocused {
-                DSFloatingSearchButton(title: submittedQuery.isEmpty ? "Search Products" : submittedQuery) {
+                DSFloatingSearchButton(
+                    title: submittedQuery.isEmpty ? "Search Products" : submittedQuery,
+                    // Clearing the results returns to the Discovery feed.
+                    onClear: submittedQuery.isEmpty ? nil : { dismiss() },
+                    identifier: "discovery.searchButton"
+                ) {
                     isSearchFocused = true
                 }
-                .accessibilityIdentifier("discovery.searchButton")
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.bottom, DSSpacing.sm)
             }

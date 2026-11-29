@@ -136,10 +136,13 @@ struct PrototypeClosetView: View {
 
     private var floatingBar: some View {
         HStack(spacing: DSSpacing.sm) {
-            DSFloatingSearchButton(title: trimmedSearch.isEmpty ? "Search Your Closet" : trimmedSearch) {
+            DSFloatingSearchButton(
+                title: trimmedSearch.isEmpty ? "Search Your Closet" : trimmedSearch,
+                onClear: trimmedSearch.isEmpty ? nil : { searchText = "" },
+                identifier: "closet.searchButton"
+            ) {
                 isSearching = true
             }
-            .accessibilityIdentifier("closet.searchButton")
             if filter == .outfits {
                 DSFloatingActionButton(accessibilityLabel: "New Outfit") { showingOutfitEditor = true }
                     .disabled(closet.items.isEmpty || closet.error != nil)
