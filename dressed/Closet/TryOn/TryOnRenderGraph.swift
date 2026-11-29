@@ -44,9 +44,15 @@ enum TryOnRenderGraph {
             $0.bodyPartImagePath != nil && $0.bodyPartGenerationVersion == TryOnVersions.bodyPartGeneration
         }.map(\.id)
 
-        if outfit.alignedOutfitFittingActive, let composite = outfit.compositeImagePath {
-            addLayer("body", composite)
-            return TryOnScene(textureEpoch: textureEpoch, items: items)
+        if let composite = outfit.compositeImagePath,
+           outfit.compositeProcessingVersion == TryOnVersions.alignedOutfitProcessing,
+           TryOnLibrary.validatePNG(at: root.appendingPathComponent(composite)) {
+            let baked = Set(outfit.compositeBakedGarmentIDs ?? [])
+            let wornSet = Set(outfit.selectedGarmentIDs)
+            if outfit.alignedOutfitFittingActive || (!baked.isEmpty && baked != wornSet) {
+                addLayer("body", composite)
+                return TryOnScene(textureEpoch: textureEpoch, items: items)
+            }
         }
 
         if TryOnVersions.bodyPartTileCompositingEnabled,

@@ -2,7 +2,7 @@ import FirebaseAuth
 import Foundation
 import UIKit
 
-/// Pushes local closet saves to Firestore (image on ImgBB) and triggers Supabase parallel prefetch.
+/// Pushes local closet saves to Firestore (image on ImgBB). Aligned-outfit prefetch runs on-device after save.
 enum ClosetCloudSync {
     static func canSync(ownerId: String) -> Bool {
         guard Auth.auth().currentUser?.uid == ownerId else { return false }
@@ -27,13 +27,6 @@ enum ClosetCloudSync {
             #if DEBUG
             NSLog("[ClosetCloudSync] synced item=%@", item.id)
             #endif
-            if OutfitPrefetchSupabase.isConfigured {
-                OutfitPrefetchSupabase.schedulePrefetch(ownerId: item.ownerId, itemId: item.id)
-            } else {
-                #if DEBUG
-                NSLog("[ClosetCloudSync] prefetch skipped — OUTFIT_PREFETCH_URL not in Run scheme")
-                #endif
-            }
         } catch {
             #if DEBUG
             NSLog("[ClosetCloudSync] sync failed item=%@ %@", item.id, error.localizedDescription)

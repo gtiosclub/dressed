@@ -157,11 +157,113 @@ actor TryOnLibrary {
         isValidCompositeImage(relative: OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey))
     }
 
+    /// Finds a valid L1 PNG for this garment set, including keys from recent avatar versions.
+    func listAlignedOutfitCaches() -> [AlignedOutfitCacheFile] {
+        let directory = url("outfits")
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey]
+        ) else { return [] }
+        return files.compactMap { fileURL -> AlignedOutfitCacheFile? in
+            let name = fileURL.lastPathComponent
+            guard name.hasSuffix(".png") else { return nil }
+            let cacheKey = String(name.dropLast(4))
+            guard cacheKey.count == 64, cacheKey.allSatisfy({ $0.isHexDigit }) else { return nil }
+            guard isValidCompositeImage(relative: OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)) else {
+                return nil
+            }
+            let values = try? fileURL.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+            return AlignedOutfitCacheFile(
+                cacheKey: cacheKey,
+                relativePath: OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey),
+                byteCount: values?.fileSize ?? 0,
+                modifiedAt: values?.contentModificationDate ?? .distantPast
+            )
+        }
+        .sorted { $0.modifiedAt > $1.modifiedAt }
+    }
+
+    func findAlignedOutfitCacheRelative(garmentIds: [String], avatarVersion: Int, versionLookback: Int = 8) -> String? {
+        Self.localAlignedOutfitCacheRelative(
+            root: root,
+            garmentIds: garmentIds,
+            avatarVersion: avatarVersion,
+            versionLookback: versionLookback
+        )
+    }
+
+    /// L1 PNG lookup shared by `TryOnEditorModel` and the library actor (no draft composite required).
+    static func localAlignedOutfitCacheRelative(
+        root: URL,
+        garmentIds: [String],
+        avatarVersion: Int,
+        versionLookback: Int = 8
+    ) -> String? {
+        let sorted = Array(Set(garmentIds)).sorted()
+        guard !sorted.isEmpty else { return nil }
+        let target = Set(sorted)
+        let floor = max(1, avatarVersion - versionLookback)
+        for version in stride(from: avatarVersion, through: floor, by: -1) {
+            let key = OutfitCompositeRecord.cacheKey(garmentIds: sorted, avatarVersion: version)
+            let relative = OutfitCompositeRecord.localRelativePath(cacheKey: key)
+            if validatePNG(at: root.appendingPathComponent(relative)) {
+                writeMetaIfMissing(
+                    root: root,
+                    cacheKey: key,
+                    meta: AlignedOutfitCacheMeta(
+                        garmentIds: sorted,
+                        avatarVersion: version,
+                        processingVersion: TryOnVersions.alignedOutfitProcessing
+                    )
+                )
+                return relative
+            }
+        }
+        return relativeByMetaGarmentSet(root: root, target: target)
+    }
+
+    private static func writeMetaIfMissing(root: URL, cacheKey: String, meta: AlignedOutfitCacheMeta) {
+        let metaURL = root.appendingPathComponent(AlignedOutfitCacheMeta.relativePath(cacheKey: cacheKey))
+        guard !FileManager.default.fileExists(atPath: metaURL.path) else { return }
+        guard let data = try? TryOnCoding.encoder.encode(meta) else { return }
+        try? data.write(to: metaURL, options: .atomic)
+    }
+
+    /// Finds a valid L1 PNG when the on-disk hash used a different avatar version than the current lookback window.
+    private static func relativeByMetaGarmentSet(root: URL, target: Set<String>) -> String? {
+        let directory = root.appendingPathComponent("outfits", isDirectory: true)
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: nil
+        ) else { return nil }
+        var best: (relative: String, avatarVersion: Int)?
+        for fileURL in files {
+            let name = fileURL.lastPathComponent
+            guard name.hasSuffix(".meta.json") else { continue }
+            let stem = String(name.dropLast(".meta.json".count))
+            guard stem.count == 64, stem.allSatisfy({ $0.isHexDigit }) else { continue }
+            guard let data = try? Data(contentsOf: fileURL),
+                  let meta = try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: data),
+                  Set(meta.normalizedGarmentIds) == target else { continue }
+            let relative = OutfitCompositeRecord.localRelativePath(cacheKey: stem)
+            guard validatePNG(at: root.appendingPathComponent(relative)) else { continue }
+            if best == nil || meta.avatarVersion > best!.avatarVersion {
+                best = (relative, meta.avatarVersion)
+            }
+        }
+        return best?.relative
+    }
+
     func deleteAlignedOutfitCache(cacheKey: String) {
         let relative = OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)
         let fileURL = url(relative)
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
-        try? FileManager.default.removeItem(at: fileURL)
+        if FileManager.default.fileExists(atPath: fileURL.path) {
+            try? FileManager.default.removeItem(at: fileURL)
+        }
+        let metaURL = url(AlignedOutfitCacheMeta.relativePath(cacheKey: cacheKey))
+        if FileManager.default.fileExists(atPath: metaURL.path) {
+            try? FileManager.default.removeItem(at: metaURL)
+        }
     }
 
     static func validatePNG(at fileURL: URL) -> Bool {
@@ -180,9 +282,14 @@ actor TryOnLibrary {
         return true
     }
 
-    func saveAlignedOutfitCache(_ image: CGImage, cacheKey: String) throws -> String {
+    func saveAlignedOutfitCache(
+        _ image: CGImage,
+        cacheKey: String,
+        meta: AlignedOutfitCacheMeta
+    ) throws -> String {
         let relative = OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)
         _ = try write(image, relative)
+        try writeJSON(meta, AlignedOutfitCacheMeta.relativePath(cacheKey: cacheKey))
         return relative
     }
 
@@ -253,6 +360,14 @@ actor TryOnLibrary {
     private func url(_ relative: String) -> URL {
         root.appendingPathComponent(relative)
     }
+}
+
+struct AlignedOutfitCacheFile: Identifiable, Equatable {
+    var id: String { cacheKey }
+    let cacheKey: String
+    let relativePath: String
+    let byteCount: Int
+    let modifiedAt: Date
 }
 
 enum TryOnStoreError: LocalizedError {

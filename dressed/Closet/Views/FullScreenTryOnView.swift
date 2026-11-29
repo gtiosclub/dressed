@@ -230,6 +230,7 @@ struct FullScreenTryOnView: View {
         await tryOn.hydrateWornBodyPartsFromCache(worn: model.worn)
         tryOn.syncWornItems(
             worn: model.worn,
+            closet: items,
             uiImage: { photo(for: $0) ?? uiImage?($0) },
             avatarSource: TryOnBitmap.neutralFigure()
         )
@@ -608,6 +609,23 @@ struct FullScreenTryOnView: View {
         }
         var placed = item
         placed.category = category
+        var proposed = model.worn
+        proposed[category] = placed
+        let cacheIds = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
+        if cacheIds.count >= 2, !tryOn.canApplyAlignedCombo(garmentIds: cacheIds) {
+            #if DEBUG
+            NSLog("[TryOn] picker skipped — aligned combo not cached")
+            #endif
+            AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).prefetchGarmentCombo(
+                garmentIds: cacheIds,
+                closet: items,
+                resolvePhoto: { id in
+                    guard let item = items.first(where: { $0.id == id }) else { return nil }
+                    return photo(for: item)
+                }
+            )
+            return
+        }
         model.withoutWornHistory {
             clearUnbatched(zone)
             model.worn[category] = placed

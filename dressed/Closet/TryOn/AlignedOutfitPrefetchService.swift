@@ -1,6 +1,6 @@
 import UIKit
 
-/// Renders aligned outfit PNGs into L1/Firebase without mutating the active try-on draft.
+/// Renders aligned outfit PNGs into L1 (and optional Firebase L2) without mutating the active try-on draft.
 actor AlignedOutfitPrefetchService {
     private let ownerId: String
     private let library: TryOnLibrary
@@ -14,6 +14,41 @@ actor AlignedOutfitPrefetchService {
         pipeline = TryOnPipeline(library: library, ownerId: self.ownerId)
     }
 
+  /// Renders multiple combos with bounded parallelism; each row still skips L1 hits and dedupes in-flight keys.
+  func prefetchCombos(
+    combos: [[String]],
+    closet: [ClothingItem],
+    photo: @escaping (String) -> UIImage?,
+    apiKey: String,
+    parallelLimit: Int = TryOnVersions.outfitPrefetchParallelLimit
+  ) async {
+    var seen = Set<String>()
+    let unique = combos.compactMap { ids -> [String]? in
+      let sorted = Array(Set(ids)).sorted()
+      guard sorted.count >= 2 else { return nil }
+      let key = sorted.joined(separator: ",")
+      guard seen.insert(key).inserted else { return nil }
+      return sorted
+    }
+    guard !unique.isEmpty else { return }
+    let limit = max(1, parallelLimit)
+    await withTaskGroup(of: Void.self) { group in
+      var iterator = unique.makeIterator()
+      for _ in 0..<min(limit, unique.count) {
+        guard let ids = iterator.next() else { break }
+        group.addTask {
+          await self.prefetch(garmentIds: ids, closet: closet, photo: photo, apiKey: apiKey)
+        }
+      }
+      for await _ in group {
+        guard let ids = iterator.next() else { continue }
+        group.addTask {
+          await self.prefetch(garmentIds: ids, closet: closet, photo: photo, apiKey: apiKey)
+        }
+      }
+    }
+  }
+
   /// Writes cache when missing; skips combos that already have a valid local PNG.
   func prefetch(
     garmentIds: [String],
@@ -21,22 +56,34 @@ actor AlignedOutfitPrefetchService {
     photo: (String) -> UIImage?,
     apiKey: String
   ) async {
-    let cacheKey = await cachedKey(garmentIds: garmentIds)
+    let snapshot = await library.snapshot()
+    guard let avatar = snapshot.avatar else { return }
+    let sortedIds = Array(Set(garmentIds)).sorted()
+    let cacheKey = OutfitCompositeRecord.cacheKey(
+      garmentIds: sortedIds,
+      avatarVersion: avatar.version
+    )
     guard !cacheKey.isEmpty else { return }
     guard inFlight.insert(cacheKey).inserted else { return }
     defer { inFlight.remove(cacheKey) }
 
-    if await library.alignedOutfitCacheExists(cacheKey),
-       await library.alignedOutfitCacheIsValid(cacheKey) {
+    if await library.findAlignedOutfitCacheRelative(
+      garmentIds: sortedIds,
+      avatarVersion: avatar.version
+    ) != nil {
+      #if DEBUG
+      await MainActor.run {
+        NSLog("[TryOn] prefetch hit L1 cacheKey=%@", cacheKey)
+      }
+      #endif
       return
     }
 
-    let snapshot = await library.snapshot()
-    guard let avatar = snapshot.avatar else { return }
-
     var garments = snapshot.garments
-    for id in garmentIds {
-      if garments.contains(where: { $0.id == id && $0.avatarVersion == avatar.version }) {
+    for id in sortedIds {
+      if let existing = garments.first(where: { $0.id == id }),
+         existing.avatarID == avatar.id,
+         existing.status == .ready || existing.status == .needsReview {
         continue
       }
       guard let item = closet.first(where: { $0.id == id }) else {
@@ -76,21 +123,21 @@ actor AlignedOutfitPrefetchService {
       }
     }
 
-    let readyIds = garmentIds.filter { id in
+    let readyIds = sortedIds.filter { id in
       garments.contains {
         $0.id == id
-          && $0.avatarVersion == avatar.version
+          && $0.avatarID == avatar.id
           && ($0.status == .ready || $0.status == .needsReview)
       }
     }
-    guard readyIds.count == garmentIds.count else {
+    guard readyIds.count == sortedIds.count else {
       #if DEBUG
       await MainActor.run {
         NSLog(
           "[TryOn] prefetch skipped cacheKey=%@ — garments not ready (%d/%d)",
           cacheKey,
           readyIds.count,
-          garmentIds.count
+          sortedIds.count
         )
       }
       #endif
@@ -109,7 +156,7 @@ actor AlignedOutfitPrefetchService {
       createdAt: Date(),
       updatedAt: Date()
     )
-    outfit.selectedGarmentIDs = readyIds.sorted()
+    outfit.selectedGarmentIDs = readyIds
     outfit.placements = readyIds.map { TryOnGarmentPlacement.identity(garmentID: $0) }
 
     do {
@@ -120,14 +167,22 @@ actor AlignedOutfitPrefetchService {
         key: apiKey,
         progress: { _ in }
       )
-      let relative = try await library.saveAlignedOutfitCache(composite, cacheKey: cacheKey)
+      let relative = try await library.saveAlignedOutfitCache(
+        composite,
+        cacheKey: cacheKey,
+        meta: AlignedOutfitCacheMeta(
+          garmentIds: readyIds,
+          avatarVersion: avatar.version,
+          processingVersion: TryOnVersions.alignedOutfitProcessing
+        )
+      )
       if let pngData = TryOnBitmap.pngData(from: composite),
          OutfitCompositeFunctions.isOwnerSignedIn(ownerId) {
         let record = OutfitCompositeRecord(
           id: cacheKey,
           cacheKey: cacheKey,
           ownerId: ownerId,
-          garmentIds: readyIds.sorted(),
+          garmentIds: readyIds,
           avatarId: avatar.id,
           avatarVersion: avatar.version,
           processingVersion: TryOnVersions.alignedOutfitProcessing,
@@ -140,7 +195,7 @@ actor AlignedOutfitPrefetchService {
       }
       #if DEBUG
       await MainActor.run {
-        NSLog("[TryOn] prefetch outfit cacheKey=%@ path=%@", cacheKey, relative)
+        NSLog("[TryOn] prefetch outfit cached cacheKey=%@ path=%@", cacheKey, relative)
       }
       #endif
     } catch {
@@ -150,11 +205,5 @@ actor AlignedOutfitPrefetchService {
       }
       #endif
     }
-  }
-
-  private func cachedKey(garmentIds: [String]) async -> String {
-    let snapshot = await library.snapshot()
-    guard let avatar = snapshot.avatar else { return "" }
-    return OutfitCompositeRecord.cacheKey(garmentIds: garmentIds, avatarVersion: avatar.version)
   }
 }

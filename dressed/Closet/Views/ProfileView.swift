@@ -229,6 +229,7 @@ struct ProfileView: View {
     private func syncFits() {
         tryOn.syncWornItems(
             worn: model.worn,
+            closet: items,
             uiImage: { uiImage?($0) },
             avatarSource: TryOnBitmap.neutralFigure()
         )

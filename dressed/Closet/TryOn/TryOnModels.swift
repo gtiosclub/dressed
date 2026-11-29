@@ -76,6 +76,10 @@ enum TryOnVersions {
     static let bodyPartTileCompositingEnabled = false
     /// Max aligned-outfit AI renders queued when one new closet piece is saved (top × bottom × shoes, capped).
     static let outfitPrefetchMaxCombos = 24
+    /// Max combos when backfilling cache for an existing closet (session / foreground).
+    static let outfitBackfillMaxCombos = 36
+    /// Concurrent OpenAI aligned-outfit renders per prefetch batch.
+    static let outfitPrefetchParallelLimit = 3
     static let maxLocalDisplacement = 0.02
 }
 

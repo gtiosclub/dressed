@@ -1,6 +1,8 @@
-# Supabase outfit prefetch (Firebase cache)
+# Supabase outfit prefetch (optional / not used by iOS today)
 
-The iOS app keeps **Firestore + Firebase Storage** as the outfit cache (`outfitComposites`, `outfitCacheIndex`, PNGs under `users/{uid}/outfits/`). **Supabase only runs compute**: parallel OpenAI renders after a closet upload.
+> **Current pipeline:** the iOS app prefetches aligned outfits **on device** (`AlignedOutfitPrefetchCoordinator` + L1 PNG cache). This edge function is retained for experiments; the app no longer calls it.
+
+The iOS app can keep **Firestore + Firebase Storage** as an L2 cache (`outfitComposites`, PNGs under `users/{uid}/outfits/`). **Supabase** was intended only for parallel OpenAI renders after a closet upload.
 
 ## Flow
 
@@ -41,7 +43,7 @@ Release: set the same via CI or Remote Config before shipping; no key in source.
 
 ## vs Firebase Function
 
-`backend/functions/prefetchOutfitsOnClosetItemCreated` is the same logic for Blaze deploy. With Supabase, **no Blaze trigger** — the app must call the edge URL after sync succeeds (`OutfitPrefetchSupabase`).
+`backend/functions/prefetchOutfitsOnClosetItemCreated` is the same logic for Blaze deploy.
 
 ## Cost
 

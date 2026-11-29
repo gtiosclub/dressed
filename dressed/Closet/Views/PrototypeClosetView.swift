@@ -28,6 +28,7 @@ struct PrototypeClosetView: View {
     @State private var showingOutfitEditor = false
     let onTryOn: (ClothingItem) -> Void
     let onTryOutfit: (Outfit) -> Void
+    private let ownerId: String
 
     private let columns = [GridItem(.flexible(), spacing: DSSpacing.md), GridItem(.flexible(), spacing: DSSpacing.md)]
     private let filters: [Filter] = [.outfits, .all, .wishlist] + ClothingCategory.allCases.map(Filter.category)
@@ -47,6 +48,7 @@ struct PrototypeClosetView: View {
         _searchText = searchText
         self.onTryOn = onTryOn
         self.onTryOutfit = onTryOutfit
+        self.ownerId = ownerId
         _productLinks = StateObject(wrappedValue: ProductLinkStore(ownerId: ownerId))
     }
 
@@ -98,6 +100,13 @@ struct PrototypeClosetView: View {
             closet.reload()
             outfits.reload()
             productLinks.reload()
+            AlignedOutfitPrefetchCoordinator.shared(for: ownerId).backfillUncachedCombos(
+                closet: closet.items,
+                resolvePhoto: { id in
+                    guard let item = closet.items.first(where: { $0.id == id }) else { return nil }
+                    return closet.image(for: item)
+                }
+            )
         }
     }
 
@@ -203,7 +212,12 @@ struct PrototypeClosetView: View {
             }
         }
         .navigationDestination(for: String.self) { id in
-            PrototypeItemDetailView(closet: closet, itemID: id, onTryOn: onTryOn)
+            PrototypeItemDetailView(
+                closet: closet,
+                ownerId: ownerId,
+                itemID: id,
+                onTryOn: onTryOn
+            )
         }
     }
 
@@ -264,6 +278,7 @@ struct PrototypeClosetView: View {
 
 struct PrototypeItemDetailView: View {
     @ObservedObject var closet: PrototypeClosetStore
+    let ownerId: String
     let itemID: String
     let onTryOn: (ClothingItem) -> Void
 
@@ -273,6 +288,8 @@ struct PrototypeItemDetailView: View {
     @State private var category: ClothingCategory = .other
     @State private var confirmsDeletion = false
     @State private var actionError: String?
+    @State private var addedLabelTapCount = 0
+    @State private var showsLocalCacheInspector = false
 
     private var item: ClothingItem? { closet.item(id: itemID) }
 
@@ -306,6 +323,15 @@ struct PrototypeItemDetailView: View {
                             LabeledContent("Name", value: item.name)
                             LabeledContent("Category", value: item.category.rawValue.capitalized)
                             LabeledContent("Added", value: item.createdAt.formatted(date: .abbreviated, time: .omitted))
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    guard !isEditing else { return }
+                                    addedLabelTapCount += 1
+                                    if addedLabelTapCount >= 12 {
+                                        addedLabelTapCount = 0
+                                        showsLocalCacheInspector = true
+                                    }
+                                }
                         }
                     }
 
@@ -332,10 +358,10 @@ struct PrototypeItemDetailView: View {
                         }
                     }
                 }
+                .formStyle(.grouped)
                 .scrollContentBackground(.hidden)
-                .background {
-                    DSColor.textPrimary.ignoresSafeArea()
-                }
+                .listRowBackground(DSColor.background)
+                .background(DSColor.background)
                 .confirmationDialog("Delete this piece?", isPresented: $confirmsDeletion) {
                     Button("Delete Piece", role: .destructive, action: deletePiece)
                 } message: {
@@ -345,12 +371,18 @@ struct PrototypeItemDetailView: View {
                 ContentUnavailableView("Piece unavailable", tabler: "TablerHanger2",
                                        description: Text("It may have been deleted."))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(DSColor.textPrimary.ignoresSafeArea())
+                .background(DSColor.background.ignoresSafeArea())
             }
         }
+        .background(DSColor.background.ignoresSafeArea())
+        .preferredColorScheme(.light)
         .navigationTitle(isEditing ? "Edit Item Details" : "Piece Details")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarBackground(DSColor.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .sheet(isPresented: $showsLocalCacheInspector) {
+            LocalAlignedOutfitCacheView(ownerId: ownerId)
+        }
         .alert("Could not update piece", isPresented: Binding(
             get: { actionError != nil },
             set: { if !$0 { actionError = nil } }

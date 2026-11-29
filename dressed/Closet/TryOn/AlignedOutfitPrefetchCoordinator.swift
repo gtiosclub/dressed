@@ -1,6 +1,6 @@
 import UIKit
 
-/// After a closet save, enqueues bounded AI renders for outfits that include the new piece.
+/// After a closet save, enqueues on-device OpenAI renders into L1 (worn-outfit combos first).
 @MainActor
 final class AlignedOutfitPrefetchCoordinator {
   private static var instances: [String: AlignedOutfitPrefetchCoordinator] = [:]
@@ -15,7 +15,9 @@ final class AlignedOutfitPrefetchCoordinator {
 
   private let ownerId: String
   private let service: AlignedOutfitPrefetchService
-  private var task: Task<Void, Never>?
+  /// Serializes prefetch work so in-flight avatar combos are not dropped when another save lands.
+  private var prefetchChain: Task<Void, Never>?
+  private var backfillQueued = false
 
   private init(ownerId: String) {
     self.ownerId = ownerId
@@ -28,13 +30,6 @@ final class AlignedOutfitPrefetchCoordinator {
     image: UIImage,
     resolvePhoto: ((String) -> UIImage?)? = nil
   ) {
-    if OutfitPrefetchSupabase.isConfigured {
-      #if DEBUG
-      NSLog("[TryOn] client prefetch skipped — Supabase prefetch-outfits is configured")
-      #endif
-      return
-    }
-
     let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
     guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else {
       #if DEBUG
@@ -43,9 +38,8 @@ final class AlignedOutfitPrefetchCoordinator {
       return
     }
 
-    task?.cancel()
-    task = Task {
-      let wornIds = await Self.currentVisibleWornIds(ownerId: ownerId, closet: closet)
+    enqueue {
+      let wornIds = await Self.currentVisibleWornIds(ownerId: self.ownerId, closet: closet)
       let combos = OutfitCombinationPlanner.combinationsIncluding(
         newItem: item,
         closet: closet,
@@ -57,30 +51,164 @@ final class AlignedOutfitPrefetchCoordinator {
         #endif
         return
       }
-
-      await runPrefetchLoop(
-        combos: combos,
-        item: item,
+      #if DEBUG
+      NSLog(
+        "[TryOn] client prefetch start item=%@ combos=%ld first=%@",
+        item.id,
+        combos.count,
+        combos.first?.joined(separator: ",") ?? ""
+      )
+      #endif
+      let photo = self.makePhotoResolver(
         closet: closet,
-        image: image,
-        resolvePhoto: resolvePhoto,
+        primaryItem: item,
+        primaryImage: image,
+        resolvePhoto: resolvePhoto
+      )
+      await self.service.prefetchCombos(
+        combos: combos,
+        closet: closet,
+        photo: photo,
         apiKey: apiKey
       )
     }
   }
 
-  private func runPrefetchLoop(
-    combos: [[String]],
-    item: ClothingItem,
+  /// Queues uncached aligned outfits for pieces already in the closet (avatar-worn combos first).
+  func backfillUncachedCombos(
     closet: [ClothingItem],
-    image: UIImage,
-    resolvePhoto: ((String) -> UIImage?)?,
-    apiKey: String
-  ) async {
+    resolvePhoto: ((String) -> UIImage?)?
+  ) {
+    let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return }
+    guard !backfillQueued else { return }
+    backfillQueued = true
+
+    enqueue {
+      defer { self.backfillQueued = false }
+      let wornIds = await Self.currentVisibleWornIds(ownerId: self.ownerId, closet: closet)
+      var seen = Set<String>()
+      var combos: [[String]] = []
+
+      func add(_ ids: [String]) {
+        let key = ids.sorted().joined(separator: ",")
+        guard seen.insert(key).inserted, ids.count >= 2 else { return }
+        combos.append(ids.sorted())
+      }
+
+      if let wornIds, wornIds.count >= 2 {
+        add(wornIds)
+      }
+      for ids in OutfitCombinationPlanner.combinationsPrioritizingWorn(
+        closet: closet,
+        wornGarmentIds: wornIds
+      ) {
+        add(ids)
+      }
+      if combos.count < TryOnVersions.outfitBackfillMaxCombos {
+        for ids in OutfitCombinationPlanner.combinationsForExistingPieces(
+          closet: closet,
+          wornGarmentIds: wornIds
+        ) {
+          add(ids)
+          if combos.count >= TryOnVersions.outfitBackfillMaxCombos { break }
+        }
+      }
+
+      guard !combos.isEmpty else { return }
+      #if DEBUG
+      NSLog(
+        "[TryOn] closet backfill start combos=%ld first=%@",
+        combos.count,
+        combos.first?.joined(separator: ",") ?? ""
+      )
+      #endif
+
+      let photo = self.makePhotoResolver(
+        closet: closet,
+        primaryItem: nil,
+        primaryImage: nil,
+        resolvePhoto: resolvePhoto
+      )
+      await self.service.prefetchCombos(
+        combos: combos,
+        closet: closet,
+        photo: photo,
+        apiKey: apiKey
+      )
+    }
+  }
+
+  /// Ensures one garment-id set is cached (e.g. user tapped a blocked studio combo).
+  func prefetchGarmentCombo(
+    garmentIds: [String],
+    closet: [ClothingItem],
+    resolvePhoto: ((String) -> UIImage?)?
+  ) {
+    let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return }
+    let sorted = Array(Set(garmentIds)).sorted()
+    guard sorted.count >= 2 else { return }
+
+    enqueue {
+      await self.service.prefetch(
+        garmentIds: sorted,
+        closet: closet,
+        photo: self.makePhotoResolver(
+          closet: closet,
+          primaryItem: nil,
+          primaryImage: nil,
+          resolvePhoto: resolvePhoto
+        ),
+        apiKey: apiKey
+      )
+    }
+  }
+
+  /// Ensures the combo currently worn in try-on is cached (e.g. after changing slots on stage).
+  func prefetchVisibleWornIfNeeded(
+    closet: [ClothingItem],
+    resolvePhoto: ((String) -> UIImage?)?
+  ) {
+    let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return }
+
+    enqueue {
+      guard let wornIds = await Self.currentVisibleWornIds(ownerId: self.ownerId, closet: closet),
+            wornIds.count >= 2 else { return }
+      let sorted = wornIds.sorted()
+      await self.service.prefetch(
+        garmentIds: sorted,
+        closet: closet,
+        photo: self.makePhotoResolver(
+          closet: closet,
+          primaryItem: nil,
+          primaryImage: nil,
+          resolvePhoto: resolvePhoto
+        ),
+        apiKey: apiKey
+      )
+    }
+  }
+
+  private func enqueue(_ operation: @escaping () async -> Void) {
+    let prior = prefetchChain
+    prefetchChain = Task {
+      await prior?.value
+      await operation()
+    }
+  }
+
+  private func makePhotoResolver(
+    closet: [ClothingItem],
+    primaryItem: ClothingItem?,
+    primaryImage: UIImage?,
+    resolvePhoto: ((String) -> UIImage?)?
+  ) -> (String) -> UIImage? {
     let closetRoot = Self.closetDirectory(ownerId: ownerId)
-    func photo(id: String) -> UIImage? {
+    return { id in
       if let resolved = resolvePhoto?(id) { return resolved }
-      if id == item.id { return image }
+      if let primaryItem, id == primaryItem.id, let primaryImage { return primaryImage }
       guard let closetItem = closet.first(where: { $0.id == id }) else {
         #if DEBUG
         NSLog("[TryOn] prefetch photo missing closet item id=%@", id)
@@ -99,17 +227,6 @@ final class AlignedOutfitPrefetchCoordinator {
         return nil
       }
       return UIImage(contentsOfFile: closetRoot.appendingPathComponent(path).path)
-    }
-
-    for ids in combos {
-      if Task.isCancelled { break }
-      await service.prefetch(
-        garmentIds: ids,
-        closet: closet,
-        photo: photo,
-        apiKey: apiKey
-      )
-      try? await Task.sleep(for: .milliseconds(250))
     }
   }
 

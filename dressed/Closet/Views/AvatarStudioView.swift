@@ -143,6 +143,7 @@ struct AvatarStudioView: View {
                 NavigationStack {
                     PrototypeItemDetailView(
                         closet: closet,
+                        ownerId: ownerId,
                         itemID: sheet.id,
                         onTryOn: { item in
                             model.worn[item.category] = item
@@ -178,6 +179,7 @@ struct AvatarStudioView: View {
     private func syncFits() {
         tryOn.syncWornItems(
             worn: model.worn,
+            closet: items,
             uiImage: { uiImage?($0) },
             avatarSource: TryOnBitmap.neutralFigure()
         )
@@ -286,6 +288,14 @@ struct AvatarStudioView: View {
             if model.worn[category]?.id == item.id {
                 model.worn[category] = nil
             } else {
+                var proposed = model.worn
+                proposed[category] = item
+                if !tryOn.canApplyStudioWorn(proposed) {
+                    #if DEBUG
+                    NSLog("[TryOn] tray skipped — aligned combo not cached")
+                    #endif
+                    return
+                }
                 // Replace whatever is currently worn in this category.
                 model.worn[category] = item
             }
