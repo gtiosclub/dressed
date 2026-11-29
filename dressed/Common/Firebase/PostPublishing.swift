@@ -194,10 +194,10 @@ enum PostPublishingError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidAuthor: "Please sign in again before sharing."
-        case .invalidDraft: "Choose a photo, tag 1–10 items, and keep the caption within 500 characters."
+        case .invalidDraft: "Choose a photo, tag 1–10 pieces, and keep the caption within 500 characters."
         case .conflictingRetry: "This post ID already exists with different content. Close this draft and start again."
-        case .uncertainCommit: "The connection was interrupted. Retry Share to check whether your post was saved."
-        case .cleanupFailed: "Sharing failed and some uploads could not be removed. Retry Share with this draft."
+        case .uncertainCommit: "The connection dropped. Tap Try Again to check whether your post was saved."
+        case .cleanupFailed: "Sharing failed and some uploads weren’t removed. Tap Try Again to finish."
         }
     }
 }

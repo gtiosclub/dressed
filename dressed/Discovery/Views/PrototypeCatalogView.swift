@@ -49,7 +49,7 @@ struct PrototypeCatalogView: View {
                         } description: {
                             Text(message)
                         } actions: {
-                            Button("Retry") { reload() }
+                            Button("Try Again") { reload() }
                         }
                         .frame(maxWidth: .infinity, minHeight: 260)
                     }

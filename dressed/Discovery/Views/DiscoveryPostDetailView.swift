@@ -47,11 +47,11 @@ struct DiscoveryPostDetailView: View {
             )
         case .failed(let message):
             ContentUnavailableView {
-                Label("Couldn't load this post", tabler: "TablerAlertTriangle")
+                Label("Couldn’t load this post", tabler: "TablerAlertTriangle")
             } description: {
                 Text(message)
             } actions: {
-                Button("Try again", action: model.load)
+                Button("Try Again", action: model.load)
             }
         }
     }

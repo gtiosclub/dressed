@@ -25,7 +25,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(outfit.waitForExistence(timeout: 5))
         outfit.tap()
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["3 items tagged"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["3 pieces tagged"].waitForExistence(timeout: 5))
         let caption = app.textFields["ootd.newPostCaption"]
         caption.tap()
         caption.typeText("Publication UI fixture")
@@ -35,10 +35,12 @@ final class NavigationUITests: XCTestCase {
         composer.lifetime = .keepAlways
         add(composer)
         share.tap()
-        let details = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "infinite.items.")).firstMatch
-        XCTAssertTrue(details.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Publication UI fixture"].exists)
-        details.tapWhenStable()
+        let shopButtons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "infinite.items."))
+        XCTAssertTrue(app.staticTexts["Publication UI fixture"].waitForExistence(timeout: 10))
+        // The Friends rail stacks cards, so only the front card's button can be tapped.
+        let front = NSPredicate { _, _ in shopButtons.allElementsBoundByIndex.contains { $0.isHittable } }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: front, object: nil)], timeout: 10), .completed)
+        shopButtons.allElementsBoundByIndex.first { $0.isHittable }?.tapWhenStable()
         XCTAssertTrue(app.staticTexts["Cozy Weekend"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Brown Wool Sweater"].exists)
         XCTAssertTrue(app.staticTexts["Wide-Leg Jeans"].exists)

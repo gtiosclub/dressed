@@ -159,7 +159,7 @@ final class ShareImportUITests: XCTestCase {
         caption.tap()
         caption.typeText("Caption alone cannot create a post")
         XCTAssertFalse(app.buttons["ootd.sharePreview"].isEnabled)
-        app.buttons["Back, New post"].tap()
+        app.buttons["Back, New Post"].tap()
         XCTAssertTrue(app.buttons["ootd.createPost"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Caption alone cannot create a post"].exists)
     }

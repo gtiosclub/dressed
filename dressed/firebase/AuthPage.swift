@@ -10,64 +10,88 @@ struct Authentication: View {
     @State private var errorMessage = ""
     @State private var isLoading = false
 
-    var body: some View {
-        VStack(spacing: 20) {
-            Text(isCreatingAccount ? "Create Account" : "Sign In")
-                .font(.largeTitle)
-                .fontWeight(.bold)
+    private enum Field { case email, password }
+    @FocusState private var focus: Field?
 
-            TextField("Email", text: $email)
-                .textFieldStyle(.roundedBorder)
+    private var title: String { isCreatingAccount ? "Create Account" : "Sign In" }
+
+    private var canSubmit: Bool { !isLoading && !email.isEmpty && !password.isEmpty }
+
+    var body: some View {
+        VStack(spacing: DSSpacing.lg) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .foregroundStyle(DSColor.textPrimary)
+                .padding(.bottom, DSSpacing.sm)
+
+            DSLabeledField(label: "Email", prompt: "you@example.com", text: $email)
+                .textContentType(.username)
                 .textInputAutocapitalization(.never)
                 .keyboardType(.emailAddress)
                 .autocorrectionDisabled()
+                .focused($focus, equals: .email)
+                .submitLabel(.next)
+                .onSubmit { focus = .password }
+                .accessibilityIdentifier("auth.email")
 
-            SecureField("Password", text: $password)
-                .textFieldStyle(.roundedBorder)
+            DSLabeledField(label: "Password", prompt: "Password", text: $password, isSecure: true)
+                .textContentType(isCreatingAccount ? .newPassword : .password)
+                .focused($focus, equals: .password)
+                .submitLabel(.go)
+                .onSubmit { if canSubmit { authenticate() } }
+                .accessibilityIdentifier("auth.password")
 
             if !errorMessage.isEmpty {
                 Text(errorMessage)
-                    .foregroundStyle(.red)
-                    .font(.subheadline)
+                    .foregroundStyle(DSColor.destructive)
+                    .font(DSFont.body)
+                    .multilineTextAlignment(.center)
             }
 
             Button {
                 authenticate()
             } label: {
-                if isLoading {
-                    ProgressView()
-                        .frame(maxWidth: .infinity)
-                } else {
-                    Text(isCreatingAccount ? "Create Account" : "Sign In")
-                        .frame(maxWidth: .infinity)
+                Group {
+                    if isLoading {
+                        ProgressView().tint(.white)
+                    } else {
+                        Text(title)
+                    }
                 }
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(isLoading || email.isEmpty || password.isEmpty)
+            .buttonStyle(.ds(.primary))
+            .disabled(!canSubmit)
+            .opacity(canSubmit || isLoading ? 1 : 0.4)
 
             Button {
                 isCreatingAccount.toggle()
                 errorMessage = ""
             } label: {
                 Text(isCreatingAccount
-                    ? "Already have an account? Sign in"
-                    : "Don't have an account? Create one")
+                    ? "Already have an account? Sign In"
+                    : "New to Dressed? Create Account")
             }
+            .buttonStyle(.ds(.text))
         }
-        .padding()
+        .padding(DSSpacing.lg)
+        .frame(maxHeight: .infinity)
+        .background(DSColor.background.contentShape(Rectangle()).onTapGesture { focus = nil })
+        .animation(.snappy(duration: 0.25), value: errorMessage)
         .enableInjection()
     }
 
     private func authenticate() {
         errorMessage = ""
         isLoading = true
+        focus = nil
 
         Task {
             do {
                 if isCreatingAccount {
-                    try await session.createAccount(email: email, password: password)
+                    try await session.createAccount(email: email.trimmingCharacters(in: .whitespaces), password: password)
                 } else {
-                    try await session.signIn(email: email, password: password)
+                    try await session.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
                 }
                 password = ""
             } catch {

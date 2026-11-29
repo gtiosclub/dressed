@@ -13,7 +13,7 @@ enum PrototypeOutfitError: LocalizedError {
         case .emptyName: "Give this outfit a name."
         case .emptyOutfit: "Select at least one piece."
         case .missingPiece: "A selected piece is no longer in your closet."
-        case .unavailableStorage: "Saved outfits could not be loaded. Try again."
+        case .unavailableStorage: "Couldn’t load saved outfits. Try again."
         case .duplicateCategory: "Choose only one piece per clothing category."
         }
     }
@@ -50,7 +50,7 @@ final class PrototypeOutfitStore: ObservableObject {
                 .sorted { $0.createdAt > $1.createdAt }
             error = nil
         } catch {
-            self.error = "Could not load saved outfits: \(error.localizedDescription)"
+            self.error = "Couldn’t load saved outfits: \(error.localizedDescription)"
         }
     }
 

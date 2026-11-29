@@ -69,7 +69,7 @@ final class PostLikesViewModel: ObservableObject {
                 return
             }
             state.isPending = false
-            state.errorMessage = "Couldn't load like. Pull to refresh."
+            state.errorMessage = "Couldn’t load like. Pull to refresh."
             states[post.id] = state
         }
     }

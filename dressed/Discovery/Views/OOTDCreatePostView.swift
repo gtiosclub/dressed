@@ -21,7 +21,7 @@ struct OOTDCreatePostView: View {
 
     var body: some View {
         VStack(spacing: DSSpacing.md) {
-            DSBackHeader(title: "New post", onBack: { dismiss() })
+            DSBackHeader(title: "New Post", onBack: { dismiss() })
                 .disabled(model.isSharing)
             ScrollView {
                 VStack(alignment: .leading, spacing: DSSpacing.lg) {
@@ -40,8 +40,8 @@ struct OOTDCreatePostView: View {
                         HStack(spacing: DSSpacing.sm) {
                             DSIcon("TablerHanger2", size: 24)
                             VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                                Text("Outfit details").font(DSFont.bodyEmphasis)
-                                Text(model.selectedIds.isEmpty ? "Tag items or choose a saved outfit" : "\(model.selectedIds.count) items tagged")
+                                Text("Outfit Details").font(DSFont.bodyEmphasis)
+                                Text(model.selectedIds.isEmpty ? "Tag pieces or choose a saved outfit" : "\(model.selectedIds.count) \(model.selectedIds.count == 1 ? "piece" : "pieces") tagged")
                                     .font(DSFont.search)
                             }
                             Spacer()
@@ -56,8 +56,8 @@ struct OOTDCreatePostView: View {
                     ForEach(model.items.filter { model.selectedIds.contains($0.id) }) { item in
                         DSItemRow(title: item.name) { thumbnail(item) }
                     }
-                    Text(isDemo ? "Demo preview only. This post and its photos are not uploaded to Firebase." :
-                            "Share publishes this photo and copies of the tagged items to signed-in members. Your private closet stays private.")
+                    Text(isDemo ? "Demo mode. This post isn’t uploaded." :
+                            "Share publishes this photo and copies of the tagged pieces to signed-in members. Your private closet stays private.")
                         .font(DSFont.search)
                         .foregroundStyle(DSColor.textMuted)
                     if let error = model.error {
@@ -71,7 +71,7 @@ struct OOTDCreatePostView: View {
             } label: {
                 HStack {
                     if model.isSharing { ProgressView().tint(DSColor.background) }
-                    Text(model.pendingDraft == nil ? "Share" : "Retry Share")
+                    Text(model.pendingDraft == nil ? "Share" : "Try Again")
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -97,12 +97,12 @@ struct OOTDCreatePostView: View {
                 if let photo {
                     Image(uiImage: photo).resizable().scaledToFit().frame(height: 240)
                         .accessibilityLabel("Selected post photo")
-                    Text("Change photo").font(DSFont.button)
+                    Text("Change Photo").font(DSFont.button)
                 } else if isLoading {
                     ProgressView("Loading photo…")
                 } else {
                     DSIcon("TablerPhoto", size: 48)
-                    Text("Choose post photo").font(DSFont.bodyEmphasis)
+                    Text("Choose Photo").font(DSFont.bodyEmphasis)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 180)
@@ -120,7 +120,7 @@ struct OOTDCreatePostView: View {
                 VStack(alignment: .leading, spacing: DSSpacing.lg) {
                     if !model.outfits.isEmpty {
                         VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                            Text("Saved outfits")
+                            Text("Saved Outfits")
                                 .font(DSFont.bodyEmphasis)
                                 .foregroundStyle(DSColor.textMuted)
                             VStack(spacing: DSSpacing.sm) {
@@ -133,7 +133,7 @@ struct OOTDCreatePostView: View {
                                                 .font(DSFont.bodyEmphasis)
                                                 .foregroundStyle(DSColor.textPrimary)
                                             Spacer()
-                                            Text("\(outfit.placements.count) items")
+                                            Text("\(outfit.placements.count) \(outfit.placements.count == 1 ? "piece" : "pieces")")
                                                 .font(DSFont.search)
                                                 .foregroundStyle(DSColor.textMuted)
                                         }
@@ -198,7 +198,7 @@ struct OOTDCreatePostView: View {
             }
             .background(DSColor.background)
             .foregroundStyle(DSColor.textPrimary)
-            .navigationTitle("Outfit details")
+            .navigationTitle("Outfit Details")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingItems = false } } }
         }
