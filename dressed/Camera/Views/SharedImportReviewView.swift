@@ -287,14 +287,14 @@ struct SharedImportReviewView: View {
                         let region = candidate?.region
                         let fill = max(proxy.size.width / uiImage.size.width, proxy.size.height / uiImage.size.height)
                         let fit = min(proxy.size.width / uiImage.size.width, proxy.size.height / uiImage.size.height)
-                        let whole = region.map {
+                        let whole: CGFloat = region.map {
                             min(proxy.size.width * 0.86 / ($0.width * uiImage.size.width),
                                 proxy.size.height * 0.82 / ($0.height * uiImage.size.height))
                         } ?? fill
                         let scale = max(fit, min(fill, whole))
                         let display = CGSize(width: uiImage.size.width * scale, height: uiImage.size.height * scale)
-                        let focusY = region.map { ($0.y + $0.height / 2) * display.height } ?? display.height / 2
-                        let focusX = region.map { ($0.x + $0.width / 2) * display.width } ?? display.width / 2
+                        let focusY: CGFloat = region.map { ($0.y + $0.height / 2) * display.height } ?? display.height / 2
+                        let focusX: CGFloat = region.map { ($0.x + $0.width / 2) * display.width } ?? display.width / 2
                         let origin = CGPoint(x: Self.offset(view: proxy.size.width, image: display.width, focus: focusX),
                                              y: Self.offset(view: proxy.size.height, image: display.height, focus: focusY))
                         let photo = Image(uiImage: uiImage).resizable()
