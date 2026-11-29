@@ -27,6 +27,7 @@ struct FullScreenTryOnView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selectedZone: Zone?
     @State private var shareSnapshot: UIImage?
+    @State private var showsAvatarPhotoFlow = false
 
   @State private var viewportScale: CGFloat = 1
   @State private var viewportScaleBase: CGFloat = 1
@@ -131,6 +132,7 @@ struct FullScreenTryOnView: View {
                 )
                 .ignoresSafeArea()
             )
+            .overlay { noAvatarState }
             .overlay {
                 if let zone = selectedZone {
                     panel(for: zone)
@@ -145,6 +147,7 @@ struct FullScreenTryOnView: View {
                     closeButton
                 }
             }
+            .overlay(alignment: .topLeading) { failureBanner }
             .overlay(alignment: .topTrailing) { topTrailingControls }
             .overlay(alignment: .bottomLeading) { undoRedoBar }
             .animation(.snappy, value: selectedZone)
@@ -155,6 +158,47 @@ struct FullScreenTryOnView: View {
             }
             .onChange(of: model.canUndo) { _, _ in refreshShareSnapshot() }
             .onChange(of: model.canRedo) { _, _ in refreshShareSnapshot() }
+            .fullScreenCover(isPresented: $showsAvatarPhotoFlow, onDismiss: {
+                // The flow saves a new avatar as soon as it is generated, even if the user then closes it.
+                Task {
+                    await tryOn.reload()
+                    await refreshTryOnForFullScreen()
+                    refreshShareSnapshot()
+                }
+            }) {
+                AvatarOnboardingView(
+                    ownerId: tryOn.closetOwnerId,
+                    creator: AvatarOnboardingStore.creator(ownerId: tryOn.closetOwnerId),
+                    startsAtPhoto: true,
+                    onFinish: { showsAvatarPhotoFlow = false },
+                    onClose: { showsAvatarPhotoFlow = false }
+                )
+            }
+    }
+
+    @ViewBuilder
+    private var noAvatarState: some View {
+        if tryOn.avatar == nil {
+            if tryOn.isBusy {
+                VStack(spacing: DSSpacing.md) {
+                    ProgressView()
+                    Text("Creating your avatar")
+                        .font(DSFont.body)
+                        .foregroundStyle(DSColor.textMuted)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                DSEmptyState(
+                    icon: "TablerUser",
+                    title: "No avatar yet",
+                    message: "Take a full-body photo to create the avatar you try outfits on.",
+                    actionTitle: "Create Avatar"
+                ) {
+                    showsAvatarPhotoFlow = true
+                }
+                .accessibilityIdentifier("tryon.createAvatar")
+            }
+        }
     }
 
     private var wornSignature: String {
@@ -195,6 +239,9 @@ struct FullScreenTryOnView: View {
     @ViewBuilder
     private var topTrailingControls: some View {
         VStack(alignment: .trailing, spacing: DSSpacing.sm) {
+            if isTabRoot {
+                avatarPhotoButton
+            }
             shareButton
             if let region = zoomRegionLabel {
                 zoomRegionBadge(region)
@@ -202,6 +249,46 @@ struct FullScreenTryOnView: View {
         }
         .padding(.trailing, DSSpacing.lg)
         .padding(.top, DSSpacing.sm)
+    }
+
+    @ViewBuilder
+    private var failureBanner: some View {
+        if let message = tryOn.message, !message.isEmpty {
+            HStack(alignment: .top, spacing: DSSpacing.sm) {
+                DSIcon("TablerAlertTriangle", size: 16)
+                    .foregroundStyle(DSColor.destructive)
+                Text(message)
+                    .font(DSFont.button)
+                    .foregroundStyle(DSColor.textStrong)
+                    .lineLimit(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { tryOn.message = nil } label: {
+                    DSIcon("TablerX", size: 16).foregroundStyle(DSColor.iconMuted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dismiss")
+            }
+            .padding(DSSpacing.md)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
+            .padding(.leading, isTabRoot ? DSSpacing.lg : DSSpacing.lg + 50 + DSSpacing.sm)
+            // Leaves room for the 43 pt buttons on the right.
+            .padding(.trailing, DSSpacing.lg + 43 + DSSpacing.sm)
+            .padding(.top, DSSpacing.sm)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("tryon.error")
+        }
+    }
+
+    private var avatarPhotoButton: some View {
+        Button { showsAvatarPhotoFlow = true } label: {
+            DSIcon("TablerUserCircle", size: 22)
+                .foregroundStyle(DSColor.iconMuted)
+                .frame(width: 43, height: 43)
+                .background(.thinMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Change avatar photo")
+        .accessibilityIdentifier("tryon.avatarPhoto")
     }
 
     @ViewBuilder
@@ -279,8 +366,10 @@ struct FullScreenTryOnView: View {
                 TryOnFittedFigure(model: tryOn)
                     .allowsHitTesting(false)
 
-                ForEach(Zone.allCases) { zone in
-                    zoneButton(zone, in: size)
+                if tryOn.avatar != nil {
+                    ForEach(Zone.allCases) { zone in
+                        zoneButton(zone, in: size)
+                    }
                 }
             }
             .scaleEffect(viewportScale)

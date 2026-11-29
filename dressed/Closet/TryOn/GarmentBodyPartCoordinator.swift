@@ -76,12 +76,8 @@ final class GarmentBodyPartCoordinator {
         let pending = store.itemsNeedingGeneration(from: items, avatar: tryOn.avatar)
         guard !pending.isEmpty else { return }
         Task {
-            guard var avatar = tryOn.avatar else {
-                await tryOn.begin(from: TryOnBitmap.neutralFigure())
-                guard let created = tryOn.avatar else { return }
-                await runBackfill(pending, photos: photos, avatar: created, tryOn: tryOn)
-                return
-            }
+            // Body parts are fitted to the owner's avatar; wait until they have created one.
+            guard let avatar = tryOn.avatar else { return }
             await runBackfill(pending, photos: photos, avatar: avatar, tryOn: tryOn)
         }
     }

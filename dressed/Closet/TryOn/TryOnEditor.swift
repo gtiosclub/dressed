@@ -189,6 +189,8 @@ final class TryOnEditorModel {
         uiImage: (ClothingItem) -> UIImage?,
         avatarSource: UIImage
     ) {
+        // Without the owner's avatar, fitting would generate one from `avatarSource` instead of their photo.
+        guard avatar != nil else { return }
         let wornIDs = Set(worn.values.map(\.id))
         for garment in garments where isWorn(garment.id) && !wornIDs.contains(garment.id) {
             if let category = ClothingCategory(rawValue: garment.sourceCategory) {
@@ -1187,6 +1189,7 @@ final class TryOnEditorModel {
                     jobs.removeAll()
                     break
                 } catch {
+                    message = error.localizedDescription
                     #if DEBUG
                     let ns = error as NSError
                     NSLog(

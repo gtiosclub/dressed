@@ -2,8 +2,16 @@ import CryptoKit
 import Foundation
 
 /// Team image-generation key. The person using the app does not enter this.
+/// Never commit a key here: Debug builds read `OPENAI_API_KEY` from the Run scheme's environment
+/// (only present when Xcode launches the app). Release builds have no key until a server-side proxy exists.
 enum TryOnAPIKey {
-    static let openAI = ""
+    nonisolated static var openAI: String {
+        #if DEBUG
+        ProcessInfo.processInfo.environment["OPENAI_API_KEY"] ?? ""
+        #else
+        ""
+        #endif
+    }
 
     static var isConfigured: Bool {
         !openAI.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -19,7 +27,7 @@ enum TryOnImageError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingAPIKey:
-            return "The OpenAI API key in TryOnAPIKey is empty."
+            return "OPENAI_API_KEY is not set in the Run scheme's environment."
         case .rejectedKey:
             return "OpenAI rejected the API key."
         case .provider(let message):
@@ -27,6 +35,31 @@ enum TryOnImageError: LocalizedError {
         case .emptyImage:
             return "OpenAI did not return an image."
         }
+    }
+}
+
+/// Caps paid image requests per app launch so backfill or retries cannot drain the team's credits.
+/// Debug builds can change the cap with `OPENAI_MAX_REQUESTS` in the Run scheme's environment.
+actor TryOnRequestBudget {
+    static let shared = TryOnRequestBudget()
+    static let limitMessage = "Request limit reached for this launch. Relaunch the app to continue."
+
+    private var used = 0
+    private let limit: Int = {
+        #if DEBUG
+        Int(ProcessInfo.processInfo.environment["OPENAI_MAX_REQUESTS"] ?? "") ?? 40
+        #else
+        40
+        #endif
+    }()
+
+    func spend() -> Bool {
+        guard used < limit else { return false }
+        used += 1
+        #if DEBUG
+        NSLog("[TryOn] OpenAI image request %ld of %ld", used, limit)
+        #endif
+        return true
     }
 }
 
@@ -47,6 +80,9 @@ struct TryOnImageClient: Sendable {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw TryOnImageError.missingAPIKey }
         guard !images.isEmpty else { throw TryOnImageError.emptyImage }
+        guard await TryOnRequestBudget.shared.spend() else {
+            throw TryOnImageError.provider(TryOnRequestBudget.limitMessage)
+        }
         var request = URLRequest(url: URL(string: "https://api.openai.com/v1/images/edits")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 180
