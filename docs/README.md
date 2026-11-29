@@ -48,3 +48,4 @@ The student backlog has 40 published small tasks grouped by the agreed roadmap m
 - [Retailer import and live Discovery](retailer-import-implementation.md): persisted acquisition, Firebase catalog seed, and signed-in product browsing.
 
 - [Product contributions implementation](product-contributions-implementation.md): branch flow, authenticated API, review commands, points rules and deployment boundaries.
+- [Cutout-only catalog plan](cutout-catalog-plan.md): studio-quality cutout pipeline, demo posts, and the photo-to-catalog-cutout import flow (planned).

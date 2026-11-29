@@ -77,3 +77,7 @@ Run `python -m unittest discover -s backend/catalog -p 'test_*.py'`. Contributio
 - Inspected exported screenshots of side-by-side product comparison and the submitted/pending-points receipt.
 - UI tests use synthetic photos and fixture service responses. Backend HTTP tests independently exercise authentication and submissions; no live Firebase contribution deployment or real-account phone upload is claimed.
 - SwiftLint is not installed. Existing compiler warnings remain; no warning-free claim.
+
+### Main synchronization
+
+Merged main’s reviewed cutout catalog update (`ab9c7a6`). Discovery retains cutout-only product imagery and its cache; raw contribution photos remain available in submission review and matching, not the Discovery product gallery. Attribution, scoped verification and optional retailer URLs are retained. A reviewed photo-only contribution still needs an approved cutout before it can supply a Discovery tile; the contribution pipeline does not generate studio cutouts automatically.

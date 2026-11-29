@@ -21,13 +21,13 @@ struct SharedImportReviewView: View {
     @State private var detectionTask: Task<Void, Never>?
     @State private var detectionID = UUID()
     @State private var errorMessage: String?
-    @State private var cropCandidateID: String?
+    /// The piece "Find it yourself" is searching for, or `newPieceSearch` for Find More.
     @State private var searchCandidateID: String?
-    /// The option picked for the current piece: a product match ID, or `ownPhotoOption`.
+    /// The catalog product picked for the current piece.
     @State private var chosenOption: String?
     @State private var matches: [String: [ProductMatch]] = [:]
     @State private var matchLoadingIDs: Set<String> = []
-    private let ownPhotoOption = "own-photo"
+    private let newPieceSearch = "new-piece"
 
     init(image: ReviewImage, ownerId: String, closet: PrototypeClosetStore,
          recognizer: any GarmentRecognitionService = OnDeviceImportRecognitionService(),
@@ -58,7 +58,9 @@ struct SharedImportReviewView: View {
     private func canSave(_ mode: ImportSaveMode) -> Bool {
         guard draft != nil else { return false }
         return !isSaving && !isProcessing && !selectedCandidates.isEmpty
-            && selectedCandidates.allSatisfy { !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            && selectedCandidates.allSatisfy {
+                $0.catalogProductId != nil && !$0.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
             && (mode == .individualPieces || !outfitName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 
@@ -88,28 +90,17 @@ struct SharedImportReviewView: View {
             closeButton
         }
         .sheet(isPresented: Binding(
-            get: { cropCandidateID != nil },
-            set: { if !$0 { cropCandidateID = nil } }
-        )) {
-            if let id = cropCandidateID,
-               let candidate = draft?.candidates.first(where: { $0.id == id }) {
-                SharedImageRegionEditor(imageData: image.data, initial: candidate.region,
-                                        initialOutline: candidate.outline) { region, outline in
-                    if mutateCandidate(id: id, { $0.region = region; $0.outline = outline; $0.temporaryCutoutPath = nil }) {
-                        SharedImportDraftStore.removeAutomaticCutouts(for: [candidate])
-                        cropCandidateID = nil
-                    }
-                }
-            }
-        }
-        .sheet(isPresented: Binding(
             get: { searchCandidateID != nil },
             set: { if !$0 { searchCandidateID = nil } }
         )) {
             if let id = searchCandidateID {
                 ProductSearchSheet(matcher: matcher, onClose: { searchCandidateID = nil }) { match in
-                    matches[id] = [match] + (matches[id] ?? []).filter { $0.id != match.id }.prefix(2)
-                    chosenOption = match.id
+                    if id == newPieceSearch {
+                        addCatalogPiece(match)
+                    } else {
+                        matches[id] = [match] + (matches[id] ?? []).filter { $0.id != match.id }.prefix(2)
+                        chosenOption = match.id
+                    }
                     searchCandidateID = nil
                 }
             }
@@ -160,18 +151,12 @@ struct SharedImportReviewView: View {
                     .accessibilityIdentifier("sharedImport.match")
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                 }
-                // With no catalog match, the piece can still be kept using its own photo.
+                // Only catalog cutouts are imported; with no close match the piece is found by search or skipped.
                 if !isLoadingMatches && found.isEmpty {
-                    let isChosen = chosenOption == ownPhotoOption
-                    Button { chosenOption = isChosen ? nil : ownPhotoOption } label: {
-                        DSCandidateRow(title: candidate.name, subtitle: "Your photo",
-                                       isSelected: isChosen) {
-                            candidateImage(candidate).resizable().scaledToFit()
-                        }
-                    }
-                    .buttonStyle(.dsPress)
-                    .accessibilityIdentifier("sharedImport.option")
-                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    Text("No close matches in the catalog.")
+                        .font(DSFont.search).foregroundStyle(DSColor.textMuted)
+                        .frame(maxWidth: .infinity).frame(height: 44)
+                        .accessibilityIdentifier("sharedImport.noMatches")
                 }
                 Button { searchCandidateID = candidate.id } label: {
                     HStack(spacing: DSSpacing.xs) {
@@ -233,17 +218,49 @@ struct SharedImportReviewView: View {
         .frame(height: 50)
     }
 
-    /// Accepts the piece. A chosen match fills in its name and category; the saved photo stays the person's own crop.
+    /// Accepts the piece as the chosen catalog product: its studio cutout replaces the photo crop, and its
+    /// name and category fill in. The person's photo is only the search query; its pixels are never saved.
     private func accept(_ candidate: ImportCandidate) {
-        if let option = chosenOption,
-           let match = matches[candidate.id]?.first(where: { $0.id == option }) {
-            guard mutateCandidate(id: candidate.id, {
-                $0.name = match.product.title
-                if match.product.category != .other { $0.category = match.product.category }
-                $0.suggestionSource = "Similar to \(match.product.title) (\(match.product.sourceName))"
-            }) else { return }
+        guard let option = chosenOption,
+              let match = matches[candidate.id]?.first(where: { $0.id == option }) else { return }
+        guard let png = match.cutoutPNG,
+              let path = SharedImportDraftStore.writeCutout(png, for: candidate.id) else {
+            errorMessage = "Couldn’t use that piece. Try another."
+            return
         }
+        guard mutateCandidate(id: candidate.id, { Self.apply(match, cutoutPath: path, to: &$0) }) else { return }
         review(candidate, selected: true)
+    }
+
+    /// Find More: adds a catalog product the recognizer missed, already accepted.
+    private func addCatalogPiece(_ match: ProductMatch) {
+        guard draft != nil else { return }
+        let id = UUID().uuidString
+        guard let png = match.cutoutPNG, let path = SharedImportDraftStore.writeCutout(png, for: id) else {
+            errorMessage = "Couldn’t add that piece. Try another."
+            return
+        }
+        var candidate = ImportCandidate(id: id, name: match.product.title, category: .other,
+                                        destination: .closet, temporaryCutoutPath: nil, region: nil,
+                                        suggestionSource: nil, selected: true, tags: [], suggestedTags: [])
+        Self.apply(match, cutoutPath: path, to: &candidate)
+        if !mutateDraft({
+            $0.candidates.append(candidate)
+            $0.reviewedCandidateIDs = ($0.reviewedCandidateIDs ?? []) + [candidate.id]
+            $0.hasFinishedPieceReview = true
+            $0.status = isProcessing ? .processing : .review
+        }) {
+            SharedImportDraftStore.removeAutomaticCutouts(for: [candidate])
+        }
+    }
+
+    private static func apply(_ match: ProductMatch, cutoutPath: String, to candidate: inout ImportCandidate) {
+        candidate.name = match.product.title
+        if match.product.category != .other { candidate.category = match.product.category }
+        candidate.temporaryCutoutPath = cutoutPath
+        candidate.outline = nil
+        candidate.catalogProductId = match.product.id
+        candidate.suggestionSource = "Similar to \(match.product.title) (\(match.product.sourceName))"
     }
 
     private func loadMatches(for candidate: ImportCandidate) async {
@@ -398,7 +415,7 @@ struct SharedImportReviewView: View {
                 .buttonStyle(.ds(.secondary))
                 .disabled(!canSave(.individualPieces))
                 .accessibilityIdentifier("sharedImport.confirmIndividual")
-                Button { addManualCandidate() } label: {
+                Button { searchCandidateID = newPieceSearch } label: {
                     Text("Find More").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.ds(.text))
@@ -507,24 +524,6 @@ struct SharedImportReviewView: View {
                 mutateDraft { $0.status = .review }
                 errorMessage = "Couldn’t recognize pieces. Use Find More to add them yourself, or try again."
             }
-        }
-    }
-
-    /// Adds a piece the recognizer missed. It is already reviewed and selected so it shows in the summary;
-    /// the region editor opens right away.
-    private func addManualCandidate() {
-        guard draft != nil else { return }
-        let candidate = ImportCandidate(id: UUID().uuidString, name: "Piece", category: .other,
-                                        destination: .closet, temporaryCutoutPath: nil,
-                                        region: nil, suggestionSource: nil, selected: true,
-                                        tags: [], suggestedTags: [])
-        if mutateDraft({
-            $0.candidates.append(candidate)
-            $0.reviewedCandidateIDs = ($0.reviewedCandidateIDs ?? []) + [candidate.id]
-            $0.hasFinishedPieceReview = true
-            $0.status = isProcessing ? .processing : .review
-        }) {
-            cropCandidateID = candidate.id
         }
     }
 

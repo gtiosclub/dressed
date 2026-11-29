@@ -28,6 +28,8 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     @State private var commentCounts: [String: Int] = [:]
     @State private var previewPosts: [Post] = []
     @State private var localDeletedPostIds: Set<String> = []
+    /// Posts whose photo could not be loaded. They leave the feed instead of showing a placeholder.
+    @State private var unavailablePostIds: Set<String> = []
     private let externalDeletedPostIds: Binding<Set<String>>?
     @State private var refreshGeneration = 0
     @State private var exposureTracker = FeedExposureTracker()
@@ -124,6 +126,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         return model.posts.filter {
             !insertedIds.contains($0.id)
                 && !deleted.contains($0.id)
+                && !unavailablePostIds.contains($0.id)
                 && !(moderationEnabled && moderation.isBlocked($0.authorId))
         }
     }
@@ -198,6 +201,9 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             }
         }
         .background(DSColor.background)
+        .environment(\.postArtworkUnavailable, PostArtworkUnavailableAction { id in
+            unavailablePostIds.insert(id)
+        })
         .tint(accent)
         .preferredColorScheme(.light)
         .navigationTitle("Discovery")

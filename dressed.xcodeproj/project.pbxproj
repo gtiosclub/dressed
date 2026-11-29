@@ -19,6 +19,7 @@
 		A10100000000000000000002 /* DressedShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A10200000000000000000004 /* DressedShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10E00000000000000000002 /* AppGroupContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10E00000000000000000001 /* AppGroupContainer.swift */; };
 		B20100000000000000000001 /* ShareImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000001 /* ShareImportUITests.swift */; };
+		B20100000000000000000009 /* CatalogCutoutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000009 /* CatalogCutoutUITests.swift */; };
 		B20100000000000000000003 /* NavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000003 /* NavigationUITests.swift */; };
 		B20100000000000000000004 /* OutfitUndoRedoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000004 /* OutfitUndoRedoUITests.swift */; };
 		B20100000000000000000005 /* OutfitHeartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000005 /* OutfitHeartUITests.swift */; };
@@ -98,6 +99,7 @@
 		A10E00000000000000000001 /* AppGroupContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppGroupContainer.swift; path = dressed/Common/AppGroupContainer.swift; sourceTree = SOURCE_ROOT; };
 		B20200000000000000000001 /* ShareImportUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareImportUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000002 /* dressedUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = dressedUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B20200000000000000000009 /* CatalogCutoutUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCutoutUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000003 /* NavigationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000004 /* OutfitUndoRedoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitUndoRedoUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000005 /* OutfitHeartUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitHeartUITests.swift; sourceTree = "<group>"; };
@@ -244,6 +246,7 @@
 			children = (
 				B20200000000000000000001 /* ShareImportUITests.swift */,
 				B20200000000000000000003 /* NavigationUITests.swift */,
+				B20200000000000000000009 /* CatalogCutoutUITests.swift */,
 				B20200000000000000000004 /* OutfitUndoRedoUITests.swift */,
 				B20200000000000000000005 /* OutfitHeartUITests.swift */,
 				B20200000000000000000006 /* ProductContributionUITests.swift */,
@@ -528,6 +531,7 @@
 			files = (
 				B20100000000000000000001 /* ShareImportUITests.swift in Sources */,
 				B20100000000000000000003 /* NavigationUITests.swift in Sources */,
+				B20100000000000000000009 /* CatalogCutoutUITests.swift in Sources */,
 				B20100000000000000000004 /* OutfitUndoRedoUITests.swift in Sources */,
 				B20100000000000000000005 /* OutfitHeartUITests.swift in Sources */,
 				B20100000000000000000006 /* ProductContributionUITests.swift in Sources */,

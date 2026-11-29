@@ -621,10 +621,22 @@ private struct OOTDShopItem: Identifiable {
 }
 
 /// Uses bundled images only for explicitly identified sample posts; real posts load published media.
+/// Lets a feed drop a post whose photo cannot be loaded instead of showing a placeholder tile.
+struct PostArtworkUnavailableAction {
+    let handler: (String) -> Void
+    init(_ handler: @escaping (String) -> Void) { self.handler = handler }
+    func callAsFunction(_ postId: String) { handler(postId) }
+}
+
+extension EnvironmentValues {
+    @Entry var postArtworkUnavailable: PostArtworkUnavailableAction?
+}
+
 struct PostArtwork: View {
     let post: Post
     var cornerRadius: CGFloat = DSRadius.lg
     @StateObject private var model = PublishedPostImageModel()
+    @Environment(\.postArtworkUnavailable) private var onUnavailable
 
     var body: some View {
         GeometryReader { geometry in
@@ -653,7 +665,10 @@ struct PostArtwork: View {
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.image == nil ? "Post image unavailable" : "Outfit photo")
-        .task(id: post.id + "|" + post.mediaPath) { await model.load(post) }
+        .task(id: post.id + "|" + post.mediaPath) {
+            await model.load(post)
+            if !Task.isCancelled, model.image == nil { onUnavailable?(post.id) }
+        }
     }
 }
 

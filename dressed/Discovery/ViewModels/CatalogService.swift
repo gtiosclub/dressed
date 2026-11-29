@@ -17,6 +17,9 @@ enum DiscoveryCatalogSource {
         if let baseURL = CatalogConfiguration.baseURL {
             return HTTPCatalogService(baseURL: baseURL)
         }
+        if let index = BundledCatalog.index {
+            return BundledCatalogService(index: index)
+        }
         return FirebaseCatalogService()
     }
 

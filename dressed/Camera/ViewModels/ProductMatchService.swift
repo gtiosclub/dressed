@@ -8,6 +8,13 @@ struct ProductMatch: Identifiable {
     let product: CatalogProduct
     let image: UIImage?
     var id: String { product.id }
+
+    /// The product's studio cutout as PNG bytes (transparent background), read at full size from the pack.
+    var cutoutPNG: Data? {
+        if let url = product.cutoutImageURL, url.isFileURL,
+           let data = try? Data(contentsOf: url), let full = UIImage(data: data) { return full.pngData() }
+        return image?.pngData()
+    }
 }
 
 protocol ProductMatching {
@@ -83,32 +90,22 @@ final class CatalogIndexMatcher: ProductMatching {
         self.embedding = embedding
     }
 
-    /// The pack bundled as `CatalogPack`, or in Debug the one at `-catalogPackPath <folder>`.
+    /// Matches against the bundled catalog pack (BundledCatalog), when the app has one.
     static let configured: CatalogIndexMatcher? = {
-        var directory = Bundle.main.url(forResource: "CatalogPack", withExtension: nil)
-        #if DEBUG
-        if let path = UserDefaults.standard.string(forKey: "catalogPackPath") {
-            directory = URL(fileURLWithPath: path, isDirectory: true)
-        }
+        guard let index = BundledCatalog.index else { return nil }
+        #if DEBUG && targetEnvironment(simulator)
+        let embedding: any PieceEmbedding = MacBridgePieceEmbedding()
+        #else
+        let embedding: any PieceEmbedding = OnDevicePieceEmbedding()
         #endif
-        guard let directory else { return nil }
-        do {
-            #if DEBUG && targetEnvironment(simulator)
-            let embedding: any PieceEmbedding = MacBridgePieceEmbedding()
-            #else
-            let embedding: any PieceEmbedding = OnDevicePieceEmbedding()
-            #endif
-            return CatalogIndexMatcher(index: try CatalogIndex(directory: directory), embedding: embedding)
-        } catch {
-            print("Catalog pack could not be loaded: \(error)")
-            return nil
-        }
+        return CatalogIndexMatcher(index: index, embedding: embedding)
     }()
 
     func matches(for crop: Data, category: ClothingCategory) async throws -> [ProductMatch] {
         let query = try await embedding.vector(for: crop)
         try Task.checkCancellation()
-        return index.nearest(to: query, category: category).map(Self.match)
+        let color = await Task.detached(priority: .userInitiated) { GarmentColor.lab(from: crop) }.value
+        return index.nearest(to: query, category: category, color: color).map(Self.match)
     }
 
     func search(_ query: String) async throws -> [ProductMatch] {

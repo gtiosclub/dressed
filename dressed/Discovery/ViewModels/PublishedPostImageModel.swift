@@ -10,15 +10,25 @@ protocol PublishedPostImageLoading {
 @MainActor
 struct FirebasePublishedPostImageLoader: PublishedPostImageLoading {
     private static let cache = NSCache<NSString, UIImage>()
+    static let demoAuthor = "dressed_demo"
     private static let sampleAssets = [
         "demo_front_jacket_trousers": "DemoFrontJacketTrousers",
         "demo_front_overshirt_chinos": "DemoFrontOvershirtChinos",
-        "demo_front_tee_jeans": "DemoFrontTeeJeans"
+        "demo_front_tee_jeans": "DemoFrontTeeJeans",
+        "demo_street_blouse": "DemoOutfitPhoto1",
+        "demo_street_stripes": "DemoOutfitPhoto2",
+        "demo_street_leather": "DemoOutfitPhoto3",
+        "demo_street_cardigan": "DemoOutfitPhoto4"
     ]
 
     func image(for post: Post) async throws -> UIImage? {
-        if post.authorId == "dressed_demo", let asset = Self.sampleAssets[post.id] {
-            return UIImage(named: asset)
+        if post.authorId == Self.demoAuthor {
+            // Demo posts ship their photos in the app (the project has no Storage bucket).
+            if let asset = Self.sampleAssets[post.id] { return UIImage(named: asset) }
+            guard !post.id.contains("/"), !post.id.contains(".."),
+                  let url = Bundle.main.url(forResource: "DemoPosts", withExtension: "bundle")?
+                    .appendingPathComponent("\(post.id).jpg") else { return nil }
+            return await CatalogCutoutCache.load(url, maxPixel: 1400)
         }
         // Never resolve an arbitrary record's private closet path or external URL.
         guard !post.authorId.contains("/"), !post.id.contains("/"),
@@ -27,6 +37,11 @@ struct FirebasePublishedPostImageLoader: PublishedPostImageLoading {
     }
 
     func image(for item: PublishedClothingSnapshot, in post: Post) async throws -> UIImage? {
+        // A demo post's pieces are catalog products; show their studio cutouts.
+        if post.authorId == Self.demoAuthor,
+           let entry = BundledCatalog.index?.entries.first(where: { $0.product.id == item.sourceItemId }) {
+            return await CatalogCutoutCache.load(entry.cutout, maxPixel: 800)
+        }
         guard !post.authorId.contains("/"), !post.id.contains("/"), !item.sourceItemId.contains("/"),
               item.mediaPath == "posts/\(post.authorId)/\(post.id)/items/\(item.sourceItemId).jpg" else { return nil }
         return try await image(path: item.mediaPath)

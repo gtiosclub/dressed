@@ -41,7 +41,7 @@ Keep starter work template-heavy. Use `templates/README.md`: explicit placeholde
 
 Keep rendering in SwiftUI views, state coordination in feature models and I/O behind injected service protocols. Use mocks for previews and independent feature work. Maintain one shared ClothingItem/Outfit/Post contract; coordinate cross-team changes through the architecture doc. Use Swift concurrency and explicit loading/empty/error/cancellation states.
 
-All import sources must converge on review and confirmation. Users select/deselect candidates before anything enters their closet or wishlist. Include a manual fallback for failed extraction. Use stable import/item IDs for retries and clean up partial uploads. Do not silently publish source photos or claim a visual match is an exact product match.
+All import sources must converge on review and confirmation. Users select/deselect candidates before anything enters their closet or wishlist. Include a manual fallback for failed extraction; for photo imports that fallback is catalog search ("Find it yourself"), because the closet only saves studio catalog cutouts, never pixels from the person's photo (see `docs/cutout-catalog-plan.md`). Use stable import/item IDs for retries and clean up partial uploads. Do not silently publish source photos or claim a visual match is an exact product match.
 
 Keep private closet media separate from published post snapshots. Authentication and ownership must be enforced by backend rules, not only view filters. Never add service-account credentials or private API keys to the client. The existing Firebase plist is client configuration; changes to its tracking policy need a documented onboarding path. Do not assume linked Firebase libraries have configured backend services.
 
