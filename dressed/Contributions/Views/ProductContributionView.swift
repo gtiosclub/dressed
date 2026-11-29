@@ -336,27 +336,6 @@ struct ProductContributionEvidenceView: View {
     }
 }
 
-struct ProfileContributionSummary: View {
-    let ownerId: String
-    @State private var points: Int?
-    @State private var showingContributions = false
-    var body: some View {
-        Button { showingContributions = true } label: {
-            VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                Text("My contributions")
-                    .font(DSFont.bodyEmphasis)
-                Text(points.map { "\($0) points · Drafts and submission history" } ?? "Drafts, status and points")
-                    .font(DSFont.button).foregroundStyle(DSColor.textMuted)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-        }.buttonStyle(.ds(.secondary))
-            .accessibilityIdentifier("profile.contributions")
-            .sheet(isPresented: $showingContributions) {
-                ProductContributionView(ownerId: ownerId, showHistory: true)
-            }
-            .task { points = try? await HTTPProductContributionService(ownerId: ownerId).history().points }
-    }
-}
-
 /// Catalog contribution entry, separate from Camera and OOTD publication.
 struct ProductContributionEntryButton: View {
     var title = "Add product"

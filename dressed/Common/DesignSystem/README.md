@@ -159,6 +159,8 @@ below it compile but were not compared to their frames.
 
 ## Open items
 
+- Contribution navigation (November 29): user-directed change from the earlier Discovery action. My Closet’s pieces view reuses DSFloatingActionButton beside search; its sheet uses DSFont, DSSpacing, DSCircleButton and existing primary/secondary button styles. The profile uses a noninteractive TablerStar and monospaced total beside identity, with an unavailable dash. No shared tokens/components were changed. No new Figma frame or get_design_context tool was available; this pass follows the user’s direction and checked-in components. Visual acceptance is deferred to user testing as requested.
+
 - The closet chip row sits on a solid white bar so the grid does not show through it (product decision, November 28).
 - The app icon uses a darker purple gradient (November 28).
 - The post card's outfit details button uses Tabler `shopping-bag-question` (product decision, November 28) in place of the frame's store icon.

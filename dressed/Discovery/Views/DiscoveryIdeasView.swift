@@ -58,16 +58,12 @@ struct DiscoveryIdeasView: View {
         .background(DSColor.background)
         .overlay(alignment: .bottom) {
             if !isSearchFocused {
-                HStack(spacing: DSSpacing.sm) {
-                    DSFloatingSearchButton(
-                        title: submittedQuery.isEmpty ? "Search Products" : submittedQuery,
-                        // Clearing the results returns to the Discovery feed.
-                        onClear: submittedQuery.isEmpty ? nil : { dismiss() },
-                        identifier: "discovery.searchButton"
-                    ) {
-                        isSearchFocused = true
-                    }
-                    ProductContributionEntryButton()
+                DSFloatingSearchButton(
+                    title: submittedQuery.isEmpty ? "Search Products" : submittedQuery,
+                    onClear: submittedQuery.isEmpty ? nil : { dismiss() },
+                    identifier: "discovery.searchButton"
+                ) {
+                    isSearchFocused = true
                 }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.bottom, DSSpacing.sm)
@@ -153,9 +149,7 @@ struct DiscoveryIdeasView: View {
                 ContentUnavailableView {
                     Label("No matching ideas", tabler: "TablerSearch", size: 48)
                 } description: {
-                    Text("Try another search or contribute a missing product.")
-                } actions: {
-                    ProductContributionEntryButton(title: "Can’t find it? Add a product")
+                    Text("Try another search or style.")
                 }
             } else {
                 ScrollView {

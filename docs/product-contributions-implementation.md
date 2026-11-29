@@ -4,7 +4,7 @@ This branch adds a native, reviewed contribution flow and a local authenticated 
 
 ## User flow
 
-Camera → Upload → Contribute a Product starts a resumable, owner-scoped draft. Product Link → Contribute This Product reuses the same flow. Choose up to eight photos, a cover and ordering, label views, and review title/category with optional brand, style code, color and link. Photos upload privately when checking matches; a public preview requires explicit permission before submission. Original image metadata is removed from public derivatives.
+My Closet → + → Contribute a Product starts a resumable, owner-scoped draft. The + opens “Missing something? Add your own clothes.” with a primary Scan or Upload action for the private closet and a separate catalog contribution action. Product Link → Contribute This Product reuses the same flow. Choose up to eight photos, a cover and ordering, label views, and review title/category with optional brand, style code, color and link. Photos upload privately when checking matches; a public preview requires explicit permission before submission. Original image metadata is removed from public derivatives.
 
 “Is your item already here?” shows up to five candidates with reasons. A comparison offers Same Product or Different Color or Version. None Match and Not Sure are separate choices. These are reviewer suggestions, never client authorization to merge. Existing products, credit and fields are preserved; conflicting identity cannot be approved into the same product.
 
@@ -84,6 +84,16 @@ Merged main’s reviewed cutout catalog update (`ab9c7a6`). Discovery retains cu
 
 ### Contribution navigation
 
-Discovery now provides a labeled Add product action beside search, including the catalog results view and its empty state. New drafts offer Paste a link or Upload photos and explain the shared-catalog destination. Camera Upload no longer offers direct catalog contribution. Product details provide Suggest an edit with a separate owner/product draft and an explicit existing-product target; operator review remains required. My contributions on the profile retains its label when points load. The existing link-review handoff remains an explicit secondary action.
+The latest direction removes Add product from Discovery and its empty search results. My Closet’s pieces/categories use the shared DSFloatingActionButton beside Search Your Closet; Outfits retains its existing New Outfit action. The + opens a short, scrollable medium/large sheet: “Missing something? Add your own clothes.” Scan or Upload is the primary private-closet action, while Contribute a Product is a separate secondary action with explicit public-review copy. The My Closet location is the working assumption pending any user correction. Product detail Suggest an edit remains contextual; link review retains its explicit handoff.
 
-The admin web dashboard and full cover-approval workflow remain planned. This navigation change does not deploy backend services or implement the admin pipeline. Native interaction checks are deferred to the user’s manual testing preference.
+The profile has no contribution-history button or contribution sheet. A noninteractive Tabler star and points total sit beside the identity information, with a stacked fallback for constrained space. Points come from the authenticated service; unavailable totals show a dash rather than a false zero. Pull to refresh also reloads points. Submission history remains within the contribution flow itself.
+
+The admin dashboard and complete cover-approval workflow remain planned. Native interaction checks are deferred to the user’s manual testing preference. Existing fixture UI tests were adjusted to the new entry path, but not run for this navigation pass.
+
+### Firebase billing and the local draft
+
+The current phone build has no contribution API endpoint. Local drafts preserve unfinished input; they are not cloud submissions. The prototype currently persists contributions and media in SQLite, so enabling billing does not automatically publish or migrate that backend.
+
+For the existing `out-fitted` Firebase project, the user can open the Firebase console, choose Upgrade → Blaze, and link a Cloud Billing account. Set a budget alert while upgrading; an alerts-only budget does not stop spending. Blaze is pay-as-you-go and is required for Cloud Storage for Firebase. Sources checked November 29, 2026: [Firebase plans](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans), [Storage billing requirements](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), [budget alerts](https://firebase.google.com/docs/projects/billing/budget-alerts).
+
+Remaining engineering work: durable cloud persistence/media, authenticated hosted submission endpoints, reviewer permissions and publication/image gates, then the app’s HTTPS endpoint configuration. No billing, cloud deployment, or data migration was performed in this navigation pass.

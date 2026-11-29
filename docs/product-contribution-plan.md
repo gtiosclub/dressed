@@ -69,11 +69,11 @@ Award points only after an accepted useful contribution, preserving the existing
 
 Submission copy: “Your photos help identify the product. Only approved product images appear in Discovery.”
 
-### Submission entry point — approved direction
+### Submission entry point — latest direction
 
-Recommended primary home: the public product catalog in **Discovery**, with a labeled **“Add product”** action near search. It opens a choice of retailer link or photos and explains that this is a contribution to the shared catalog. Do not add another top-level tab or place this action in the clothing scanner. On a future website, use the equivalent catalog/search header; no website implementation is implied.
+The user’s latest correction removes product submission from Discovery and removes contribution-history navigation from the profile. Working placement: My Closet’s pieces/categories, using the existing circular + beside search. Its introductory sheet reads “Missing something? Add your own clothes.” Private Scan or Upload is primary; contributing to the shared catalog is a separately labeled secondary action. This keeps the two destinations explicit. Outfits retains its existing + action for creating an outfit.
 
-Secondary entry points: “Can’t find it? Add a product” after catalog searches with no suitable match; “Suggest an edit” on an existing product; and **My contributions** on the profile for drafts, requested changes, status and points. The optional post-scan handoff above remains secondary. Keep the OOTD new-post action distinct from product submission. User approved this placement. The branch implements the Discovery, search-empty-state, product-detail and profile entry points; see the implementation notes for remaining workflow limits.
+Profile points are an informational star plus a server-provided number to the right of identity information, not a button. Unavailable totals display a dash. Contribution history remains inside the contribution flow. Product-page Suggest an edit remains a contextual action. My Closet placement is the working assumption pending any correction to the location question; the latest direction supersedes the earlier Discovery/profile navigation recommendation.
 
 ### Attribution
 

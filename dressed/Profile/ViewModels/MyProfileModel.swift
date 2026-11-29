@@ -19,14 +19,19 @@ final class MyProfileModel: ObservableObject {
         }
     }
 
+    @Published private(set) var contributionPoints: Int?
+    @Published private(set) var pointsLoading = false
+
     @Published private(set) var posts: PostsState = .loading
 
     private let ownerId: String
     private let service: any PostFunctions
+    private let contributions: any ProductContributionService
 
-    init(ownerId: String, service: any PostFunctions) {
+    init(ownerId: String, service: any PostFunctions, contributions: (any ProductContributionService)? = nil) {
         self.ownerId = ownerId
         self.service = service
+        self.contributions = contributions ?? HTTPProductContributionService(ownerId: ownerId)
     }
 
     var postCount: Int? {
@@ -44,6 +49,18 @@ final class MyProfileModel: ObservableObject {
             return
         } catch {
             posts = .failed("Your posts couldn't load. Check your connection and try again.")
+        }
+    }
+
+    func loadPoints() async {
+        pointsLoading = true
+        defer { pointsLoading = false }
+        do {
+            let history = try await contributions.history()
+            try Task.checkCancellation()
+            contributionPoints = history.points
+        } catch {
+            contributionPoints = nil
         }
     }
 

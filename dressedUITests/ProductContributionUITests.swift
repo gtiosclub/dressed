@@ -4,12 +4,13 @@ import XCTest
 final class ProductContributionUITests: XCTestCase {
     private func openContribution(failure: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery", "-contributionFixture", "-contributionFixtureReset"]
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-contributionFixture", "-contributionFixtureReset"]
         if failure { app.launchArguments.append("-contributionFixtureFailure") }
         app.launch()
-        let addProduct = app.buttons["discovery.addProduct"]
-        XCTAssertTrue(addProduct.waitForExistence(timeout: 15))
-        addProduct.tap()
+        let addClothes = app.buttons["closet.addClothes"]
+        XCTAssertTrue(addClothes.waitForExistence(timeout: 15))
+        addClothes.tap()
+        app.buttons["closet.addClothes.contribute"].tap()
         XCTAssertTrue(app.textFields["contribution.title"].waitForExistence(timeout: 5))
         return app
     }
@@ -63,15 +64,16 @@ final class ProductContributionUITests: XCTestCase {
         tapVisible(app.buttons["contribution.find"], in: app)
         XCTAssertTrue(app.buttons["contribution.match.fixture-jacket"].waitForExistence(timeout: 8))
     }
-    func testOwnProfileOpensContributionHistory() {
+    func testOwnProfileShowsPointsWithoutContributionNavigation() {
         let app = XCUIApplication()
         app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
         app.launch()
         let profile = app.buttons["app.profileButton"]
         XCTAssertTrue(profile.waitForExistence(timeout: 15))
         profile.tap()
-        tapVisible(app.buttons["profile.contributions"], in: app)
-        XCTAssertTrue(app.navigationBars["My Contributions"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.otherElements["profile.points"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["profile.contributions"].exists)
+        XCTAssertFalse(app.navigationBars["My Contributions"].exists)
     }
     func testFailedMatchingPreservesDraftForRetry() {
         let app = openContribution(failure: true)

@@ -219,7 +219,8 @@ private struct AppTabs: View {
                             }
                             studio.worn = worn
                             selectedTab = 3
-                        }
+                        },
+                        onAddClothes: { selectedTab = 2 }
                     )
                 }
                 .toolbar(.hidden, for: .tabBar)

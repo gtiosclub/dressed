@@ -26,6 +26,11 @@ struct PrototypeClosetView: View {
     @Binding var searchText: String
     @State private var filter: Filter = .all
     @State private var showingOutfitEditor = false
+    @State private var showingAddClothes = false
+    @State private var showingContribution = false
+    @State private var addDestination: AddDestination?
+    private enum AddDestination { case camera, catalog }
+    private let onAddClothes: () -> Void
     let onTryOn: (ClothingItem) -> Void
     let onTryOutfit: (Outfit) -> Void
     private let ownerId: String
@@ -40,7 +45,8 @@ struct PrototypeClosetView: View {
         isSearching: Binding<Bool> = .constant(false),
         searchText: Binding<String> = .constant(""),
         onTryOn: @escaping (ClothingItem) -> Void,
-        onTryOutfit: @escaping (Outfit) -> Void
+        onTryOutfit: @escaping (Outfit) -> Void,
+        onAddClothes: @escaping () -> Void = {}
     ) {
         _closet = ObservedObject(wrappedValue: closet)
         _outfits = ObservedObject(wrappedValue: outfits)
@@ -48,6 +54,7 @@ struct PrototypeClosetView: View {
         _searchText = searchText
         self.onTryOn = onTryOn
         self.onTryOutfit = onTryOutfit
+        self.onAddClothes = onAddClothes
         self.ownerId = ownerId
         _productLinks = StateObject(wrappedValue: ProductLinkStore(ownerId: ownerId))
     }
@@ -95,6 +102,19 @@ struct PrototypeClosetView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $showingOutfitEditor) {
             PrototypeOutfitEditorView(closet: closet, outfits: outfits)
+        }
+        .sheet(isPresented: $showingAddClothes, onDismiss: {
+            switch addDestination {
+            case .camera: onAddClothes()
+            case .catalog: showingContribution = true
+            case nil: break
+            }
+            addDestination = nil
+        }) {
+            addClothesSheet
+        }
+        .sheet(isPresented: $showingContribution) {
+            ProductContributionView(ownerId: ownerId)
         }
         .onAppear {
             closet.reload()
@@ -147,10 +167,65 @@ struct PrototypeClosetView: View {
                 DSFloatingActionButton(accessibilityLabel: "New Outfit") { showingOutfitEditor = true }
                     .disabled(closet.items.isEmpty || closet.error != nil)
                     .accessibilityIdentifier("closet.newOutfit")
+            } else {
+                DSFloatingActionButton(accessibilityLabel: "Add your own clothes") { showingAddClothes = true }
+                    .accessibilityIdentifier("closet.addClothes")
             }
         }
         .padding(.horizontal, DSSpacing.lg)
         .padding(.bottom, DSSpacing.sm)
+    }
+
+    private var addClothesSheet: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: DSSpacing.lg) {
+                HStack(alignment: .top, spacing: DSSpacing.md) {
+                    VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                        Text("Missing something?").font(DSFont.navTitle)
+                        Text("Add your own clothes.")
+                            .font(DSFont.body).foregroundStyle(DSColor.textMuted)
+                    }
+                    Spacer(minLength: 0)
+                    DSCircleButton(content: .icon("TablerX"), accessibilityLabel: "Close") {
+                        showingAddClothes = false
+                    }
+                }
+                Text("Scan a piece or choose a photo to add it to your private closet.")
+                    .font(DSFont.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    addDestination = .camera
+                    showingAddClothes = false
+                } label: {
+                    Label("Scan or Upload", tabler: "TablerCamera", size: 20)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.ds(.primary))
+                .accessibilityIdentifier("closet.addClothes.private")
+
+                Divider().overlay(DSColor.divider)
+                VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                    Text("Help build the catalog").font(DSFont.bodyEmphasis)
+                    Text("Submit a product link or photos for review. Only approved product images appear in Discovery.")
+                        .font(DSFont.search).foregroundStyle(DSColor.textMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button {
+                        addDestination = .catalog
+                        showingAddClothes = false
+                    } label: {
+                        Label("Contribute a Product", tabler: "TablerPlus", size: 20)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.ds(.secondary))
+                    .accessibilityIdentifier("closet.addClothes.contribute")
+                }
+            }
+            .foregroundStyle(DSColor.textPrimary)
+            .padding(DSSpacing.lg)
+        }
+        .background(DSColor.background)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 
     /// Room for the floating bar so the last row can scroll clear of it.
@@ -195,7 +270,8 @@ struct PrototypeClosetView: View {
                              actionTitle: "Try Again") { closet.reload() }
             } else if closet.items.isEmpty {
                 DSEmptyState(icon: "TablerHanger2", title: "Your closet is empty",
-                             message: "Add a piece from Camera or share an image to Dressed.")
+                             message: "Missing something? Add your own clothes.",
+                             actionTitle: "Add a Piece") { showingAddClothes = true }
             } else if visibleItems.isEmpty {
                 DSEmptyState(icon: "TablerSearch", title: "No matching pieces",
                              message: "Try another name or category.",

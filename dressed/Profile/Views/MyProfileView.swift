@@ -46,11 +46,6 @@ struct MyProfileView: View {
 
                     statsSection
 
-                    if let ownerId {
-                        ProfileContributionSummary(ownerId: ownerId)
-                            .padding(.horizontal, DSSpacing.lg)
-                    }
-
                     postsSection
 
                     Button(role: .destructive) {
@@ -100,7 +95,8 @@ struct MyProfileView: View {
         async let postsLoad: Void = model.load()
         async let profileLoad: Void = loadProfileIfNeeded()
         async let countsLoad: Void = loadFollowCountsIfNeeded()
-        _ = await (postsLoad, profileLoad, countsLoad)
+        async let pointsLoad: Void = model.loadPoints()
+        _ = await (postsLoad, profileLoad, countsLoad, pointsLoad)
     }
 
     private func loadProfileIfNeeded() async {
@@ -119,7 +115,23 @@ struct MyProfileView: View {
 
     // MARK: - Header
 
-    @ViewBuilder private var headerSection: some View {
+    private var headerSection: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: DSSpacing.md) {
+                identityHeader
+                pointsBadge.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: DSSpacing.md) {
+                identityHeader
+                pointsBadge
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(.horizontal, DSSpacing.lg)
+        .accessibilityIdentifier("profile.header")
+    }
+
+    @ViewBuilder private var identityHeader: some View {
         if let userProfiles, let ownerId {
             ObservedProfileHeader(
                 userProfiles: userProfiles,
@@ -127,13 +139,24 @@ struct MyProfileView: View {
                 fallbackName: name,
                 detail: closetSummary
             )
-            .padding(.horizontal, DSSpacing.lg)
-            .accessibilityIdentifier("profile.header")
         } else {
             ProfileHeader(name: name ?? "Your profile", detail: closetSummary)
-                .padding(.horizontal, DSSpacing.lg)
-                .accessibilityIdentifier("profile.header")
         }
+    }
+
+    private var pointsBadge: some View {
+        HStack(spacing: DSSpacing.xs) {
+            DSIcon("TablerStar", size: 20)
+                .foregroundStyle(DSColor.brand)
+            Text(model.contributionPoints.map(String.init) ?? "–")
+                .font(DSFont.bodyEmphasis)
+                .monospacedDigit()
+                .foregroundStyle(model.contributionPoints == nil ? DSColor.textMuted : DSColor.textPrimary)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.contributionPoints.map { "\($0) contribution points" }
+            ?? (model.pointsLoading ? "Loading contribution points" : "Contribution points unavailable"))
+        .accessibilityIdentifier("profile.points")
     }
 
     // MARK: - Stats
