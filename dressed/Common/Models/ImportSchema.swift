@@ -123,6 +123,9 @@ nonisolated struct ImportCandidate: Codable, Identifiable {
     var selected: Bool
     var tags: [String]
     var suggestedTags: [String]
+    /// The catalog product whose studio cutout stands in for this piece. Photo import saves only
+    /// catalog cutouts, so a piece without one cannot be imported.
+    var catalogProductId: String? = nil
 }
 
 nonisolated struct NormalizedImagePoint: Codable {

@@ -511,7 +511,7 @@ not a closet-save flow. See [recognition performance guide](recognition-speed-de
 cancellation behavior and physical-device verification limits.
 Each suggestion starts unselected. The user can adjust a rectangular region
 or trace a polygon around a garment. Each suggested region attempts a
-transparent cutout with Apple's foreground-instance mask, then a local edge
+transparent cutout with Apple's foreground-instance mask (historical; since November 29, 2026 the saved closet image is the matched catalog cutout, see docs/cutout-catalog-plan.md), then a local edge
 flood fill for plain product-photo backgrounds; a hand-drawn outline
 overrides that attempt. Both cutouts save as PNG when selected and confirmed.
 They can edit names and categories, add a missed piece manually, and save
