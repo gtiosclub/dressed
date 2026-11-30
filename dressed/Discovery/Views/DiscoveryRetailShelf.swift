@@ -26,4 +26,15 @@ enum DiscoveryRetailPhotos {
             return selected
         }
     }
+
+    /// Every product with a photo, taking one per category in turn so the grid stays varied.
+    static func browse(_ products: [CatalogProduct]) -> [CatalogProduct] {
+        let groups = ClothingCategory.allCases.map { category in
+            products.filter { $0.category == category && $0.displayImageURL != nil }
+        }
+        let longest = groups.map(\.count).max() ?? 0
+        return (0..<longest).flatMap { index in
+            groups.compactMap { $0.indices.contains(index) ? $0[index] : nil }
+        }
+    }
 }

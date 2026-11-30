@@ -81,6 +81,7 @@ private struct AppTabs: View {
     @State private var isKeyboardVisible = false
     @State private var isCreatingPost = false
     @State private var discoverySection = 0
+    @State private var discoveryFilter = DiscoveryContentFilter.posts
     @State private var isSearchingDiscovery = false
     @State private var isShowingProfile = false
     @State private var selectedAuthorId: String?
@@ -149,6 +150,7 @@ private struct AppTabs: View {
                 failSecondPage: arguments.contains("-failDiscoveryPage"),
                 authorId: userId,
                 section: $discoverySection,
+                contentFilter: discoveryFilter,
                 showingCreate: $isCreatingPost,
                 isSearching: $isSearchingDiscovery,
                 compositionSource: postCompositionSource,
@@ -164,6 +166,7 @@ private struct AppTabs: View {
             InfiniteDiscoveryFeed.live(
                 authorId: userId,
                 section: $discoverySection,
+                contentFilter: discoveryFilter,
                 showingCreate: $isCreatingPost,
                 isSearching: $isSearchingDiscovery,
                 compositionSource: postCompositionSource,
@@ -180,6 +183,7 @@ private struct AppTabs: View {
         InfiniteDiscoveryFeed.live(
             authorId: userId,
             section: $discoverySection,
+            contentFilter: discoveryFilter,
             showingCreate: $isCreatingPost,
             isSearching: $isSearchingDiscovery,
             compositionSource: postCompositionSource,
@@ -231,6 +235,7 @@ private struct AppTabs: View {
                     VStack(spacing: 0) {
                         DiscoveryHeader(
                             section: $discoverySection,
+                            filter: $discoveryFilter,
                             profileInitial: profileInitial(userProfiles.profile(for: userId)?.displayName ?? session.accountName),
                             onProfile: { isShowingProfile = true },
                             onCreatePost: {
@@ -333,9 +338,18 @@ private struct AppTabs: View {
             // Covers the whole screen, header and tab bar included, like the Figma open state.
             if isSearchingDiscovery {
                 DiscoverySearchOverlay(
+                    userProfiles: userProfiles,
                     onSearch: { query in
                         isSearchingDiscovery = false
                         discoverySearchQuery = query
+                    },
+                    onOpenProfile: { authorId in
+                        isSearchingDiscovery = false
+                        if authorId == userId {
+                            isShowingProfile = true
+                        } else {
+                            selectedAuthorId = authorId
+                        }
                     },
                     onClose: { isSearchingDiscovery = false }
                 )

@@ -23,9 +23,12 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     @State private var selectedPost: Post?
     @State private var commentsPost: Post?
     @State private var previewCommentsPost: Post?
-    @State private var lastCommentsPostId: String?
+    @State private var lastCommentsPost: Post?
     @State private var commentService: any CommentService
     @State private var commentCounts: [String: Int] = [:]
+    /// Likes on Debug sample friend posts stay on the device.
+    @State private var sampleLikedIds: Set<String> = []
+    @State private var sampleCommentService = DemoCommentService()
     @State private var previewPosts: [Post] = []
     @State private var localDeletedPostIds: Set<String> = []
     /// Posts whose photo could not be loaded. They leave the feed instead of showing a placeholder.
@@ -61,6 +64,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     private let compositionSource: (any PostCompositionSource)?
     private let artwork: (Post) -> Artwork
     private let ranker: FeedRanker
+    private let contentFilter: DiscoveryContentFilter
     private let rankingContext: FeedRankingContext
     private let accent = DSColor.brand
     private let columns = [GridItem(.flexible(), spacing: DSSpacing.md), GridItem(.flexible(), spacing: DSSpacing.md)]
@@ -70,6 +74,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         ranker: FeedRanker = FeedRanker(),
         rankingContext: FeedRankingContext = .chronological(),
         section: Binding<Int> = .constant(0),
+        contentFilter: DiscoveryContentFilter = .all,
         showingCreate: Binding<Bool> = .constant(false),
         isSearching: Binding<Bool> = .constant(false),
         canSharePreview: Bool = false,
@@ -92,6 +97,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         self.rankingContext = rankingContext
         self.artwork = artwork
         _section = section
+        self.contentFilter = contentFilter
         _showingCreate = showingCreate
         _isSearching = isSearching
         self.canSharePreview = canSharePreview
@@ -166,12 +172,45 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         visiblePreviewPosts + ranker.rank(remainingPosts, context: effectiveRankingContext).map(\.post)
     }
 
-    private var friendsPosts: [Post] {
+    private var realFriendsPosts: [Post] {
         let all = visiblePreviewPosts + remainingPosts
         guard hasFollowsFilter, follows.hasLoadedFollowing else { return all }
         return all.filter { post in
             follows.isFollowing(post.authorId) || (authorId != nil && post.authorId == authorId)
         }
+    }
+
+    private var friendsPosts: [Post] {
+        let real = realFriendsPosts
+        #if DEBUG
+        // Debug only: sample friends fill the rail until the account has real friends' posts.
+        if real.isEmpty, model.hasLoaded, !model.isLoading, model.errorMessage == nil,
+           !hasFollowsFilter || follows.hasLoadedFollowing {
+            return FriendsSampleFixtures.posts
+        }
+        #endif
+        return real
+    }
+
+    private func isSample(_ post: Post) -> Bool {
+        #if DEBUG
+        FriendsSampleFixtures.isSample(post)
+        #else
+        false
+        #endif
+    }
+
+    /// Sample posts use bundled photos; everything else uses the caller's artwork.
+    @ViewBuilder private func postArtwork(_ post: Post) -> some View {
+        if isSample(post) {
+            DemoOutfitPhoto(post: post)
+        } else {
+            artwork(post)
+        }
+    }
+
+    private func comments(for post: Post) -> any CommentService {
+        isSample(post) ? sampleCommentService : commentService
     }
 
     private var loadedAuthorIds: [String] {
@@ -220,12 +259,11 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if section == 0 {
-                DSFloatingSearchButton(title: "Search Styles") { isSearching = true }
-                    .accessibilityIdentifier("discovery.searchButton")
-                    .padding(.horizontal, DSSpacing.lg)
-                    .padding(.bottom, DSSpacing.sm)
-            }
+            // Same pill on both sections; the Friends rail is shortened to end above it.
+            DSFloatingSearchButton(title: DiscoverySearchOverlay.buttonTitle) { isSearching = true }
+                .accessibilityIdentifier("discovery.searchButton")
+                .padding(.horizontal, DSSpacing.lg)
+                .padding(.bottom, DSSpacing.sm)
         }
         .onAppear { loadNextPageIfNeeded() }
         // The Friends rail pages sideways, so vertical scrolling alone cannot request more posts.
@@ -254,14 +292,24 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         .sheet(item: $commentsPost, onDismiss: { refreshDismissedCommentCount() }) { post in
             PostCommentsSheet(
                 postId: post.id,
-                service: commentService,
+                service: comments(for: post),
                 userProfiles: userProfiles,
                 moderation: moderationEnabled ? moderation : nil
             )
         }
         .sheet(item: $selectedPost) { post in
             NavigationStack {
-                ScrollView { friendCard(post, inPreview: true).padding(DSSpacing.lg) }
+                GeometryReader { container in
+                    ScrollView {
+                        friendCard(post, inPreview: true)
+                            .padding(.horizontal, DSSpacing.lg)
+                            .padding(.vertical, DSSpacing.sm)
+                            // Short cards sit centered instead of leaving the bottom of the sheet empty.
+                            .frame(minHeight: container.size.height)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                }
+                .environment(\.postArtworkShowsWholePhoto, true)
                     .background(DSColor.background)
                     .sheet(item: $previewItemsPost) { selected in
                         PublishedOutfitDetailsView(post: selected)
@@ -269,7 +317,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                     .sheet(item: $previewCommentsPost, onDismiss: { refreshDismissedCommentCount() }) { selected in
                         PostCommentsSheet(
                             postId: selected.id,
-                            service: commentService,
+                            service: comments(for: selected),
                             userProfiles: userProfiles,
                             moderation: moderationEnabled ? moderation : nil
                         )
@@ -323,7 +371,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                                 // whatever the photo's own proportions.
                                 Color.clear
                                     .aspectRatio(1, contentMode: .fit)
-                                    .overlay { artwork(post) }
+                                    .overlay { postArtwork(post) }
                                     .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous))
                             }
                             .buttonStyle(.dsPress(0.98))
@@ -335,6 +383,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                         }
                     }
                 }
+                filteredEmptyState
                 footer
             }
             .padding(.horizontal, DSSpacing.lg)
@@ -376,7 +425,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             .padding(DSSpacing.lg)
         } else if !friendsPosts.isEmpty {
             friendsRail(viewport: viewport)
-                .padding(.top, DSSpacing.md)
+                .padding(.top, DSSpacing.xs)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .overlay(alignment: .bottom) {
                     if model.errorMessage != nil {
@@ -386,6 +435,23 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         } else {
             footer
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    /// A filter that leaves nothing to show says so instead of leaving a blank grid.
+    @ViewBuilder private var filteredEmptyState: some View {
+        let catalogSettled: Bool = {
+            switch catalog.state {
+            case .loaded, .failed: true
+            default: false
+            }
+        }()
+        if contentFilter == .products, catalogSettled, forYouEntries.isEmpty {
+            DSEmptyState(icon: "TablerHanger2", title: "No products yet", message: "Check back soon for new pieces.")
+                .accessibilityIdentifier("infinite.filter.empty")
+        } else if contentFilter == .posts, model.hasLoaded, !model.isLoading, model.errorMessage == nil, forYouEntries.isEmpty {
+            DSEmptyState(icon: "TablerPhoto", title: "No posts yet", message: "Post an outfit or check back later.")
+                .accessibilityIdentifier("infinite.filter.empty")
         }
     }
 
@@ -407,7 +473,8 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                     .accessibilityIdentifier("infinite.retry")
             }
             .padding(DSSpacing.lg)
-        } else if model.hasLoaded && !model.hasMore && remainingPosts.isEmpty && visiblePreviewPosts.isEmpty {
+        } else if contentFilter != .products,
+                  model.hasLoaded && !model.hasMore && remainingPosts.isEmpty && visiblePreviewPosts.isEmpty {
             DSEmptyState(
                 icon: "TablerHanger2",
                 title: "No outfits yet",
@@ -430,9 +497,16 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     }
 
     /// Outfit photos with a retailer photo after every two outfits, while retailer products last.
+    /// The header's filter can narrow this to outfit photos (posts) or catalog cutouts (products) only.
     private var forYouEntries: [GridEntry] {
-        var products: [CatalogProduct] = []
-        if case .loaded(let loaded) = catalog.state { products = DiscoveryRetailPhotos.featured(loaded) }
+        var loadedProducts: [CatalogProduct] = []
+        if case .loaded(let loaded) = catalog.state { loadedProducts = loaded }
+        switch contentFilter {
+        case .posts: return forYouPosts.map(GridEntry.post)
+        case .products: return DiscoveryRetailPhotos.browse(loadedProducts).map(GridEntry.product)
+        case .all: break
+        }
+        var products = DiscoveryRetailPhotos.featured(loadedProducts)
         var entries: [GridEntry] = []
         for (index, post) in forYouPosts.enumerated() {
             entries.append(.post(post))
@@ -442,9 +516,9 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     }
 
     private func refreshDismissedCommentCount() {
-        guard let postId = lastCommentsPostId else { return }
-        lastCommentsPostId = nil
-        Task { await refreshCommentCount(postId, force: true) }
+        guard let post = lastCommentsPost else { return }
+        lastCommentsPost = nil
+        Task { await refreshCommentCount(post, force: true) }
     }
 
     private func loadNextPageIfNeeded() {
@@ -455,39 +529,56 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
 
     /// Friends posts as a swipeable closet rail.
     private func friendsRail(viewport: CGSize) -> some View {
-        // Fill the screen apart from the padding above and below the rail.
-        let height = max(420, viewport.height - 3 * DSSpacing.lg)
+        // Fill the screen apart from the padding above the rail and the floating search pill below it.
+        let height = max(380, viewport.height - DSSpacing.xs - Self.searchPillClearance)
         return ClosetRail(items: friendsPosts, currentID: $frontFriendPostID, width: viewport.width, height: height) { post, isFront in
             friendCard(post, isFront: isFront)
         }
     }
 
+    /// Room under the Friends rail for the floating search pill and the gaps around it.
+    private static var searchPillClearance: CGFloat {
+        DSFloatingSearchButton.height + DSSpacing.sm + DSSpacing.lg
+    }
+
     private func friendCard(_ post: Post, inPreview: Bool = false, isFront: Bool = true) -> some View {
+        let sample = isSample(post)
         let like = postLikes.state(for: post)
+        let sampleLiked = sampleLikedIds.contains(post.id)
+        let likeCount = sample ? Self.sampleLikeBase(post) + (sampleLiked ? 1 : 0) : like.likeCount
+        let isLiked = sample ? sampleLiked : like.isLiked
         let commentCount = commentCounts[post.id] ?? 0
         let isOwnPost = authorId != nil && post.authorId == authorId
+        let canModerate = !isOwnPost && moderationEnabled && !sample
         return DSPostCard(
             handle: userProfiles.handle(for: post.authorId),
             date: Self.dateLabel(post.createdAt),
             caption: post.caption,
             commentCount: commentCount,
             commentCountText: commentCount >= 50 ? "50+" : nil,
-            likeCount: like.likeCount,
-            isLiked: like.isLiked,
-            isLikeEnabled: like.isLoaded && !like.isPending && !like.isRemoved,
-            likeLabel: like.isLiked ? "Unlike outfit" : "Like outfit",
+            likeCount: likeCount,
+            isLiked: isLiked,
+            isLikeEnabled: sample || (like.isLoaded && !like.isPending && !like.isRemoved),
+            likeLabel: isLiked ? "Unlike outfit" : "Like outfit",
             shopID: "infinite.items.\(post.id)",
             commentID: "infinite.comments.\(post.id)",
             likeID: "ootd.like.\(post.id)",
-            errorMessage: like.errorMessage,
+            errorMessage: sample ? nil : like.errorMessage,
             onShop: { if inPreview { previewItemsPost = post } else { itemsPost = post } },
             onComment: {
-                lastCommentsPostId = post.id
+                lastCommentsPost = post
                 if inPreview { previewCommentsPost = post } else { commentsPost = post }
             },
-            onLike: { postLikes.toggle(post: post) },
-            onRetryLike: like.isRemoved ? nil : { postLikes.retry(post: post) },
-            onAuthorTap: onOpenProfile.map { cb in
+            onLike: {
+                if sample {
+                    if sampleLiked { sampleLikedIds.remove(post.id) } else { sampleLikedIds.insert(post.id) }
+                } else {
+                    postLikes.toggle(post: post)
+                }
+            },
+            onRetryLike: like.isRemoved || sample ? nil : { postLikes.retry(post: post) },
+            // Sample friends have no real profile to open.
+            onAuthorTap: sample ? nil : onOpenProfile.map { cb in
                 {
                     if inPreview { selectedPost = nil }
                     cb(post.authorId)
@@ -495,23 +586,27 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             },
             isOwnPost: isOwnPost,
             isFront: isFront,
-            photoAspectRatio: inPreview ? 361 / 475 : nil,
+            photoAspectRatio: nil,
+            isPhotoInset: true,
+            photoSizesItself: inPreview,
             onDelete: isOwnPost ? {
                 if inPreview { previewPostPendingDelete = post } else { postPendingDelete = post }
             } : nil,
-            onReport: (!isOwnPost && moderationEnabled) ? {
+            onReport: canModerate ? {
                 if inPreview { previewPostPendingReport = post } else { postPendingReport = post }
             } : nil,
-            onBlockAuthor: (!isOwnPost && moderationEnabled) ? {
+            onBlockAuthor: canModerate ? {
                 if inPreview { previewAuthorPendingBlock = post.authorId } else { authorPendingBlock = post.authorId }
             } : nil
         ) {
-            artwork(post)
+            postArtwork(post)
         }
-        .task(id: "\(post.id)|\(refreshGeneration)") { await refreshCommentCount(post.id) }
+        .task(id: "\(post.id)|\(refreshGeneration)") { await refreshCommentCount(post) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("infinite.card.\(post.id)")
-        .task(id: "\(post.id)|\(refreshGeneration)") { await postLikes.loadIfNeeded(post: post) }
+        .task(id: "\(post.id)|\(refreshGeneration)") {
+            if !sample { await postLikes.loadIfNeeded(post: post) }
+        }
     }
 
     private func postActionDialogs(
@@ -587,9 +682,14 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     }
 
     // shortcut: counts via bounded fetch(postId:); upgrade to count() or denormalized commentCount when feed grows.
-    private func refreshCommentCount(_ postId: String, force: Bool = false) async {
-        guard force || commentCounts[postId] == nil else { return }
-        if let fetched = try? await commentService.fetch(postId: postId) { commentCounts[postId] = fetched.count }
+    private func refreshCommentCount(_ post: Post, force: Bool = false) async {
+        guard force || commentCounts[post.id] == nil else { return }
+        if let fetched = try? await comments(for: post).fetch(postId: post.id) { commentCounts[post.id] = fetched.count }
+    }
+
+    /// A stable, believable like count for a sample post.
+    private static func sampleLikeBase(_ post: Post) -> Int {
+        post.id.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 97 } % 40 + 4
     }
 }
 
@@ -678,6 +778,7 @@ extension InfiniteDiscoveryFeed where Artwork == DemoOutfitPhoto {
         failSecondPage: Bool = false,
         authorId: String? = "preview_user",
         section: Binding<Int> = .constant(0),
+        contentFilter: DiscoveryContentFilter = .all,
         showingCreate: Binding<Bool> = .constant(false),
         isSearching: Binding<Bool> = .constant(false),
         compositionSource: (any PostCompositionSource)? = nil,
@@ -693,6 +794,7 @@ extension InfiniteDiscoveryFeed where Artwork == DemoOutfitPhoto {
         return Self(
             loadPage: fixtures.loadPage,
             section: section,
+            contentFilter: contentFilter,
             showingCreate: showingCreate,
             isSearching: isSearching,
             canSharePreview: true,
@@ -718,6 +820,7 @@ extension InfiniteDiscoveryFeed where Artwork == PostArtwork {
         publisher: (any PostPublishing)? = nil,
         authorId: String,
         section: Binding<Int> = .constant(0),
+        contentFilter: DiscoveryContentFilter = .all,
         showingCreate: Binding<Bool> = .constant(false),
         isSearching: Binding<Bool> = .constant(false),
         compositionSource: (any PostCompositionSource)? = nil,
@@ -736,6 +839,7 @@ extension InfiniteDiscoveryFeed where Artwork == PostArtwork {
                 return FeedPage(posts: page.posts, nextCursor: page.nextCursor.map(Self.encodeCursor), removedPostIDs: [])
             },
             section: section,
+            contentFilter: contentFilter,
             showingCreate: showingCreate,
             isSearching: isSearching,
             authorId: authorId,

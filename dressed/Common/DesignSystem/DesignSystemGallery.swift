@@ -46,6 +46,10 @@ struct DesignSystemGallery: View {
                     }
                 }
 
+                section("Person row") {
+                    DSPersonRow(displayName: "Jane", handle: "@jane") {}
+                }
+
                 section("Tiles") {
                     LazyVGrid(columns: [GridItem(spacing: DSSpacing.md), GridItem()], spacing: DSSpacing.md) {
                         ForEach(["PreviewShirtGingham", "PreviewTeeBlueGraphic", "PreviewTeeNavy", "PreviewTeeBlack"],

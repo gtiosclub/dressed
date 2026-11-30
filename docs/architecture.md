@@ -257,8 +257,14 @@ segmented picker with a profile button, a **For You / Friends** switch and a cre
 button. The November 17 correction makes For You the ranked outfit grid and Friends the
 chronological outfit cards within `InfiniteDiscoveryFeed`.
 The profile button moved from a floating button into the header, and OOTD's create button
-moved from the feed into the header. Search is a floating "Search Styles" button above the
-tab bar; tapping it opens the existing style search and suggestions. Behavior, data sources
+moved from the feed into the header. Search is a floating "Search Styles & People" button
+above the tab bar on both sections; tapping it opens the style search and suggestions, plus
+People results matched by username prefix (`UserProfileFunctions.search(usernamePrefix:limit:)`,
+a single-field Firestore range query on `users.username` that the existing signed-in list
+rule already allows). Tapping the selected For You segment opens an All / Posts / Products
+filter for the grid; the segment nudges once per launch to hint at it. Debug builds fill an
+empty Friends rail with ten local sample posts (`FriendsSampleFixtures`) that never reach
+the backend. Behavior, data sources
 and accessibility identifiers are unchanged apart from the labels and the new
 `discovery.searchButton`.
 

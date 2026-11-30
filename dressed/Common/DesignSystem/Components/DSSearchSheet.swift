@@ -2,14 +2,16 @@ import SwiftUI
 
 // Search mode from the closet mockup (976:162): dimmed backdrop, close button top-left, white suggestion
 // sheet with the pill field pinned below it (the keyboard sits under the field). The caller owns the query,
-// suggestions and results, and presents this over the screen.
-struct DSSearchSheet: View {
+// suggestions and results, and presents this over the screen. `accessory` sits above the suggestions,
+// e.g. Discovery's People results.
+struct DSSearchSheet<Accessory: View>: View {
     let prompt: String
     @Binding var query: String
     let suggestions: [String]
     let onSelect: (String) -> Void
     let onSubmit: () -> Void
     let onClose: () -> Void
+    @ViewBuilder var accessory: () -> Accessory
 
     @FocusState private var focused: Bool
     @State private var appeared = false
@@ -34,6 +36,7 @@ struct DSSearchSheet: View {
                 Spacer()
                 VStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 16) {
+                        accessory()
                         ForEach(suggestions, id: \.self) { suggestion in
                             Button { onSelect(suggestion) } label: {
                                 HStack(spacing: DSSpacing.md) {
@@ -69,6 +72,55 @@ struct DSSearchSheet: View {
             focused = true
             withAnimation(.spring(response: 0.42, dampingFraction: 0.86)) { appeared = true }
         }
+    }
+}
+
+extension DSSearchSheet where Accessory == EmptyView {
+    init(prompt: String, query: Binding<String>, suggestions: [String],
+         onSelect: @escaping (String) -> Void, onSubmit: @escaping () -> Void, onClose: @escaping () -> Void) {
+        self.init(prompt: prompt, query: query, suggestions: suggestions,
+                  onSelect: onSelect, onSubmit: onSubmit, onClose: onClose) { EmptyView() }
+    }
+}
+
+/// One person in a search sheet's People section: initial circle, display name and @handle.
+struct DSPersonRow: View {
+    let displayName: String
+    let handle: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: DSSpacing.md) {
+                Text(String(displayName.prefix(1)).uppercased())
+                    .font(DSFont.button)
+                    .foregroundStyle(DSColor.textMuted)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(DSColor.tile))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(displayName).font(DSFont.button).foregroundStyle(DSColor.textPrimary)
+                    Text(handle).font(DSFont.search).foregroundStyle(DSColor.textMuted)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.dsPress(0.98))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(displayName), \(handle)")
+        .accessibilityHint("Opens profile")
+    }
+}
+
+#Preview("People") {
+    @Previewable @State var query = "ja"
+    DSSearchSheet(prompt: "Search styles or @people", query: $query,
+                  suggestions: ["ja", "Jacket"], onSelect: { _ in }, onSubmit: {}, onClose: {}) {
+        Text("People").font(DSFont.search).foregroundStyle(DSColor.textMuted)
+        DSPersonRow(displayName: "Jane", handle: "@jane") {}
+        Text("Styles").font(DSFont.search).foregroundStyle(DSColor.textMuted)
     }
 }
 

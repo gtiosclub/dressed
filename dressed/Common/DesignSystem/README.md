@@ -56,7 +56,7 @@ shows every component on one screen: preview it, or launch a Debug build with
 | Component | Mockup use |
 | --- | --- |
 | `DSChip` | Closet category pills; with `icon: "TablerX"`, removable filter chips (Discovery styles); `style: .flat` is the black/grey filter row on Create Outfit |
-| `DSSegmentedControl` | For You / Friends switch; the thumb stretches, springs and squashes inside the track, with a selection haptic |
+| `DSSegmentedControl` | For You / Friends switch; the thumb stretches, springs and squashes inside the track, with a selection haptic. Optional `menuOption` + `menu`: tapping that segment while it is selected opens a dropdown (no chevron); bumping `nudgeTrigger` plays a two-tug downward hint (off with Reduce Motion) |
 | `DSCircleButton` | Profile initial, new-post plus |
 | `DSTile` | Closet item and For You photo grid tiles; `isHighlighted` is the purple outline on the newest piece, `isChecked` adds the Create Outfit select circle |
 | `DSBadge` | "New" on closet tiles, "3 of 3" counter on the share photo |
@@ -66,13 +66,14 @@ shows every component on one screen: preview it, or launch a Debug build with
 | `DSFloatingActionButton` | Purple 56 pt new-outfit button beside the floating search pill |
 | `DSBackHeader` | Chevron and 20 pt title for pushed screens (Outfit Name, Select Items) |
 | `DSLabeledField` | Outline text field with small label (Outfit Name, sign-in email and password; `isSecure` for passwords) |
-| `DSSearchSheet` | Search mode: dimming scrim, white close button, suggestion sheet, pill field. Discovery presents it over the whole screen (`DiscoverySearchOverlay`) |
+| `DSSearchSheet` | Search mode: dimming scrim, white close button, suggestion sheet, pill field. Discovery presents it over the whole screen (`DiscoverySearchOverlay`). An optional `accessory` sits above the suggestions (Discovery's People results) |
+| `DSPersonRow` | Initial circle, display name and @handle; a person result inside `DSSearchSheet` |
 | `DSCloseButton`, `DSCloseIcon` | The camera's 50 pt glass close control: camera, piece review and its search sheet |
 | `DSSearchField` | Bordered floating pill search field used by `DSSearchSheet` and the review search |
 | `DSCameraControls` | Upload, shutter and flip inside the translucent capture bar |
 | `DSFloatingSearchButton` | "Search Your Closet" / "Search Styles" pinned above the tab bar; opens search mode. Pass `onClear` while a search is applied to show a clear button. Pad scroll content by `DSFloatingSearchButton.height` |
 | `DSButtonStyle` (`.ds(.primary/.secondary/.glass/.text)`) | Search, Back, Skip, Next, shop, close, full-width Import / Create Outfit (put `.frame(maxWidth: .infinity)` on the label, inside the `Button`, not on the button), Find More (`.text`) |
-| `DSPostCard` | Friends feed card |
+| `DSPostCard` | Friends feed card. `isPhotoInset` (Outfit Preview) lets the photo size itself and insets it with rounded corners instead of a fixed edge-to-edge box |
 | `DSPageIndicator` | Carousel dots (in the gallery only; the Friends rail has none) |
 | `DSCandidateRow` | Share-to-Dressed product rows; `isSelected` adds the purple outline |
 | `DSThumbnailSlot`, `DSCropFrame` | Share flow queued pieces and detection frame (`color:` white, or brand once a candidate is selected) |
@@ -85,10 +86,10 @@ Components are presentational: callers own state, data and actions.
 
 | Screen | Figma | Notes |
 | --- | --- | --- |
-| Discovery For You grid (`InfiniteDiscoveryFeed`) | `1380:337` | Photos only: outfit photos plus retailer product photos (no titles or prices; the product page opens on tap), floating "Search Styles" above the tab bar. Friends cards expose comments, likes and outfit details; saving posts is not part of the design. |
+| Discovery For You grid (`InfiniteDiscoveryFeed`) | `1380:337` | Photos only: outfit photos plus retailer product photos (no titles or prices; the product page opens on tap), floating "Search Styles & People" above the tab bar on both For You and Friends. The For You segment doubles as an All / Posts / Products dropdown. Friends cards expose comments, likes and outfit details; saving posts is not part of the design. |
 | My Closet (`PrototypeClosetView`), outfit detail and Create Outfit (`PrototypeOutfitViews`) | `915:526`, `973:5888`, `1280:421`, `1273:173` | Chip row (Outfits, All, Wishlist, then one per category), `DSTile` piece grid with a "New" badge on the newest piece (added in the last 24 h), `DSOutfitCollage` outfit tiles, floating `Search Your Closet` plus a purple new-outfit button on the Outfits chip, search via `DSSearchSheet`. Outfit detail uses `DSBackHeader` with a trailing `DSMoreMenu` (Delete Outfit, with confirmation; pieces stay in the closet), `DSOutfitCollage` and `DSItemRow` with a `DSMoreMenu` (Try On). Create Outfit: `DSLabeledField`, flat `DSChip`s, `DSTile(isChecked:)`, a Create Outfit button. Tapping a piece still opens `PrototypeItemDetailView` (not restyled). |
 | Camera (`CameraCaptureView`, `PrototypeImportView`) | `1012:388` | Full-screen live camera with `DSCameraControls`. Close returns to the previous tab; Upload offers photos (one item or full outfit) or a product link, and goes straight to the existing review sheets. Flip switches front and back cameras. |
-| Discovery (`DiscoveryHeader`, `DiscoveryIdeasView`) | `915:933` | For You / Friends header, photo tiles, floating "Search Styles". The one top switch controls `InfiniteDiscoveryFeed`: ranked outfit grid / chronological outfit cards. Its body is not fully migrated yet. |
+| Discovery (`DiscoveryHeader`, `DiscoveryIdeasView`) | `915:933` | For You / Friends header, photo tiles, floating "Search Styles & People". The one top switch controls `InfiniteDiscoveryFeed`: ranked outfit grid / chronological outfit cards. Its body is not fully migrated yet. |
 
 | My profile (`MyProfileView`) | none yet | Opened from the Discovery header's initial circle (`DSCircleButton(.initial)`, first letter of the account name). `DSBackHeader`, `ProfileHeader` with an initial avatar and closet summary, Posts / Followers / Following row, a 3-column grid of the user's posts, and Sign Out (`.ds(.secondary)` with a confirmation). No Figma frame exists; the name comes from the Firebase account (display name, else the email before "@") until a UserProfile service exists. Followers and Following show "–" placeholders, and posts are filtered from the 20 most recent until `PostFunctions` has an author query. |
 

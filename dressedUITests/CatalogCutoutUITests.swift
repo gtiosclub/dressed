@@ -43,7 +43,11 @@ final class CatalogCutoutUITests: XCTestCase {
         let app = try launchSignedIn()
         app.buttons["tab.discovery"].tap()
         XCTAssertTrue(app.buttons["discovery.sectionPicker"].waitForExistence(timeout: 10)
-            || app.buttons["For You"].waitForExistence(timeout: 5))
+            || app.buttons["Posts"].waitForExistence(timeout: 5))
+        // Posts is the default filter; show everything so retail cutouts appear.
+        app.buttons["Posts"].tap()
+        XCTAssertTrue(app.buttons["All"].waitForExistence(timeout: 5))
+        app.buttons["All"].tap()
         let feed = app.scrollViews["infinite.scroll"]
         XCTAssertTrue(feed.waitForExistence(timeout: 20))
         let product = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "catalog.product.")).firstMatch
