@@ -261,28 +261,6 @@ private struct AppTabs: View {
                 .toolbar(.hidden, for: .tabBar)
                 .tag(1)
 
-                // MARK: - Camera
-
-                NavigationStack {
-                    PrototypeImportView(
-                        closet: closet,
-                        ownerId: userId,
-                        onClose: { selectedTab = tabBeforeCamera },
-                        onReviewShare: deferredSharedId != nil || deferredSharedLinkId != nil ? {
-                            deferredSharedId = nil
-                            deferredSharedLinkId = nil
-                            presentNextShare()
-                        } : nil,
-                        onReviewImage: { image in
-                            guard pendingSharedImage == nil, pendingSharedLink == nil else { return }
-                            presentedSharedId = image.id
-                            pendingSharedImage = image
-                        }
-                    )
-                }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(2)
-
                 // MARK: - Avatar
 
                 NavigationStack {
@@ -299,6 +277,34 @@ private struct AppTabs: View {
                 }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(3)
+
+                // MARK: - Camera
+
+                NavigationStack {
+                    // Page-style TabView preloads neighbours. Activate the camera only
+                    // after this page is selected, never while previewing an adjacent tab.
+                    if selectedTab == 2 {
+                        PrototypeImportView(
+                            closet: closet,
+                            ownerId: userId,
+                            onClose: { selectedTab = tabBeforeCamera },
+                            onReviewShare: deferredSharedId != nil || deferredSharedLinkId != nil ? {
+                                deferredSharedId = nil
+                                deferredSharedLinkId = nil
+                                presentNextShare()
+                            } : nil,
+                            onReviewImage: { image in
+                                guard pendingSharedImage == nil, pendingSharedLink == nil else { return }
+                                presentedSharedId = image.id
+                                pendingSharedImage = image
+                            }
+                        )
+                    } else {
+                        DSColor.background
+                    }
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(2)
 
                 // MARK: - Profile
 
@@ -322,6 +328,7 @@ private struct AppTabs: View {
                 .toolbar(.hidden, for: .tabBar)
                 .tag(4)
             }
+            .tabViewStyle(.page(indexDisplayMode: .never))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 // Hidden while typing, like the system tab bar.
                 // The camera is full screen: its close button returns to the previous tab.

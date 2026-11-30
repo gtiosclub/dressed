@@ -18,13 +18,18 @@ struct DSTabBar<Tag: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.layoutDirection) private var layoutDirection
-    @GestureState private var hoveredTag: Tag?
-    @Namespace private var selectionAnimation
-
-    private var activeTag: Tag { hoveredTag ?? selection }
+    @GestureState private var dragX: CGFloat?
 
     var body: some View {
         GeometryReader { geometry in
+            let width = geometry.size.width
+            let slotWidth = max(0, width - 2 * DSSpacing.xs) / CGFloat(max(1, items.count))
+            let selectedIndex = items.firstIndex(where: { $0.tag == selection }) ?? 0
+            let visualIndex = layoutDirection == .rightToLeft ? items.count - 1 - selectedIndex : selectedIndex
+            let selectedX = DSSpacing.xs + (CGFloat(visualIndex) + 0.5) * slotWidth
+            let centerX = min(width - DSSpacing.xs - slotWidth / 2,
+                              max(DSSpacing.xs + slotWidth / 2, dragX ?? selectedX))
+            let activeTag = dragX.flatMap { tab(at: $0, width: width) } ?? selection
             HStack(spacing: 0) {
                 ForEach(items, id: \.tag) { item in
                     let isSelected = item.tag == activeTag
@@ -44,13 +49,6 @@ struct DSTabBar<Tag: Hashable>: View {
                         .accessibilityHidden(true)
                         .foregroundStyle(isSelected ? DSColor.textPrimary : DSColor.iconMuted)
                         .frame(maxWidth: .infinity, minHeight: 48)
-                        .background {
-                            if isSelected {
-                                Capsule()
-                                    .fill(DSColor.secondaryFill.opacity(0.65))
-                                    .matchedGeometryEffect(id: "selection", in: selectionAnimation)
-                            }
-                        }
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -60,12 +58,22 @@ struct DSTabBar<Tag: Hashable>: View {
                 }
             }
             .padding(DSSpacing.xs)
+            .background(alignment: .leading) {
+                // One stable lens tracks the finger continuously instead of recreating
+                // a matched-geometry capsule at each crossed tab boundary.
+                Capsule()
+                    .fill(DSColor.secondaryFill.opacity(0.5))
+                    .frame(width: slotWidth, height: 48)
+                    .offset(x: centerX - slotWidth / 2)
+                    .animation(reduceMotion || dragX != nil ? nil : .smooth(duration: 0.24), value: centerX)
+                    .allowsHitTesting(false)
+            }
             .contentShape(Capsule())
             .highPriorityGesture(
                 DragGesture(minimumDistance: 12)
-                    .updating($hoveredTag) { value, state, _ in
+                    .updating($dragX) { value, state, _ in
                         guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                        state = tab(at: value.location.x, width: geometry.size.width)
+                        state = value.location.x
                     }
                     .onEnded { value in
                         guard abs(value.translation.width) > abs(value.translation.height),
@@ -78,7 +86,6 @@ struct DSTabBar<Tag: Hashable>: View {
         }
         .frame(height: 56)
         .modifier(TabBarGlass(reduceTransparency: reduceTransparency))
-        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: activeTag)
         .sensoryFeedback(.selection, trigger: selection)
         .padding(.horizontal, DSSpacing.lg)
         .padding(.vertical, DSSpacing.sm)
@@ -99,7 +106,7 @@ private struct TabBarGlass: ViewModifier {
         if reduceTransparency {
             content.background(DSColor.background, in: Capsule()).dsShadow(.card)
         } else if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: Capsule())
+            content.glassEffect(.regular, in: Capsule())
         } else {
             content
                 .background(.ultraThinMaterial, in: Capsule())
