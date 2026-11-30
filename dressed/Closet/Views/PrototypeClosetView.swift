@@ -24,7 +24,7 @@ struct PrototypeClosetView: View {
     @StateObject private var productLinks: ProductLinkStore
     @Binding var isSearching: Bool
     @Binding var searchText: String
-    @State private var filter: Filter = .all
+    @State private var filter: Filter
     @State private var showingOutfitEditor = false
     let onTryOn: (ClothingItem) -> Void
     let onTryOutfit: (Outfit) -> Void
@@ -39,6 +39,7 @@ struct PrototypeClosetView: View {
         ownerId: String,
         isSearching: Binding<Bool> = .constant(false),
         searchText: Binding<String> = .constant(""),
+        startsOnOutfits: Bool = false,
         onTryOn: @escaping (ClothingItem) -> Void,
         onTryOutfit: @escaping (Outfit) -> Void
     ) {
@@ -46,6 +47,7 @@ struct PrototypeClosetView: View {
         _outfits = ObservedObject(wrappedValue: outfits)
         _isSearching = isSearching
         _searchText = searchText
+        _filter = State(initialValue: startsOnOutfits ? .outfits : .all)
         self.onTryOn = onTryOn
         self.onTryOutfit = onTryOutfit
         self.ownerId = ownerId

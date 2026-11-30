@@ -139,39 +139,20 @@ struct AvatarOnboardingView: View {
     }
 
     private var photoGuide: some View {
-        layout(
-            title: "Take a full-body photo",
-            message: "We'll turn it into your avatar in the Dressed style."
-        ) {
+        layout(title: "Full-body photo", message: nil) {
             VStack(spacing: DSSpacing.lg) {
-                DSIcon("TablerMan", size: 120)
-                    .foregroundStyle(DSColor.iconMuted)
-                    .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 220)
-                    .background(
-                        RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous).fill(DSColor.tile)
-                    )
+                iconPlate("TablerUser", color: DSColor.iconMuted)
+                    .frame(maxHeight: .infinity)
 
-                VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                    tip("Stand facing the camera, head to toe in frame")
-                    tip("Use a plain background and good light")
-                    tip("Wear fitted clothes, arms slightly away from your body")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                Label(
-                    "Your photo is sent to OpenAI to create your avatar. It isn't posted anywhere.",
-                    tabler: "TablerShieldFilled",
-                    size: 12
-                )
-                .font(DSFont.badge)
-                .foregroundStyle(DSColor.textMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // Says where the photo goes before the user picks one.
+                Text("Sent to OpenAI. Never posted.")
+                    .font(DSFont.badge)
+                    .foregroundStyle(DSColor.textMuted)
 
                 if let error = model.photoError {
                     Text(error)
                         .font(DSFont.body)
                         .foregroundStyle(DSColor.destructive)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         } actions: {
@@ -182,7 +163,7 @@ struct AvatarOnboardingView: View {
             .accessibilityIdentifier("onboarding.takePhoto")
 
             Button { showsPhotoPicker = true } label: {
-                Label("Choose from Library", tabler: "TablerLibraryPhoto").frame(maxWidth: .infinity)
+                Label("Library", tabler: "TablerLibraryPhoto").frame(maxWidth: .infinity)
             }
             .buttonStyle(.ds(.secondary))
             .accessibilityIdentifier("onboarding.choosePhoto")
@@ -339,18 +320,6 @@ struct AvatarOnboardingView: View {
                 .foregroundStyle(DSColor.textStrong)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func tip(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: DSSpacing.sm) {
-            DSIcon("TablerCheck", size: 16)
-                .foregroundStyle(DSColor.brand)
-            Text(text)
-                .font(DSFont.body)
-                .foregroundStyle(DSColor.textStrong)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
     }

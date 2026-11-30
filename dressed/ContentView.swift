@@ -88,6 +88,8 @@ private struct AppTabs: View {
     @State private var deletedPostIds: Set<String> = []
     @State private var isSearchingCloset = false
     @State private var closetSearchText = ""
+    /// Goes up with each outfit import; the closet restarts on its Outfits chip.
+    @State private var outfitImports = 0
     @State private var discoverySearchQuery: String?
     @State private var signOutError: String?
     @State private var pendingSharedImage: ReviewImage?
@@ -212,6 +214,7 @@ private struct AppTabs: View {
                         ownerId: userId,
                         isSearching: $isSearchingCloset,
                         searchText: $closetSearchText,
+                        startsOnOutfits: outfitImports > 0,
                         onTryOn: { item in
                             studio.worn[item.category] = item
                             selectedTab = 3
@@ -226,6 +229,8 @@ private struct AppTabs: View {
                         }
                     )
                 }
+                // A new identity also pops any pushed closet screen.
+                .id(outfitImports)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(0)
 
@@ -322,7 +327,9 @@ private struct AppTabs: View {
             }
             // Hidden while typing, like the system tab bar.
             // The camera is full screen: its close button returns to the previous tab.
-            if !isKeyboardVisible && selectedTab != 2 {
+            // The avatar tab keeps it: its only keyboard is the picker sheet's, which covers the bar,
+            // and removing it would resize the avatar behind the sheet.
+            if (!isKeyboardVisible || selectedTab == 3) && selectedTab != 2 {
                 DSTabBar(
                     items: [
                         .init(tag: 0, title: "Closet", icon: "TablerHanger2", accessibilityIdentifier: "tab.closet"),
@@ -466,6 +473,11 @@ private struct AppTabs: View {
                     presentedSharedId = nil
                     deferredSharedId = nil
                     pendingSharedImage = nil
+                },
+                onSavedOutfit: {
+                    closetSearchText = ""
+                    outfitImports += 1
+                    selectedTab = 0
                 }
             )
         }

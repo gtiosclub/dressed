@@ -161,24 +161,33 @@ struct PrototypeOutfitEditorView: View {
 
 /// Outfit detail (Figma 1280:421): collage of the pieces, then one row per piece.
 struct PrototypeOutfitDetailView: View {
-    let outfit: Outfit
+    private let initialOutfit: Outfit
     let onTryOutfit: (Outfit) -> Void
     let onTryOn: (ClothingItem) -> Void
     @ObservedObject var closet: PrototypeClosetStore
-    let outfits: PrototypeOutfitStore
+    @ObservedObject var outfits: PrototypeOutfitStore
     @Environment(\.dismiss) private var dismiss
+    @State private var isAddingPiece = false
+    @State private var addError: String?
     @State private var confirmsDelete = false
     @State private var deleteError: String?
 
     init(outfit: Outfit, closet: PrototypeClosetStore, outfits: PrototypeOutfitStore,
          onTryOutfit: @escaping (Outfit) -> Void, onTryOn: @escaping (ClothingItem) -> Void = { _ in }) {
-        self.outfit = outfit
+        initialOutfit = outfit
         self.closet = closet
         self.outfits = outfits
         self.onTryOutfit = onTryOutfit
         self.onTryOn = onTryOn
     }
 
+    /// The saved copy, so an added piece shows at once.
+    private var outfit: Outfit { outfits.outfits.first { $0.id == initialOutfit.id } ?? initialOutfit }
+    /// One piece per category, so only categories the outfit does not have yet.
+    private var addableItems: [ClothingItem] {
+        let used = Set(pieces.map(\.category))
+        return closet.items.filter { !used.contains($0.category) }
+    }
     private var pieces: [ClothingItem] { outfit.placements.compactMap { closet.item(id: $0.itemId) } }
     private var missingCount: Int { outfit.placements.count - pieces.count }
 
@@ -197,7 +206,8 @@ struct PrototypeOutfitDetailView: View {
 
             ScrollView {
                 VStack(spacing: DSSpacing.md) {
-                    DSOutfitCollage(count: min(4, pieces.count), cornerRadius: DSRadius.md, showsEmptyCells: false) { index in
+                    DSOutfitCollage(count: min(4, pieces.count), cornerRadius: DSRadius.md,
+                                    onAdd: { isAddingPiece = true }) { index in
                         pieceImage(pieces[index])
                     }
 
@@ -235,6 +245,7 @@ struct PrototypeOutfitDetailView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(DSColor.background)
         .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $isAddingPiece) { addPieceSheet }
         .alert("Delete this outfit?", isPresented: $confirmsDelete) {
             Button("Delete", role: .destructive, action: delete)
             Button("Cancel", role: .cancel) {}
@@ -248,6 +259,53 @@ struct PrototypeOutfitDetailView: View {
             Button("OK", role: .cancel) { deleteError = nil }
         } message: {
             Text(deleteError ?? "Please try again.")
+        }
+    }
+
+    private var addPieceSheet: some View {
+        VStack(spacing: DSSpacing.md) {
+            DSBackHeader(title: "Add a Piece", onBack: { isAddingPiece = false })
+                .padding(.horizontal, DSSpacing.lg)
+                .padding(.top, DSSpacing.lg)
+            if addableItems.isEmpty {
+                DSEmptyState(icon: "TablerHanger2", title: "No pieces to add",
+                             message: "An outfit takes one piece per category. Add a piece in another category to your closet.")
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: DSSpacing.md), count: 2),
+                              spacing: DSSpacing.md) {
+                        ForEach(addableItems) { item in
+                            Button { add(item) } label: {
+                                DSTile { pieceImage(item) }
+                            }
+                            .buttonStyle(.dsPress(0.98))
+                            .accessibilityLabel(item.name)
+                            .accessibilityIdentifier("outfit.addPiece.\(item.id)")
+                        }
+                    }
+                    .padding(.horizontal, DSSpacing.lg)
+                    .padding(.bottom, DSSpacing.lg)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(DSColor.background)
+        .alert("Couldn’t add piece", isPresented: Binding(
+            get: { addError != nil },
+            set: { if !$0 { addError = nil } }
+        )) {
+            Button("OK", role: .cancel) { addError = nil }
+        } message: {
+            Text(addError ?? "Please try again.")
+        }
+    }
+
+    private func add(_ item: ClothingItem) {
+        do {
+            try outfits.addPiece(item, toOutfit: outfit.id, availableItems: closet.items)
+            isAddingPiece = false
+        } catch {
+            addError = error.localizedDescription
         }
     }
 

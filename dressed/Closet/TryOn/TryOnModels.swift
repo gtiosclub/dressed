@@ -9,6 +9,9 @@ struct TryOnCanvas: Codable, Equatable, Hashable {
     static let canonical = TryOnCanvas(width: 1024, height: 1536)
     static let coordinateSystem = "normalized_top_left"
 
+    /// Width / height. Views showing a canvas must keep it, or the figure stretches.
+    var aspectRatio: Double { Double(width) / Double(height) }
+
     var size: (width: Double, height: Double) {
         (Double(width), Double(height))
     }

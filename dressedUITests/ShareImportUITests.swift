@@ -510,15 +510,57 @@ final class ShareImportUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         confirm.tap()
-        openCloset(in: app)
-        app.buttons["closet.filter.Outfits"].tap()
+        // The import lands on the closet's Outfits chip without any taps.
         let outfit = app.buttons.matching(NSPredicate(format: "label == %@", "Shared outfit")).firstMatch
+        XCTAssertTrue(outfit.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["closet.filter.Outfits"].isSelected)
+        let landed = XCTAttachment(screenshot: app.screenshot())
+        landed.name = "Closet after outfit import"; landed.lifetime = .keepAlways; self.add(landed)
+
+        outfit.tap()
+        let add = app.buttons.matching(identifier: "outfitCollage.add")
+        XCTAssertTrue(add.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(add.count, 2, "Two pieces leave two empty cells")
+        let detail = XCTAttachment(screenshot: app.screenshot())
+        detail.name = "Outfit detail with pluses"; detail.lifetime = .keepAlways; self.add(detail)
+        app.terminate()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset"]
+        app.launch()
+        app.buttons["closet.filter.Outfits"].tap()
         XCTAssertTrue(outfit.waitForExistence(timeout: 5))
         app.terminate()
         app.launchArguments = ["-mockSignedIn", "-skipDemoCloset"]
         app.launch()
         app.buttons["closet.filter.Outfits"].tap()
         XCTAssertTrue(outfit.waitForExistence(timeout: 5))
+    }
+
+    /// Uses the demo closet: "Easy Denim" starts with a tee and jeans.
+    func testOutfitDetailPlusAddsPiece() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn"]
+        app.launch()
+        app.buttons["closet.filter.Outfits"].tap()
+        let outfit = app.buttons["Easy Denim"]
+        XCTAssertTrue(outfit.waitForExistence(timeout: 10))
+        outfit.tap()
+        let add = app.buttons.matching(identifier: "outfitCollage.add")
+        XCTAssertTrue(add.firstMatch.waitForExistence(timeout: 5))
+        let emptyCells = add.count
+        XCTAssertGreaterThan(emptyCells, 0)
+        let before = XCTAttachment(screenshot: app.screenshot())
+        before.name = "Outfit before adding"; before.lifetime = .keepAlways; self.add(before)
+        add.firstMatch.tap()
+        let necklace = app.buttons["Silver Pendant Necklace"]
+        XCTAssertTrue(necklace.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Black Tee"].exists, "The outfit already has a top")
+        let picker = XCTAttachment(screenshot: app.screenshot())
+        picker.name = "Add a piece sheet"; picker.lifetime = .keepAlways; self.add(picker)
+        necklace.tap()
+        XCTAssertTrue(app.staticTexts["Silver Pendant Necklace"].waitForExistence(timeout: 5))
+        XCTAssertEqual(add.count, emptyCells - 1)
+        let after = XCTAttachment(screenshot: app.screenshot())
+        after.name = "Outfit after adding"; after.lifetime = .keepAlways; self.add(after)
     }
 
     func testRelaunchRestoresProgressAndIndividualImport() {
@@ -544,6 +586,8 @@ final class ShareImportUITests: XCTestCase {
         app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showCamera", "-seedShareFixture",
                                "00000000-0000-4000-8000-\(suffix)"]
         if withCandidates { app.launchArguments.append("-seedTwoCandidates") }
+        // Pieces import as catalog matches, which need `local_service.py --apple-vision` in the simulator.
+        app.launchArguments.append("-demoMatches")
         app.launch()
         XCTAssertTrue(app.buttons["sharedImport.close"].waitForExistence(timeout: 10))
         return app
@@ -551,8 +595,8 @@ final class ShareImportUITests: XCTestCase {
 
     private func reviewNextPiece(in app: XCUIApplication, approve: Bool) {
         if approve {
-            let option = app.buttons["sharedImport.option"]
-            XCTAssertTrue(option.waitForExistence(timeout: 5))
+            let option = app.buttons.matching(identifier: "sharedImport.match").firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 15))
             option.tap()
         }
         let button = app.buttons[approve ? "sharedImport.approve" : "sharedImport.skip"]

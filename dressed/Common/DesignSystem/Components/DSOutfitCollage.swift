@@ -1,8 +1,8 @@
 import SwiftUI
 
 // 2 x 2 collage of an outfit's pieces: closet Outfits grid (973:5888, radius 26),
-// outfit detail (1280:421, radius 16) and import review (1253:449, radius 16).
-// Cells beyond `count` stay empty; `showsEmptyCells: false` leaves them white as in the detail view.
+// outfit detail (1280:421, radius 16, pluses in empty cells) and import review (1253:449, radius 16).
+// Cells beyond `count` stay empty, or offer `onAdd`; `showsEmptyCells: false` leaves them white.
 struct DSOutfitCollage<Cell: View>: View {
     var count: Int
     var cornerRadius: CGFloat = DSRadius.lg
@@ -10,6 +10,8 @@ struct DSOutfitCollage<Cell: View>: View {
     var showsEmptyCells = true
     /// Purple outline and glow on the newest outfit (973:5888).
     var isHighlighted = false
+    /// When set, each empty cell is a button with a small plus (outfit detail).
+    var onAdd: (() -> Void)?
     @ViewBuilder let cell: (Int) -> Cell
 
     var body: some View {
@@ -22,7 +24,11 @@ struct DSOutfitCollage<Cell: View>: View {
                             .fill(index < count || showsEmptyCells ? DSColor.tile : Color.clear)
                             .aspectRatio(1, contentMode: .fit)
                             .overlay {
-                                if index < count { cell(index).padding(DSSpacing.md) }
+                                if index < count {
+                                    cell(index).padding(DSSpacing.md)
+                                } else if let onAdd {
+                                    addButton(onAdd)
+                                }
                             }
                     }
                 }
@@ -35,6 +41,18 @@ struct DSOutfitCollage<Cell: View>: View {
             }
         }
         .dsShadow(isHighlighted ? .selectedGlow : .none)
+    }
+
+    private func addButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            DSIcon("TablerPlus", size: 24)
+                .foregroundStyle(DSColor.textMuted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.dsPress)
+        .accessibilityLabel("Add piece")
+        .accessibilityIdentifier("outfitCollage.add")
     }
 }
 
