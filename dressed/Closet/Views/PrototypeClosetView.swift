@@ -100,13 +100,6 @@ struct PrototypeClosetView: View {
             closet.reload()
             outfits.reload()
             productLinks.reload()
-            AlignedOutfitPrefetchCoordinator.shared(for: ownerId).backfillUncachedCombos(
-                closet: closet.items,
-                resolvePhoto: { id in
-                    guard let item = closet.items.first(where: { $0.id == id }) else { return nil }
-                    return closet.image(for: item)
-                }
-            )
         }
     }
 

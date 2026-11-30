@@ -57,6 +57,22 @@ enum OutfitCompositeFunctions {
         }
     }
 
+    static func fetchCachedOutfitKeys(ownerId: String) async throws -> [String] {
+        let indexRef = Firestore.firestore()
+            .collection("users").document(ownerId)
+            .collection("outfitCacheIndex").document(OutfitCacheIndexRecord.documentId)
+        let indexSnap = try await indexRef.getDocument(source: .server)
+        if indexSnap.exists, let keys = indexSnap.data()?["cachedKeys"] as? [String], !keys.isEmpty {
+            return keys
+        }
+        let composites = try await Firestore.firestore()
+            .collection("users").document(ownerId)
+            .collection("outfitComposites")
+            .limit(to: 96)
+            .getDocuments(source: .server)
+        return composites.documents.map(\.documentID)
+    }
+
     static func downloadMetadata(ownerId: String, cacheKey: String) async throws -> OutfitCompositeRecord? {
         let snapshot = try await Firestore.firestore()
             .collection("users").document(ownerId)

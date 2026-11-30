@@ -37,6 +37,9 @@ final class TryOnEditorModel {
     private var outfitCompositeRefreshReschedule = false
     /// Worn+avatar signature where aligned composite failed; overlays are shown until the outfit changes.
     private var outfitCompositeOverlayFallbackKey: String?
+    private var alignedCacheCloset: [ClothingItem] = []
+    private var alignedCachePhoto: ((String) -> UIImage?)?
+    private var cacheReadyObserver: NSObjectProtocol?
 
     init(ownerId: String) {
         let library = TryOnLibrary(ownerId: ownerId)
@@ -45,9 +48,42 @@ final class TryOnEditorModel {
         self.ownerId = resolvedOwner.isEmpty ? "local" : resolvedOwner
         pipeline = TryOnPipeline(library: library, ownerId: self.ownerId)
         bodyPartStore = GarmentBodyPartStore(ownerId: self.ownerId)
+        cacheReadyObserver = NotificationCenter.default.addObserver(
+            forName: .alignedOutfitCacheReady,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self else { return }
+            guard let userId = notification.userInfo?[AlignedOutfitCacheRequest.ownerIdKey] as? String,
+                  userId == self.ownerId else { return }
+            if self.activity == "Generating outfit…" {
+                self.activity = nil
+            }
+            self.reconcileOutfitCompositeIfNeeded()
+        }
     }
 
     var closetOwnerId: String { ownerId }
+
+    func updateAlignedCacheContext(
+        closet: [ClothingItem],
+        resolvePhoto: @escaping (String) -> UIImage?
+    ) {
+        alignedCacheCloset = closet
+        alignedCachePhoto = resolvePhoto
+    }
+
+    func requestAlignedOutfitCacheIfNeeded(garmentIds: [String]) {
+        let sorted = Array(Set(garmentIds)).sorted()
+        guard sorted.count >= 2, !canApplyAlignedCombo(garmentIds: sorted) else { return }
+        guard AlignedOutfitPrefetchCoordinator.canRunRendering else { return }
+        activity = "Generating outfit…"
+        AlignedOutfitPrefetchCoordinator.shared(for: ownerId).requestCache(
+            garmentIds: sorted,
+            closet: alignedCacheCloset,
+            resolvePhoto: alignedCachePhoto
+        )
+    }
 
     var scene: TryOnScene {
         let wornBodyPartCount = draft?.selectedGarmentIDs.filter { id in
@@ -220,20 +256,16 @@ final class TryOnEditorModel {
         }
         #if DEBUG
         if let avatar {
+            let resolved = findLocalAlignedOutfitPath(garmentIds: ids, avatarVersion: avatar.version)
             let key = OutfitCompositeRecord.cacheKey(garmentIds: ids, avatarVersion: avatar.version)
-            let nearest = OutfitCompositeRecord.localRelativePath(cacheKey: key)
-            let exists = FileManager.default.fileExists(
-                atPath: root.appendingPathComponent(nearest).path
-            )
             let l1Count = (try? FileManager.default.contentsOfDirectory(
                 atPath: root.appendingPathComponent("outfits").path
             ))?.filter { $0.hasSuffix(".png") }.count ?? 0
             NSLog(
-                "[TryOn] canApplyAlignedCombo miss ids=%@ cacheKey=%@ path=%@ fileExists=%@ l1PngCount=%ld",
+                "[TryOn] canApplyAlignedCombo miss ids=%@ cacheKey=%@ resolvedL1=%@ l1PngCount=%ld",
                 ids.joined(separator: ","),
                 key,
-                nearest,
-                exists ? "yes" : "no",
+                resolved ?? "none",
                 l1Count
             )
         } else {
@@ -250,6 +282,43 @@ final class TryOnEditorModel {
         canApplyAlignedCombo(garmentIds: Self.alignedCacheGarmentIds(from: worn))
     }
 
+    /// Slot-ordered garment ids from the try-on draft (for restoring studio picks on launch).
+    func studioAlignedGarmentIds() -> [String] {
+        guard let draft else { return [] }
+        return alignedCacheGarmentIds(for: draft)
+    }
+
+    func studioWornItems(from closet: [ClothingItem]) -> [ClothingCategory: ClothingItem] {
+        let byID = Dictionary(uniqueKeysWithValues: closet.map { ($0.id, $0) })
+        var worn: [ClothingCategory: ClothingItem] = [:]
+        for id in studioAlignedGarmentIds() {
+            guard let item = byID[id] else { continue }
+            worn[item.category] = item
+        }
+        return worn
+    }
+
+    /// Drops a baked composite when studio selection no longer matches, so the avatar cannot show the wrong outfit.
+    func clearAlignedCompositeIfMismatchingStudio(garmentIds target: [String]) {
+        guard let draft else { return }
+        let baked = Set(draft.compositeBakedGarmentIDs ?? [])
+        guard !baked.isEmpty, baked != Set(target) else { return }
+        var cleared = draft
+        cleared.compositeImagePath = nil
+        cleared.compositeBakedGarmentIDs = nil
+        cleared.compositeProcessingVersion = nil
+        self.draft = cleared
+        persistDraft()
+        textureEpoch += 1
+        #if DEBUG
+        NSLog(
+            "[TryOn] cleared stale aligned composite baked=%@ target=%@",
+            baked.sorted().joined(separator: ","),
+            target.sorted().joined(separator: ",")
+        )
+        #endif
+    }
+
   /// Keeps worn slots, body-part assets, and the baked composite aligned with the studio picker.
     func syncWornItems(
         worn: [ClothingCategory: ClothingItem],
@@ -259,15 +328,16 @@ final class TryOnEditorModel {
     ) {
         // Without the owner's avatar, fitting would generate one from `avatarSource` instead of their photo.
         guard avatar != nil else { return }
+        updateAlignedCacheContext(closet: closet) { id in
+            guard let item = closet.first(where: { $0.id == id }) else { return nil }
+            return uiImage(item)
+        }
         if let draft,
            !TryOnVersions.bodyPartTileCompositingEnabled {
             let target = Self.alignedCacheGarmentIds(from: worn)
             let current = alignedCacheGarmentIds(for: draft)
-            if Set(target) != Set(current), !canApplyAlignedCombo(garmentIds: target) {
-                #if DEBUG
-                NSLog("[TryOn] studio sync skipped — aligned combo not cached")
-                #endif
-                return
+            if Set(target) != Set(current) {
+                clearAlignedCompositeIfMismatchingStudio(garmentIds: target)
             }
         }
         let wornIDs = Set(worn.values.map(\.id))
@@ -302,13 +372,10 @@ final class TryOnEditorModel {
             }
         }
         reconcileOutfitCompositeIfNeeded()
-        AlignedOutfitPrefetchCoordinator.shared(for: ownerId).prefetchVisibleWornIfNeeded(
-            closet: closet,
-            resolvePhoto: { id in
-                guard let item = closet.first(where: { $0.id == id }) else { return nil }
-                return uiImage(item)
-            }
-        )
+        let target = Self.alignedCacheGarmentIds(from: worn)
+        if target.count >= 2 {
+            requestAlignedOutfitCacheIfNeeded(garmentIds: target)
+        }
     }
 
     /// Registers closet cutouts and wears them; per-garment landmark fitting is not required.
@@ -584,15 +651,6 @@ final class TryOnEditorModel {
     }
 
     func setWorn(_ asset: TryOnGarmentAsset, category: ClothingCategory, on: Bool) {
-        if on, let draft, !TryOnVersions.bodyPartTileCompositingEnabled, !isWorn(asset.id) {
-            let proposed = proposedAlignedCacheGarmentIds(adding: asset, category: category, in: draft)
-            if proposed.count >= 2, !canApplyAlignedCombo(garmentIds: proposed) {
-                #if DEBUG
-                NSLog("[TryOn] wear skipped — aligned combo not cached id=%@", asset.id)
-                #endif
-                return
-            }
-        }
         guard canWearClosetAsset(asset) else {
             #if DEBUG
             NSLog(
@@ -612,6 +670,9 @@ final class TryOnEditorModel {
             return
         }
         toggleWorn(asset, category: category)
+        if on, let draft, !TryOnVersions.bodyPartTileCompositingEnabled {
+            requestAlignedOutfitCacheIfNeeded(garmentIds: alignedCacheGarmentIds(for: draft))
+        }
     }
 
     var pinchIsIdle: Bool { pinchBase == nil }
@@ -1334,66 +1395,9 @@ final class TryOnEditorModel {
             return
         }
 
-        guard TryOnAPIKey.isConfigured else {
-            #if DEBUG
-            NSLog("[TryOn] aligned composite generate skipped — no client OpenAI key (use L1/remote cache)")
-            #endif
-            return
-        }
-
-        showActivity("Rendering aligned outfit on avatar", generation: generation)
-        do {
-            let key = try key()
-            let composite = try await pipeline.composeAlignedOutfit(
-                avatar: avatar,
-                outfit: draft,
-                garments: garments,
-                key: key
-            ) { text in
-                self.showActivity(text, generation: generation)
-            }
-            let relative = try await library.saveAlignedOutfitCache(
-                composite,
-                cacheKey: cacheKey,
-                meta: AlignedOutfitCacheMeta(
-                    garmentIds: wornReady,
-                    avatarVersion: avatar.version,
-                    processingVersion: TryOnVersions.alignedOutfitProcessing
-                )
-            )
-            applyAlignedOutfitComposite(relative: relative, wornReady: wornReady, draft: &draft)
-            if let pngData = TryOnBitmap.pngData(from: composite),
-               OutfitCompositeFunctions.isOwnerSignedIn(ownerId) {
-                let storagePath = OutfitCompositeRecord.storagePath(ownerId: ownerId, cacheKey: cacheKey)
-                let record = OutfitCompositeRecord(
-                    id: cacheKey,
-                    cacheKey: cacheKey,
-                    ownerId: ownerId,
-                    garmentIds: wornReady.sorted(),
-                    avatarId: avatar.id,
-                    avatarVersion: avatar.version,
-                    processingVersion: TryOnVersions.alignedOutfitProcessing,
-                    storagePath: storagePath,
-                    status: .ready,
-                    createdAt: Date(),
-                    updatedAt: Date()
-                )
-                await OutfitCompositeFunctions.upload(record: record, pngData: pngData)
-            }
-            self.draft = draft
-            persistDraft()
-            textureEpoch += 1
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            let userMessage = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            abandonAlignedOutfitComposite(
-                cacheKey: cacheKey,
-                draft: &draft,
-                generation: generation,
-                error: error,
-                userMessage: userMessage.isEmpty ? "Aligned outfit unavailable." : userMessage
-            )
+        showActivity("Generating outfit…", generation: generation)
+        await MainActor.run {
+            requestAlignedOutfitCacheIfNeeded(garmentIds: wornReady)
         }
     }
 

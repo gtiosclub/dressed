@@ -15,14 +15,15 @@
 		8B87D8BF305380F100F3CF9E /* FirebaseAI in Frameworks */ = {isa = PBXBuildFile; productRef = 8B87D8BE305380F100F3CF9E /* FirebaseAI */; };
 		8B87D8C1305380F400F3CF9E /* FirebaseAILogic in Frameworks */ = {isa = PBXBuildFile; productRef = 8B87D8C0305380F400F3CF9E /* FirebaseAILogic */; };
 		8B87D8C3305380F600F3CF9E /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 8B87D8C2305380F600F3CF9E /* FirebaseAppCheck */; };
+		8B87D8C5305380F900F3CF9E /* FirebaseFunctions in Frameworks */ = {isa = PBXBuildFile; productRef = 8B87D8C4305380F900F3CF9E /* FirebaseFunctions */; };
 		A10100000000000000000001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200000000000000000001 /* ShareViewController.swift */; };
 		A10100000000000000000002 /* DressedShareExtension.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A10200000000000000000004 /* DressedShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10E00000000000000000002 /* AppGroupContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10E00000000000000000001 /* AppGroupContainer.swift */; };
 		B20100000000000000000001 /* ShareImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000001 /* ShareImportUITests.swift */; };
-		B20100000000000000000009 /* CatalogCutoutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000009 /* CatalogCutoutUITests.swift */; };
 		B20100000000000000000003 /* NavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000003 /* NavigationUITests.swift */; };
 		B20100000000000000000004 /* OutfitUndoRedoUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000004 /* OutfitUndoRedoUITests.swift */; };
 		B20100000000000000000005 /* OutfitHeartUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000005 /* OutfitHeartUITests.swift */; };
+		B20100000000000000000009 /* CatalogCutoutUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20200000000000000000009 /* CatalogCutoutUITests.swift */; };
 		C10100000000000000000001 /* InjectionNext in Frameworks */ = {isa = PBXBuildFile; productRef = C10300000000000000000001 /* InjectionNext */; };
 		C10100000000000000000002 /* Inject in Frameworks */ = {isa = PBXBuildFile; productRef = C10300000000000000000002 /* Inject */; };
 		D30100000000000000000001 /* MultiPhotoCandidateGrouperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D30200000000000000000001 /* MultiPhotoCandidateGrouperTests.swift */; };
@@ -97,10 +98,10 @@
 		A10E00000000000000000001 /* AppGroupContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppGroupContainer.swift; path = dressed/Common/AppGroupContainer.swift; sourceTree = SOURCE_ROOT; };
 		B20200000000000000000001 /* ShareImportUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareImportUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000002 /* dressedUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = dressedUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		B20200000000000000000009 /* CatalogCutoutUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCutoutUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000003 /* NavigationUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000004 /* OutfitUndoRedoUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitUndoRedoUITests.swift; sourceTree = "<group>"; };
 		B20200000000000000000005 /* OutfitHeartUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OutfitHeartUITests.swift; sourceTree = "<group>"; };
+		B20200000000000000000009 /* CatalogCutoutUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCutoutUITests.swift; sourceTree = "<group>"; };
 		D20200000000000000000002 /* dressedTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = dressedTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D30200000000000000000001 /* MultiPhotoCandidateGrouperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiPhotoCandidateGrouperTests.swift; sourceTree = "<group>"; };
 		D30200000000000000000002 /* dressedUnitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = dressedUnitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -150,6 +151,7 @@
 				8B87D8B9305380E200F3CF9E /* FirebaseStorage in Frameworks */,
 				8B87D8BF305380F100F3CF9E /* FirebaseAI in Frameworks */,
 				8B87D8C3305380F600F3CF9E /* FirebaseAppCheck in Frameworks */,
+				8B87D8C5305380F900F3CF9E /* FirebaseFunctions in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -312,6 +314,7 @@
 				8B87D8BE305380F100F3CF9E /* FirebaseAI */,
 				8B87D8C0305380F400F3CF9E /* FirebaseAILogic */,
 				8B87D8C2305380F600F3CF9E /* FirebaseAppCheck */,
+				8B87D8C4305380F900F3CF9E /* FirebaseFunctions */,
 			);
 			productName = dressed;
 			productReference = 8B87D86730537AB400F3CF9E /* dressed.app */;
@@ -1125,6 +1128,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 8B87D8AF30537E5200F3CF9E /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAppCheck;
+		};
+		8B87D8C4305380F900F3CF9E /* FirebaseFunctions */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8B87D8AF30537E5200F3CF9E /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFunctions;
 		};
 		C10300000000000000000001 /* InjectionNext */ = {
 			isa = XCSwiftPackageProductDependency;

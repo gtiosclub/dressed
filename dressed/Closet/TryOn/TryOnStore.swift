@@ -203,17 +203,30 @@ actor TryOnLibrary {
         guard !sorted.isEmpty else { return nil }
         let target = Set(sorted)
         let floor = max(1, avatarVersion - versionLookback)
+        let pvFloor = max(1, TryOnVersions.alignedOutfitProcessing - TryOnVersions.alignedOutfitProcessingLookback)
         for version in stride(from: avatarVersion, through: floor, by: -1) {
-            let key = OutfitCompositeRecord.cacheKey(garmentIds: sorted, avatarVersion: version)
-            let relative = OutfitCompositeRecord.localRelativePath(cacheKey: key)
-            if validatePNG(at: root.appendingPathComponent(relative)) {
+            for pv in stride(from: TryOnVersions.alignedOutfitProcessing, through: pvFloor, by: -1) {
+                let key = OutfitCompositeRecord.cacheKey(
+                    garmentIds: sorted,
+                    avatarVersion: version,
+                    processingVersion: pv
+                )
+                let relative = OutfitCompositeRecord.localRelativePath(cacheKey: key)
+                let fileURL = root.appendingPathComponent(relative)
+                guard validatePNG(at: fileURL) else { continue }
+                let metaURL = root.appendingPathComponent(AlignedOutfitCacheMeta.relativePath(cacheKey: key))
+                if let data = try? Data(contentsOf: metaURL),
+                   let meta = try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: data),
+                   Set(meta.normalizedGarmentIds) != target {
+                    continue
+                }
                 writeMetaIfMissing(
                     root: root,
                     cacheKey: key,
                     meta: AlignedOutfitCacheMeta(
                         garmentIds: sorted,
                         avatarVersion: version,
-                        processingVersion: TryOnVersions.alignedOutfitProcessing
+                        processingVersion: pv
                     )
                 )
                 return relative

@@ -81,6 +81,9 @@ __pycache__/
 # Persistent local acquisition data (not source control)
 backend/catalog/local-data/
 
+# Firebase Functions param overrides per project
+backend/functions/.env.*
+
 # Locally converted or downloaded evaluation assets (licenses unreviewed)
 *.mlpackage
 dressed/Camera/Models/

@@ -282,7 +282,9 @@ struct AvatarOnboardingView: View {
 
     private func finish() {
         model.complete()
-        Task { await TryOnCloudSync.syncCurrentLocalAvatar(ownerId: ownerId) }
+        Task {
+            await TryOnCloudSync.syncCurrentLocalAvatar(ownerId: ownerId)
+        }
         onFinish()
     }
 

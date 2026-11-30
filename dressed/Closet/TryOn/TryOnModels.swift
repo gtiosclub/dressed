@@ -69,7 +69,9 @@ enum TryOnVersions {
     /// Outfit composite baked from per-item body-part layers instead of overlay fitting.
     static let bodyPartProcessing = 14
     /// Single OpenAI image for the full worn outfit aligned to the avatar (preferred display path).
-    static let alignedOutfitProcessing = 16
+    static let alignedOutfitProcessing = 18
+    /// L1/L2 outfit cache hits include composites rendered under older `alignedOutfitProcessing` values.
+    static let alignedOutfitProcessingLookback = 4
     /// Closet cutout saved for aligned-outfit API — no worn-photo landmark fit required.
     static let closetReferenceProcessing = 17
     /// When false, body-part PNGs are references only — not stacked or skin-slot baked for display.
@@ -80,6 +82,8 @@ enum TryOnVersions {
     static let outfitBackfillMaxCombos = 36
     /// Concurrent OpenAI aligned-outfit renders per prefetch batch.
     static let outfitPrefetchParallelLimit = 3
+    /// Max combos per Firebase `prefetchDefaultOutfits` callable (server default from `OUTFIT_DEFAULT_MAX_COMBOS`).
+    static let cloudDefaultOutfitPrefetchMaxCombos = 8
     static let maxLocalDisplacement = 0.02
 }
 
