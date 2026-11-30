@@ -499,13 +499,14 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     /// Outfit photos with a retailer photo after every two outfits, while retailer products last.
     /// The header's filter can narrow this to outfit photos (posts) or catalog cutouts (products) only.
     private var forYouEntries: [GridEntry] {
-        var products: [CatalogProduct] = []
-        if case .loaded(let loaded) = catalog.state { products = DiscoveryRetailPhotos.featured(loaded) }
+        var loadedProducts: [CatalogProduct] = []
+        if case .loaded(let loaded) = catalog.state { loadedProducts = loaded }
         switch contentFilter {
         case .posts: return forYouPosts.map(GridEntry.post)
-        case .products: return products.map(GridEntry.product)
+        case .products: return DiscoveryRetailPhotos.browse(loadedProducts).map(GridEntry.product)
         case .all: break
         }
+        var products = DiscoveryRetailPhotos.featured(loadedProducts)
         var entries: [GridEntry] = []
         for (index, post) in forYouPosts.enumerated() {
             entries.append(.post(post))

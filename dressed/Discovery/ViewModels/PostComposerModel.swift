@@ -89,8 +89,11 @@ final class PostComposerModel: ObservableObject {
     func thumbnail(for item: ClothingItem) -> UIImage? {
         if let image = thumbnails[item.id] { return image }
         guard let source, let image = try? source.image(for: item),
-              let data = try? PostPhotoEncoding.jpeg(image, maxDimension: 160) else { return nil }
-        let thumbnail = UIImage(data: data)
+              image.size.width > 0, image.size.height > 0 else { return nil }
+        // Resized without flattening, so a cutout keeps its transparent background on the grey tile.
+        let scale = min(1, 160 / max(image.size.width, image.size.height))
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let thumbnail = image.preparingThumbnail(of: size)
         thumbnails[item.id] = thumbnail
         return thumbnail
     }
