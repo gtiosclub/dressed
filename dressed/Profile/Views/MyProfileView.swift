@@ -41,6 +41,12 @@ struct MyProfileView: View {
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if userProfiles != nil, ownerId != nil {
+                    DSCircleButton(content: .icon("TablerPencil"), accessibilityLabel: "Edit Profile") {
+                        isEditingProfile = true
+                    }
+                    .accessibilityIdentifier("profile.editProfile")
+                }
                 Menu {
                     if let onCreatePost {
                         Button("Create Outfit Post", action: onCreatePost)
@@ -131,40 +137,29 @@ struct MyProfileView: View {
         await follows.loadCounts(for: ownerId)
     }
 
-    private var closetSummary: String {
-        "\(pieceCount) \(pieceCount == 1 ? "piece" : "pieces") · \(outfitCount) \(outfitCount == 1 ? "outfit" : "outfits")"
-    }
-
     // MARK: - Header
 
     private var headerSection: some View {
-        VStack(alignment: .leading, spacing: DSSpacing.md) {
-            resolvedIdentity { displayName, _, avatarPath in
+        VStack(alignment: .leading, spacing: DSSpacing.lg) {
+            resolvedIdentity { displayName, username, avatarPath in
                 HStack(alignment: .center, spacing: DSSpacing.md) {
                     ProfilePhotoView(path: avatarPath, name: displayName, size: 76)
-                    VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                        HStack(alignment: .firstTextBaseline, spacing: DSSpacing.sm) {
+                    HStack(alignment: .center, spacing: DSSpacing.md) {
+                        VStack(alignment: .leading, spacing: DSSpacing.xs) {
                             Text(displayName)
                                 .font(DSFont.bodyEmphasis)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            pointsBadge
+                            if let username {
+                                Text("@\(username)")
+                                    .font(DSFont.body)
+                                    .foregroundStyle(DSColor.textMuted)
+                            }
                         }
-                        statsSection
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        pointsBadge.fixedSize()
                     }
                 }
             }
-            HStack(spacing: DSSpacing.md) {
-                Label(closetSummary, tabler: "TablerHanger2", size: 18)
-                    .font(DSFont.search)
-                    .foregroundStyle(DSColor.textMuted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if userProfiles != nil, ownerId != nil {
-                    DSCircleButton(content: .icon("TablerPencil"), accessibilityLabel: "Edit Profile") {
-                        isEditingProfile = true
-                    }
-                    .accessibilityIdentifier("profile.editProfile")
-                }
-            }
+            statsSection
         }
         .padding(.horizontal, DSSpacing.lg)
         .accessibilityIdentifier("profile.header")
@@ -217,18 +212,6 @@ struct MyProfileView: View {
     // MARK: - Posts
 
     @ViewBuilder private var postsSection: some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSIcon("TablerLayoutGrid", size: 20)
-            Text("Posts").font(DSFont.bodyEmphasis)
-        }
-        .foregroundStyle(DSColor.textPrimary)
-        .padding(.vertical, DSSpacing.sm)
-        .padding(.horizontal, DSSpacing.lg)
-        .overlay(alignment: .bottom) { DSColor.brand.frame(height: 2) }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .bottom) { DSColor.divider.frame(height: 0.5) }
-        .accessibilityAddTraits(.isHeader)
-
         switch model.posts {
         case .loading:
             ProgressView()
