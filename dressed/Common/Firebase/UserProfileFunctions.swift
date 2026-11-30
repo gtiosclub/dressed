@@ -23,6 +23,24 @@ protocol UserProfileFunctions {
     func fetch(userId: String) async throws -> UserProfile?
     func fetch(userIds: [String]) async throws -> [String: UserProfile]
     func upsert(_ profile: UserProfile) async throws
+    /// Profiles whose username starts with `prefix` (lowercased, without "@").
+    func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile]
+}
+
+extension UserProfileFunctions {
+    func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile] { [] }
+}
+
+enum UserSearchQuery {
+    private static let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789._")
+
+    /// Lowercased username prefix from what was typed ("@Ja" -> "ja"), or nil when no username could match.
+    static func usernamePrefix(from query: String) -> String? {
+        var text = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if text.hasPrefix("@") { text.removeFirst() }
+        guard !text.isEmpty, text.count <= 30, text.allSatisfy(allowed.contains) else { return nil }
+        return text
+    }
 }
 
 struct FirebaseUserProfileFunctions: UserProfileFunctions {
@@ -67,6 +85,19 @@ struct FirebaseUserProfileFunctions: UserProfileFunctions {
             .collection("users")
             .document(profile.id)
             .setData(data, merge: false)
+    }
+
+    func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile] {
+        guard !prefix.isEmpty else { return [] }
+        // Single-field range query; Firestore indexes `username` automatically.
+        let snapshot = try await db
+            .collection("users")
+            .whereField("username", isGreaterThanOrEqualTo: prefix)
+            .whereField("username", isLessThan: prefix + "\u{f8ff}")
+            .order(by: "username")
+            .limit(to: limit)
+            .getDocuments()
+        return snapshot.documents.compactMap { try? $0.data(as: UserProfile.self) }
     }
 }
 
@@ -137,6 +168,20 @@ final class DemoUserProfileFunctions: UserProfileFunctions {
         defaults.set(data, forKey: storageKey(for: profile.id))
     }
 
+    func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile] {
+        try Task.checkCancellation()
+        guard !prefix.isEmpty else { return [] }
+        var all = Self.seededProfiles
+        for id in all.keys {
+            if let stored = try await fetch(userId: id) { all[id] = stored }
+        }
+        return all.values
+            .filter { $0.username.hasPrefix(prefix) }
+            .sorted { $0.username < $1.username }
+            .prefix(limit)
+            .map { $0 }
+    }
+
     private func storageKey(for userId: String) -> String {
         "demoUserProfile.\(userId)"
     }
@@ -174,6 +219,14 @@ final class UserProfileStore: ObservableObject {
             return name
         }
         return userId
+    }
+
+    /// People whose username starts with the typed text; found profiles are cached for handles elsewhere.
+    func searchPeople(matching query: String, limit: Int = 6) async throws -> [UserProfile] {
+        guard let prefix = UserSearchQuery.usernamePrefix(from: query) else { return [] }
+        let found = try await service.search(usernamePrefix: prefix, limit: limit)
+        for profile in found { profiles[profile.id] = profile }
+        return found
     }
 
     func loadIfNeeded(userIds: [String]) async {

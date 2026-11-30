@@ -25,12 +25,19 @@ struct DSPostCard<Photo: View>: View {
     var isOwnPost = false
     /// False for cards waiting behind the front one, which are drawn without a shadow.
     var isFront = true
-    /// Width over height of the photo; nil lets the photo fill the height the parent proposes.
-    var photoAspectRatio: CGFloat? = 361 / 475
+    /// Width over height of the photo box; nil lets the photo fill the height the parent proposes.
+    var photoAspectRatio: CGFloat? = Self.defaultPhotoAspectRatio
+    /// Insets the photo inside the card with rounded corners that echo the card's, instead of running
+    /// it edge to edge.
+    var isPhotoInset = false
+    /// Outfit Preview: the photo sizes itself (its own proportions, uncropped) instead of filling a box.
+    var photoSizesItself = false
     var onDelete: (() -> Void)? = nil
     var onReport: (() -> Void)? = nil
     var onBlockAuthor: (() -> Void)? = nil
     @ViewBuilder let photo: () -> Photo
+
+    static var defaultPhotoAspectRatio: CGFloat { 361 / 475 }
 
     @State private var isCaptionExpanded = false
     @State private var isShowingOptions = false
@@ -98,11 +105,7 @@ struct DSPostCard<Photo: View>: View {
             .padding(.trailing, hasMenuActions ? DSSpacing.xs : DSSpacing.lg)
             .frame(height: 56)
 
-            // Overlay keeps a scaledToFill photo from widening the card.
-            Color.clear
-                .optionalAspectRatio(photoAspectRatio)
-                .overlay { photo() }
-                .clipShape(RoundedRectangle(cornerRadius: DSRadius.xs))
+            photoBox
                 .overlay(alignment: .bottomTrailing) {
                     Button(action: onShop) {
                         Image("TablerShoppingBagQuestion").resizable().frame(width: 24, height: 24)
@@ -112,6 +115,7 @@ struct DSPostCard<Photo: View>: View {
                     .optionalAccessibilityIdentifier(shopID)
                     .padding(11)
                 }
+                .padding(.horizontal, isPhotoInset ? DSSpacing.sm : 0)
 
             HStack(alignment: isCaptionExpanded ? .top : .center, spacing: DSSpacing.lg) {
                 Text(caption)
@@ -167,6 +171,21 @@ struct DSPostCard<Photo: View>: View {
             RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
                 .fill(DSColor.background)
                 .dsShadow(isFront ? .postCard : .none)
+        }
+    }
+
+    @ViewBuilder private var photoBox: some View {
+        let shape = RoundedRectangle(cornerRadius: isPhotoInset ? DSRadius.md : DSRadius.xs, style: .continuous)
+        if photoSizesItself {
+            photo()
+                .frame(maxWidth: .infinity)
+                .clipShape(shape)
+        } else {
+            // Overlay keeps a scaledToFill photo from widening the card.
+            Color.clear
+                .optionalAspectRatio(photoAspectRatio)
+                .overlay { photo() }
+                .clipShape(shape)
         }
     }
 

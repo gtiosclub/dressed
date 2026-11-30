@@ -13,10 +13,11 @@ final class ShareImportUITests: XCTestCase {
         app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
         app.launch()
 
-        let forYou = app.buttons["For You"]
+        // The For You segment shows its filter, Posts by default.
+        let forYou = app.buttons["Posts"]
         let friends = app.buttons["Friends"]
         XCTAssertTrue(app.buttons["infinite.post.infinite_0"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons.matching(identifier: "For You").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "Posts").count, 1)
         XCTAssertEqual(app.buttons.matching(identifier: "Friends").count, 1)
         XCTAssertFalse(app.segmentedControls["infinite.sections"].exists)
         XCTAssertTrue(forYou.isSelected)
@@ -154,7 +155,7 @@ final class ShareImportUITests: XCTestCase {
         XCTAssertTrue(app.buttons["ootd.choosePhoto"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["ootd.sharePreview"].isEnabled)
         XCTAssertFalse(app.buttons["ootd.newPost.Audio"].exists)
-        XCTAssertTrue(app.buttons["ootd.newPost.Outfit details"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["ootd.newPost.pieces"].exists)
         let caption = app.textFields["ootd.newPostCaption"]
         caption.tap()
         caption.typeText("Caption alone cannot create a post")
@@ -598,7 +599,7 @@ final class InfiniteFeedUITests: XCTestCase {
         friends.tap()
         XCTAssertTrue(app.descendants(matching: .any)["infinite.card.infinite_0"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(retry.exists)
-        app.buttons["For You"].tap()
+        app.buttons["Posts"].tap()
         let feed = app.scrollViews["infinite.scroll"]
         for _ in 0..<8 {
             if retry.isHittable { break }

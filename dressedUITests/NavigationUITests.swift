@@ -19,13 +19,13 @@ final class NavigationUITests: XCTestCase {
         let photos = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo,"))
         XCTAssertTrue(photos.firstMatch.waitForExistence(timeout: 10), "Seed a synthetic photo in this test simulator first.")
         photos.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["ootd.newPost.Outfit details"].waitForExistence(timeout: 10))
-        app.buttons["ootd.newPost.Outfit details"].tap()
+        let useOutfit = app.buttons["ootd.useOutfit"]
+        XCTAssertTrue(useOutfit.waitForExistence(timeout: 10))
+        useOutfit.tap()
         let outfit = app.buttons["ootd.outfit.10000000-0000-4000-8000-000000000001"]
         XCTAssertTrue(outfit.waitForExistence(timeout: 5))
         outfit.tap()
-        app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["3 pieces tagged"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["3 selected"].waitForExistence(timeout: 5))
         let caption = app.textFields["ootd.newPostCaption"]
         caption.tap()
         caption.typeText("Publication UI fixture")
@@ -234,6 +234,115 @@ final class DiscoverySearchUITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
     }
 
+    func testSearchFindsPeopleAndOpensTheirProfile() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+
+        let search = app.buttons["discovery.searchButton"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        XCTAssertTrue(search.label.contains("Search Styles & People"))
+        search.tap()
+
+        app.typeText("@ja")
+        let jane = app.buttons["discovery.search.person.jane"]
+        XCTAssertTrue(jane.waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Discovery search people"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        jane.tap()
+        XCTAssertTrue(app.otherElements["authorProfile.header"].waitForExistence(timeout: 5)
+            || app.staticTexts["authorProfile.header"].waitForExistence(timeout: 2))
+    }
+
+    func testSearchButtonAlsoShowsOnFriends() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+
+        let friends = app.buttons["Friends"]
+        XCTAssertTrue(friends.waitForExistence(timeout: 10))
+        friends.tap()
+
+        let search = app.buttons["discovery.searchButton"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(search.isHittable)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Friends with search"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testFriendsRailSwipesBetweenCards() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+
+        app.buttons["Friends"].tap()
+        let first = app.descendants(matching: .any)["infinite.card.infinite_0"].firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10))
+        add({ let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Rail at rest"; a.lifetime = .keepAlways; return a }())
+
+        first.swipeLeft()
+        let second = app.descendants(matching: .any)["infinite.card.infinite_1"].firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        add({ let a = XCTAttachment(screenshot: app.screenshot()); a.name = "Rail after swipe"; a.lifetime = .keepAlways; return a }())
+
+        second.swipeRight()
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["discovery.searchButton"].isHittable)
+    }
+
+    func testOutfitPreviewShowsWholePhoto() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+
+        let post = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'infinite.post.'")).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 15))
+        post.tap()
+
+        XCTAssertTrue(app.navigationBars["Outfit Preview"].waitForExistence(timeout: 5))
+        let shop = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'infinite.items.'")).firstMatch
+        XCTAssertTrue(shop.waitForExistence(timeout: 5))
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Outfit Preview"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
+    func testForYouDropdownFiltersPostsAndProducts() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+
+        let post = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'infinite.post.'")).firstMatch
+        let product = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'catalog.product.'")).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 15))
+
+        // Posts is the default filter; tapping the selected segment opens the filter.
+        app.buttons["Posts"].tap()
+        XCTAssertTrue(app.buttons["Products"].waitForExistence(timeout: 5))
+        app.buttons["Products"].tap()
+        // The fixture catalog has no cutout photos, so Products shows its empty state here;
+        // a signed-in build with the real catalog shows product tiles instead.
+        let filteredEmpty = app.descendants(matching: .any)["infinite.filter.empty"]
+        XCTAssertTrue(product.waitForExistence(timeout: 10) || filteredEmpty.waitForExistence(timeout: 2))
+        XCTAssertFalse(post.exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "For You filtered to products"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        app.buttons["Products"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Posts"].waitForExistence(timeout: 5))
+        app.buttons["Posts"].tap()
+        XCTAssertTrue(post.waitForExistence(timeout: 10))
+        XCTAssertFalse(product.exists)
+    }
 }
 
 // Wait for a hittable element to keep the same frame across consecutive samples.

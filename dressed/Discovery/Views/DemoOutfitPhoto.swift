@@ -3,6 +3,7 @@ import SwiftUI
 /// Bundled demo photos repeat independently of the posts' stable paging IDs.
 struct DemoOutfitPhoto: View {
     let post: Post
+    @Environment(\.postArtworkShowsWholePhoto) private var showsWholePhoto
 
     private var assetName: String {
         let suffix = String(post.id.split(separator: "_").last ?? "0")
@@ -13,6 +14,11 @@ struct DemoOutfitPhoto: View {
     var body: some View {
         if UUID(uuidString: post.id) != nil {
             PostArtwork(post: post)
+        } else if showsWholePhoto {
+            Image(assetName)
+                .resizable()
+                .scaledToFit()
+                .accessibilityLabel("Sample outfit photo")
         } else {
             GeometryReader { geometry in
                 Image(assetName)

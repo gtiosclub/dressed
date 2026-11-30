@@ -630,6 +630,8 @@ struct PostArtworkUnavailableAction {
 
 extension EnvironmentValues {
     @Entry var postArtworkUnavailable: PostArtworkUnavailableAction?
+    /// Set by the Outfit Preview: show the whole photo at its own proportions instead of filling a fixed box.
+    @Entry var postArtworkShowsWholePhoto = false
 }
 
 struct PostArtwork: View {
@@ -637,8 +639,29 @@ struct PostArtwork: View {
     var cornerRadius: CGFloat = DSRadius.lg
     @StateObject private var model = PublishedPostImageModel()
     @Environment(\.postArtworkUnavailable) private var onUnavailable
+    @Environment(\.postArtworkShowsWholePhoto) private var showsWholePhoto
 
     var body: some View {
+        Group {
+            if showsWholePhoto, let image = model.image {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else if showsWholePhoto {
+                // Placeholder box until the photo's own proportions are known.
+                filled.aspectRatio(DSPostCard<EmptyView>.defaultPhotoAspectRatio, contentMode: .fit)
+            } else {
+                filled
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.image == nil ? "Post image unavailable" : "Outfit photo")
+        .task(id: post.id + "|" + post.mediaPath) {
+            await model.load(post)
+            if !Task.isCancelled, model.image == nil { onUnavailable?(post.id) }
+        }
+    }
+
+    private var filled: some View {
         GeometryReader { geometry in
             ZStack {
                 DSColor.tile
@@ -661,13 +684,6 @@ struct PostArtwork: View {
                     .foregroundStyle(DSColor.textMuted)
                 }
             }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.image == nil ? "Post image unavailable" : "Outfit photo")
-        .task(id: post.id + "|" + post.mediaPath) {
-            await model.load(post)
-            if !Task.isCancelled, model.image == nil { onUnavailable?(post.id) }
         }
     }
 }
