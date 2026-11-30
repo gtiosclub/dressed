@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Full-screen try-on: faces forward, shown head to toe, with nothing cropped.
-/// Tap the shirt, pants or shoes on the avatar (or the chip beside it) and a scrollable picker pops up
-/// for that piece.
+/// Tap the shirt, pants or shoes on the avatar and the picker sheet slides up on that category.
+/// While an outfit renders, `TryOnGeneratingOverlay` covers the figure.
 ///
 /// Why it stays uncropped (AvatarView's framing, see AvatarScene):
 /// - Height: at zoom 1 the figure fills 95% of the view height, feet to head. Zooming keeps the top
@@ -11,21 +11,32 @@ import SwiftUI
 ///   area is therefore never allowed to be narrower than `minAspect` (width / height).
 /// - Facing: `allowsInteraction: false` turns off the drag-to-spin and double-tap gestures, so the
 ///   turntable stays at yaw 0 (facing front).
-/// - Overlap: the picker appears at the opposite end of the screen from the piece being changed
-///   (shirt -> bottom, pants and shoes -> top), so it never covers what you are editing.
 struct FullScreenTryOnView: View {
     @ObservedObject var model: OutfitStudioModel
     @Bindable var tryOn: TryOnEditorModel
     let items: [ClothingItem]
     let image: (ClothingItem) -> Image
     var uiImage: ((ClothingItem) -> UIImage?)?
+    /// Saved outfits for the picker's Outfits tab; nil hides the tab.
+    var outfits: PrototypeOutfitStore?
     /// Kept so existing call sites can still request the flat figure. This screen draws the fitted avatar.
     var use3D: Bool = true
     /// When true, the screen is the Avatar tab root and the close control is hidden.
     var isTabRoot: Bool = false
 
     @Environment(\.dismiss) private var dismiss
-    @State private var selectedZone: Zone?
+    @State private var picker: TryOnPickerTab?
+    /// The outfit being generated. The picker shows it as selected until it is ready to wear.
+    @State private var pendingWorn: [ClothingCategory: ClothingItem]?
+    @State private var generationTask: Task<Void, Never>?
+    /// Renders in progress for outfits that are already worn but not generated yet.
+    @State private var wornGenerations = 0
+    /// `isGenerating`, delayed so cached outfits do not flash the overlay.
+    @State private var showsGenerating = false
+    @State private var generatingSince = Date.distantPast
+    /// The avatar as it looked when generation started, and the finished render to reveal.
+    @State private var generatingFigure: UIImage?
+    @State private var revealImage: UIImage?
     @State private var shareSnapshot: UIImage?
     @State private var showsAvatarPhotoFlow = false
 
@@ -86,13 +97,21 @@ struct FullScreenTryOnView: View {
             }
         }
 
-        var plural: String {
+        var pickerTab: TryOnPickerTab {
             switch self {
-            case .hat: return "Hats"
-            case .shirt: return "Tops"
-            case .pants: return "Bottoms"
-            case .shoes: return "Shoes"
+            case .hat: return .accessories
+            case .shirt: return .tops
+            case .pants: return .bottoms
+            case .shoes: return .shoes
             }
+        }
+
+        /// The body region an item is worn on.
+        static func wearing(_ item: ClothingItem) -> Zone {
+            if Zone.hat.accepts(item) { return .hat }
+            if Zone.pants.accepts(item) { return .pants }
+            if Zone.shoes.accepts(item) { return .shoes }
+            return .shirt
         }
 
         /// Vertical extent of the generated figure, as a fraction of the canvas height from the top.
@@ -114,9 +133,6 @@ struct FullScreenTryOnView: View {
             case .shoes: return 0.46
             }
         }
-
-        /// Pants and shoes are low on the screen, so their picker goes at the top (and vice versa).
-        var panelAtTop: Bool { self != .shirt }
     }
 
     private enum ZoomBodyRegion: String {
@@ -132,16 +148,20 @@ struct FullScreenTryOnView: View {
     var body: some View {
         avatarArea
             .background(DSColor.background.ignoresSafeArea())
-            .overlay { noAvatarState }
             .overlay {
-                if let zone = selectedZone {
-                    panel(for: zone)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: zone.panelAtTop ? .top : .bottom)
-                        .padding(.top, zone.panelAtTop ? 72 : 0)
-                        .padding(.bottom, zone.panelAtTop ? 0 : DSSpacing.sm)
-                        .transition(.move(edge: zone.panelAtTop ? .top : .bottom).combined(with: .opacity))
+                if showsGenerating, tryOn.avatar != nil {
+                    TryOnGeneratingOverlay(
+                        closet: items,
+                        look: Array((pendingWorn ?? model.worn).values),
+                        image: image,
+                        figure: generatingFigure,
+                        result: revealImage,
+                        figureSize: { Self.figureSize(in: $0) }
+                    )
+                    .transition(.opacity)
                 }
             }
+            .overlay { noAvatarState }
             .overlay(alignment: .topLeading) {
                 if !isTabRoot {
                     closeButton
@@ -149,11 +169,29 @@ struct FullScreenTryOnView: View {
             }
             .overlay(alignment: .topLeading) { failureBanner }
             .overlay(alignment: .bottom) { bottomToolBar }
-            .animation(.snappy, value: selectedZone)
+            .animation(.easeInOut(duration: 0.3), value: showsGenerating)
             .animation(.snappy, value: viewportScale)
-            .task(id: wornSignature) {
+            .task(id: "\(tryOn.avatar?.id ?? "")|\(wornSignature)") {
                 await refreshTryOnForFullScreen()
+                await generateWornIfNeeded()
                 refreshShareSnapshot()
+            }
+            .task(id: isGenerating) { await updateGeneratingOverlay() }
+            // Undo, redo or a pick from elsewhere replaces whatever was still generating.
+            .onChange(of: wornSignature) { _, _ in cancelGeneration() }
+            .fullScreenCover(item: $picker) { tab in
+                TryOnPickerSheet(
+                    initialTab: tab,
+                    model: model,
+                    pendingWorn: pendingWorn,
+                    items: items,
+                    outfits: outfits,
+                    image: image,
+                    onPickItem: pick,
+                    onPickOutfit: pick,
+                    onClose: { setPicker(nil) }
+                )
+                .presentationBackground(.clear)
             }
             .onChange(of: model.canUndo) { _, _ in refreshShareSnapshot() }
             .onChange(of: model.canRedo) { _, _ in refreshShareSnapshot() }
@@ -179,13 +217,7 @@ struct FullScreenTryOnView: View {
     private var noAvatarState: some View {
         if tryOn.avatar == nil {
             if tryOn.isBusy {
-                VStack(spacing: DSSpacing.md) {
-                    ProgressView()
-                    Text("Creating your avatar")
-                        .font(DSFont.body)
-                        .foregroundStyle(DSColor.textMuted)
-                }
-                .accessibilityElement(children: .combine)
+                TryOnGeneratingOverlay(title: "Creating your avatar")
             } else {
                 DSEmptyState(
                     icon: "TablerUser",
@@ -377,8 +409,9 @@ struct FullScreenTryOnView: View {
 
     private var avatarArea: some View {
         GeometryReader { geo in
-            let height = min(geo.size.height, geo.size.width / Self.minAspect)
-            let size = CGSize(width: geo.size.width, height: height)
+            // The canvas keeps its shape; in a tall area its empty side margins run off screen.
+            let size = Self.figureSize(in: geo.size)
+            let height = size.height
 
             ZStack {
                 TryOnFittedFigure(model: tryOn)
@@ -410,7 +443,7 @@ struct FullScreenTryOnView: View {
 
     /// Tap-to-change-outfit zones only at full-body zoom; pinch/pan take over when zoomed or active.
     private var outfitZonesAcceptTouches: Bool {
-        !isViewportGestureActive && viewportScale <= 1.02 && selectedZone == nil
+        !isViewportGestureActive && viewportScale <= 1.02 && picker == nil
     }
 
     private var viewportMagnification: some Gesture {
@@ -466,29 +499,15 @@ struct FullScreenTryOnView: View {
             }
     }
 
-    private func toggle(_ zone: Zone) {
-        selectedZone = selectedZone == zone ? nil : zone
-    }
-
-    /// The invisible tap area over one part of the body. It lights up while its picker is open.
+    /// The invisible tap area over one part of the body.
     private func zoneButton(_ zone: Zone, in size: CGSize) -> some View {
         let top = zone.span.lowerBound * size.height
         let bottom = zone.span.upperBound * size.height
-        let isSelected = selectedZone == zone
 
         return Button {
-            toggle(zone)
+            setPicker(zone.pickerTab)
         } label: {
-            RoundedRectangle(cornerRadius: DSRadius.md)
-                .fill(isSelected ? DSColor.brand.opacity(0.14) : Color.clear)
-                .overlay {
-                    RoundedRectangle(cornerRadius: DSRadius.md)
-                        .strokeBorder(
-                            isSelected ? DSColor.brand : Color.clear,
-                            style: StrokeStyle(lineWidth: 2, dash: [6, 4])
-                        )
-                }
-                .contentShape(Rectangle())
+            Color.clear.contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .frame(width: zone.width * size.width, height: max(bottom - top, 44))
@@ -498,44 +517,109 @@ struct FullScreenTryOnView: View {
 
     // MARK: - Picker
 
-    private func panel(for zone: Zone) -> some View {
-        let options = items.filter { zone.accepts($0) }
-        let wornItem = wornItem(in: zone)
+    /// The sheet animates itself, so the cover that hosts it appears and disappears without animation.
+    private func setPicker(_ tab: TryOnPickerTab?) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { picker = tab }
+    }
 
-        return VStack(alignment: .leading, spacing: DSSpacing.sm) {
-            HStack {
-                Text(zone.plural)
-                    .font(DSFont.bodyEmphasis)
-                Spacer()
-                if wornItem != nil {
-                    Button("Take off") { clear(zone) }
-                        .font(DSFont.body)
-                }
-                Button("Done") { selectedZone = nil }
-                    .font(DSFont.button)
+    // MARK: - Generation
+
+    private var isGenerating: Bool { pendingWorn != nil || wornGenerations > 0 || tryOn.isBusy }
+
+    /// Shows the overlay for renders that take a while, then reveals the result before removing it.
+    private func updateGeneratingOverlay() async {
+        if isGenerating {
+            revealImage = nil
+            guard !showsGenerating else { return }
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            generatingFigure = currentFigureImage()
+            generatingSince = Date()
+            showsGenerating = true
+        } else if showsGenerating {
+            // A render often queues its next job a moment after the last one ends.
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            // Quick cache loads and failures just fade out.
+            if tryOn.message == nil, Date().timeIntervalSince(generatingSince) > 2,
+               let finished = currentFigureImage() {
+                revealImage = finished
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled else { return }
             }
+            showsGenerating = false
+            revealImage = nil
+        }
+    }
 
-            if options.isEmpty {
-                Text("No \(zone.plural.lowercased()) in your closet yet")
-                    .font(DSFont.body)
-                    .foregroundStyle(DSColor.textMuted)
-                    .frame(maxWidth: .infinity, minHeight: 96)
+    /// The image the canvas is drawing: the active outfit render, otherwise the bare avatar.
+    private func currentFigureImage() -> UIImage? {
+        let active = tryOn.draft.flatMap { $0.compositeDisplayActive ? $0.compositeImagePath : nil }
+        guard let path = active ?? tryOn.avatar?.canonicalImagePath else { return nil }
+        return UIImage(contentsOfFile: tryOn.root.appendingPathComponent(path).path)
+    }
+
+    private static func figureSize(in area: CGSize) -> CGSize {
+        let height = min(area.height, area.width / minAspect)
+        return CGSize(width: height * TryOnCanvas.canonical.aspectRatio, height: height)
+    }
+
+    private func cancelGeneration() {
+        generationTask?.cancel()
+        generationTask = nil
+        pendingWorn = nil
+    }
+
+    /// Runs `apply` straight away when `proposed` is already rendered; otherwise generates it first.
+    private func wearWhenReady(_ proposed: [ClothingCategory: ClothingItem], apply: @escaping () -> Void) {
+        cancelGeneration()
+        let ids = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
+        guard tryOn.avatar != nil, !tryOn.canApplyAlignedCombo(garmentIds: ids) else {
+            apply()
+            return
+        }
+        tryOn.message = nil
+        pendingWorn = proposed
+        generationTask = Task {
+            let failure = await generate(ids)
+            guard !Task.isCancelled else { return }
+            pendingWorn = nil
+            if let failure {
+                tryOn.message = failure
             } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: DSSpacing.sm) {
-                        ForEach(options) { item in
-                            optionButton(item)
-                        }
-                    }
-                    .padding(.horizontal, 2)
-                    .padding(.vertical, 3)
-                }
+                apply()
             }
         }
-        .padding(DSSpacing.md)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: DSRadius.md))
-        .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
-        .padding(.horizontal, DSSpacing.sm)
+    }
+
+    /// Covers outfits set outside the picker, such as Try On from the closet.
+    private func generateWornIfNeeded() async {
+        guard tryOn.avatar != nil, tryOn.draft != nil, pendingWorn == nil else { return }
+        let worn = model.worn
+        let ids = TryOnEditorModel.alignedCacheGarmentIds(from: worn)
+        guard !tryOn.canApplyAlignedCombo(garmentIds: ids) else { return }
+        wornGenerations += 1
+        defer { wornGenerations -= 1 }
+        let failure = await generate(ids)
+        guard !Task.isCancelled else { return }
+        if let failure {
+            tryOn.message = failure
+        } else {
+            await refreshTryOnForFullScreen()
+        }
+    }
+
+    private func generate(_ ids: [String]) async -> String? {
+        await AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).generate(
+            garmentIds: ids,
+            closet: items,
+            resolvePhoto: { id in
+                guard let item = items.first(where: { $0.id == id }) else { return nil }
+                return photo(for: item)
+            }
+        )
     }
 
     private func wornItem(in zone: Zone) -> ClothingItem? {
@@ -594,41 +678,40 @@ struct FullScreenTryOnView: View {
         }
     }
 
-    private func wear(_ item: ClothingItem, in zone: Zone) {
+    /// Wears a piece, or takes it off when it is already on.
+    private func pick(_ item: ClothingItem) {
+        let zone = Zone.wearing(item)
         let category = zone.categories.contains(item.category) ? item.category : zone.category
         if model.worn[category]?.id == item.id {
+            cancelGeneration()
             clear(zone)
             return
         }
         var placed = item
         placed.category = category
         var proposed = model.worn
+        for covered in zone.categories { proposed[covered] = nil }
         proposed[category] = placed
-        let cacheIds = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
-        if cacheIds.count >= 2, !tryOn.canApplyAlignedCombo(garmentIds: cacheIds) {
-            #if DEBUG
-            NSLog("[TryOn] picker skipped — aligned combo not cached")
-            #endif
-            AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).prefetchGarmentCombo(
-                garmentIds: cacheIds,
-                closet: items,
-                resolvePhoto: { id in
-                    guard let item = items.first(where: { $0.id == id }) else { return nil }
-                    return photo(for: item)
-                }
-            )
-            return
+        wearWhenReady(proposed) { wear(placed, in: zone) }
+    }
+
+    private func pick(_ outfit: Outfit) {
+        var proposed: [ClothingCategory: ClothingItem] = [:]
+        for placement in outfit.placements {
+            if let item = items.first(where: { $0.id == placement.itemId }) { proposed[item.category] = item }
         }
+        guard !proposed.isEmpty else { return }
+        wearWhenReady(proposed) { model.worn = proposed }
+    }
+
+    private func wear(_ placed: ClothingItem, in zone: Zone) {
+        let category = placed.category
         model.withoutWornHistory {
             clearUnbatched(zone)
             model.worn[category] = placed
         }
-        guard let template = TryOnTemplateID.suggested(for: category) else {
-            return
-        }
-        guard let photo = photo(for: item) else {
-            return
-        }
+        guard let template = TryOnTemplateID.suggested(for: category),
+              let photo = photo(for: placed) else { return }
         if TryOnVersions.bodyPartTileCompositingEnabled {
             tryOn.wearFromCloset(
                 item: placed,
@@ -644,36 +727,6 @@ struct FullScreenTryOnView: View {
                 avatarSource: TryOnBitmap.neutralFigure()
             )
         }
-    }
-
-    private func optionButton(_ item: ClothingItem) -> some View {
-        let isWorn = Zone.allCases.contains { wornItem(in: $0)?.id == item.id }
-
-        return Button {
-            guard let zone = selectedZone else { return }
-            wear(item, in: zone)
-        } label: {
-            VStack(spacing: 4) {
-                image(item)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(6)
-                    .frame(width: 76, height: 76)
-                    .background(DSColor.thumbnail, in: RoundedRectangle(cornerRadius: DSRadius.md))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: DSRadius.md)
-                            .stroke(isWorn ? DSColor.brand : .clear, lineWidth: 3)
-                    }
-                Text(item.name)
-                    .font(DSFont.badge)
-                    .lineLimit(1)
-                    .foregroundStyle(DSColor.textMuted)
-                    .frame(width: 76)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(item.name)
-        .accessibilityAddTraits(isWorn ? .isSelected : [])
     }
 
     private func refreshShareSnapshot() {

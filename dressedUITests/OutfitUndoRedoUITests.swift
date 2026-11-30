@@ -26,13 +26,24 @@ final class OutfitUndoRedoUITests: XCTestCase {
         let card = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 5), "\(name) should be in the picker")
         card.tap()
-        app.buttons["Done"].tap()
+        closePicker()
+    }
+
+    private func closePicker() {
+        // The scrim above the sheet.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(app.buttons["tryon.picker.search"].waitForNonExistence(timeout: 5))
+    }
+
+    private var wornPiece: XCUIElement {
+        app.buttons.matching(identifier: "tryon.picker.piece")
+            .matching(NSPredicate(format: "isSelected == true")).firstMatch
     }
 
     private func zoneHasWornPiece(_ zone: String) -> Bool {
         app.buttons["Change \(zone)"].tap()
-        defer { app.buttons["Done"].tap() }
-        return app.buttons["Take off"].waitForExistence(timeout: 2)
+        defer { closePicker() }
+        return wornPiece.waitForExistence(timeout: 2)
     }
 
     func testUndoAndRedoStartDisabled() {
@@ -84,8 +95,8 @@ final class OutfitUndoRedoUITests: XCTestCase {
         wear("Blue Tee", zone: "Top")
         XCTAssertTrue(zoneHasWornPiece("Top"))
         app.buttons["Change Top"].tap()
-        app.buttons["Take off"].tap()
-        app.buttons["Done"].tap()
+        wornPiece.tap()
+        closePicker()
         XCTAssertFalse(zoneHasWornPiece("Top"))
 
         undo.tap()

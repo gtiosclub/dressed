@@ -297,47 +297,31 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                 moderation: moderationEnabled ? moderation : nil
             )
         }
-        .sheet(item: $selectedPost) { post in
-            NavigationStack {
-                GeometryReader { container in
-                    ScrollView {
-                        friendCard(post, inPreview: true)
-                            .padding(.horizontal, DSSpacing.lg)
-                            .padding(.vertical, DSSpacing.sm)
-                            // Short cards sit centered instead of leaving the bottom of the sheet empty.
-                            .frame(minHeight: container.size.height)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                }
-                .environment(\.postArtworkShowsWholePhoto, true)
-                    .background(DSColor.background)
-                    .sheet(item: $previewItemsPost) { selected in
-                        PublishedOutfitDetailsView(post: selected)
-                    }
-                    .sheet(item: $previewCommentsPost, onDismiss: { refreshDismissedCommentCount() }) { selected in
-                        PostCommentsSheet(
-                            postId: selected.id,
-                            service: comments(for: selected),
-                            userProfiles: userProfiles,
-                            moderation: moderationEnabled ? moderation : nil
-                        )
-                    }
-                    .modifier(
-                        postActionDialogs(
-                            deletePost: $previewPostPendingDelete,
-                            reportPost: $previewPostPendingReport,
-                            blockAuthor: $previewAuthorPendingBlock
-                        )
-                    )
-                    .navigationTitle("Outfit Preview")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { selectedPost = nil }
-                        }
-                    }
+        .fullScreenCover(item: $selectedPost) { post in
+            OutfitPreviewOverlay(onClose: closePreview) {
+                friendCard(post, inPreview: true)
+                    .environment(\.postArtworkShowsWholePhoto, true)
             }
+            .sheet(item: $previewItemsPost) { selected in
+                PublishedOutfitDetailsView(post: selected)
+            }
+            .sheet(item: $previewCommentsPost, onDismiss: { refreshDismissedCommentCount() }) { selected in
+                PostCommentsSheet(
+                    postId: selected.id,
+                    service: comments(for: selected),
+                    userProfiles: userProfiles,
+                    moderation: moderationEnabled ? moderation : nil
+                )
+            }
+            .modifier(
+                postActionDialogs(
+                    deletePost: $previewPostPendingDelete,
+                    reportPost: $previewPostPendingReport,
+                    blockAuthor: $previewAuthorPendingBlock
+                )
+            )
             .tint(accent)
+            .presentationBackground(.clear)
         }
         .modifier(
             postActionDialogs(
@@ -359,6 +343,19 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         }
     }
 
+    /// The preview animates itself, so its cover appears and disappears without the system slide.
+    private func openPreview(_ post: Post) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { selectedPost = post }
+    }
+
+    private func closePreview() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { selectedPost = nil }
+    }
+
     private var forYouGrid: some View {
         ScrollView {
             LazyVStack(spacing: DSSpacing.lg) {
@@ -366,7 +363,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                     ForEach(forYouEntries) { entry in
                         switch entry {
                         case .post(let post):
-                            Button { selectedPost = post } label: {
+                            Button { openPreview(post) } label: {
                                 // Fixed square first, photo filling it, so every tile is the same size
                                 // whatever the photo's own proportions.
                                 Color.clear
