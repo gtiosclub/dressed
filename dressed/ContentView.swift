@@ -82,7 +82,6 @@ private struct AppTabs: View {
     @State private var isCreatingPost = false
     @State private var discoverySection = 0
     @State private var isSearchingDiscovery = false
-    @State private var isShowingProfile = false
     @State private var selectedAuthorId: String?
     @State private var deletedPostIds: Set<String> = []
     @State private var isSearchingCloset = false
@@ -137,7 +136,7 @@ private struct AppTabs: View {
         let categories = closet.items.map(\.category)
         let openProfile: (String) -> Void = { authorId in
             if authorId == userId {
-                isShowingProfile = true
+                selectedTab = 4
             } else {
                 selectedAuthorId = authorId
             }
@@ -234,7 +233,7 @@ private struct AppTabs: View {
                             section: $discoverySection,
                             profileInitial: profileInitial(userProfiles.profile(for: userId)?.displayName ?? session.accountName),
                             profilePhotoPath: userProfiles.profile(for: userId)?.avatarPath,
-                            onProfile: { isShowingProfile = true },
+                            onProfile: { selectedTab = 4 },
                             onCreatePost: {
                                 discoverySection = 1
                                 isCreatingPost = true
@@ -248,22 +247,6 @@ private struct AppTabs: View {
                     .toolbar(.hidden, for: .tabBar)
                     .navigationDestination(item: $discoverySearchQuery) { query in
                         DiscoveryIdeasView(initialQuery: query)
-                    }
-                    .navigationDestination(isPresented: $isShowingProfile) {
-                        MyProfileView(
-                            name: session.accountName,
-                            pieceCount: closet.items.count,
-                            outfitCount: outfits.outfits.count,
-                            model: profile,
-                            onSignOut: signOut,
-                            ownerId: userId,
-                            userProfiles: userProfiles,
-                            follows: follows,
-                            onDeletePost: { post in
-                                try await DiscoveryPostSource.current.deletePost(id: post.id)
-                                deletedPostIds.insert(post.id)
-                            }
-                        )
                     }
                     .navigationDestination(item: $selectedAuthorId) { authorId in
                         AuthorProfileView(
@@ -316,6 +299,28 @@ private struct AppTabs: View {
                 }
                 .toolbar(.hidden, for: .tabBar)
                 .tag(3)
+
+                // MARK: - Profile
+
+                NavigationStack {
+                    MyProfileView(
+                        name: session.accountName,
+                        pieceCount: closet.items.count,
+                        outfitCount: outfits.outfits.count,
+                        model: profile,
+                        onSignOut: signOut,
+                        showsBackButton: false,
+                        ownerId: userId,
+                        userProfiles: userProfiles,
+                        follows: follows,
+                        onDeletePost: { post in
+                            try await DiscoveryPostSource.current.deletePost(id: post.id)
+                            deletedPostIds.insert(post.id)
+                        }
+                    )
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(4)
             }
             // Hidden while typing, like the system tab bar.
             // The camera is full screen: its close button returns to the previous tab.
@@ -325,7 +330,13 @@ private struct AppTabs: View {
                         .init(tag: 0, title: "Closet", icon: "TablerHanger2", accessibilityIdentifier: "tab.closet"),
                         .init(tag: 1, title: "Discovery", icon: "TablerCompass", accessibilityIdentifier: "tab.discovery"),
                         .init(tag: 3, title: "Avatar", icon: "TablerUser", accessibilityIdentifier: "tab.avatar"),
-                        .init(tag: 2, title: "Camera", icon: "TablerCamera", accessibilityIdentifier: "tab.camera")
+                        .init(tag: 2, title: "Camera", icon: "TablerCamera", accessibilityIdentifier: "tab.camera"),
+                        .init(
+                            tag: 4, title: "Profile", icon: "TablerUser",
+                            accessibilityIdentifier: "tab.profile",
+                            avatarPath: userProfiles.profile(for: userId)?.avatarPath,
+                            avatarName: userProfiles.profile(for: userId)?.displayName ?? session.accountName ?? "You"
+                        )
                     ],
                     selection: $selectedTab
                 )

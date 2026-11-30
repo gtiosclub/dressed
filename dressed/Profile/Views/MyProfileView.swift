@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The signed-in user's own profile, opened from the initial in the Discovery header.
+/// The signed-in user's own profile, available from the rightmost Profile tab.
 /// No Figma frame exists yet; it is composed from design-system parts and follows
 /// `PublicProfileView` for the post grid.
 struct MyProfileView: View {
@@ -10,6 +10,7 @@ struct MyProfileView: View {
     @ObservedObject var model: MyProfileModel
     let onSignOut: () -> Void
     var onBack: (() -> Void)? = nil
+    var showsBackButton: Bool = true
     var ownerId: String? = nil
     var userProfiles: UserProfileStore? = nil
     var follows: FollowViewModel? = nil
@@ -24,7 +25,15 @@ struct MyProfileView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DSBackHeader(title: "Profile") { (onBack ?? { dismiss() })() }
+            Group {
+                if showsBackButton {
+                    DSBackHeader(title: "Profile") { (onBack ?? { dismiss() })() }
+                } else {
+                    Text("Profile")
+                        .font(DSFont.navTitle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.top, DSSpacing.sm)
                 .padding(.bottom, DSSpacing.md)

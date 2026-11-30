@@ -8,6 +8,8 @@ struct DSTabBar<Tag: Hashable>: View {
         let title: String
         let icon: String // asset name, tinted by selection
         var accessibilityIdentifier: String?
+        var avatarPath: String? = nil
+        var avatarName: String? = nil
     }
 
     let items: [Item]
@@ -21,10 +23,20 @@ struct DSTabBar<Tag: Hashable>: View {
                     selection = item.tag
                 } label: {
                     VStack(spacing: DSSpacing.xxs) {
-                        Image(item.icon)
-                            .resizable()
-                            .frame(width: 28, height: 28)
-                            .accessibilityHidden(true)
+                        Group {
+                            if let avatarName = item.avatarName {
+                                ProfilePhotoView(path: item.avatarPath, name: avatarName, size: 28)
+                                    .overlay {
+                                        Circle()
+                                            .strokeBorder(isSelected ? DSColor.brand : .clear, lineWidth: 2)
+                                    }
+                            } else {
+                                Image(item.icon)
+                                    .resizable()
+                                    .frame(width: 28, height: 28)
+                            }
+                        }
+                        .accessibilityHidden(true)
                         Text(item.title)
                             .font(DSFont.tab)
                             .tracking(0.1172)
@@ -61,7 +73,8 @@ struct DSTabBar<Tag: Hashable>: View {
                 .init(tag: 0, title: "Closet", icon: "TablerHanger2"),
                 .init(tag: 1, title: "Discovery", icon: "TablerCompass"),
                 .init(tag: 2, title: "Avatar", icon: "TablerUser"),
-                .init(tag: 3, title: "Camera", icon: "TablerCamera")
+                .init(tag: 3, title: "Camera", icon: "TablerCamera"),
+                .init(tag: 4, title: "Profile", icon: "TablerUser", avatarName: "Neal")
             ],
             selection: $selection
         )

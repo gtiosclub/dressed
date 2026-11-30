@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>ContributionAPIBaseURL</key>
+    <string>$(CONTRIBUTION_API_BASE_URL)</string>
+    <key>CatalogAPIBaseURL</key>
+    <string>$(CATALOG_API_BASE_URL)</string>
     <key>FirebaseAppDelegateProxyEnabled</key>
     <false/>
     <key>NSAppTransportSecurity</key>

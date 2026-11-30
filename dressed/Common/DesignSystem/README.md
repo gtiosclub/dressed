@@ -196,3 +196,5 @@ below it compile but were not compared to their frames.
   selection marks for real closet/saved-outfit tagging. The audio placeholder was
   removed. Live Figma design-context access was unavailable; the functional additions
   have no independent frame comparison.
+
+- Profile tab (November 30): user-approved departure from the four-tab mockup adds Profile at the far right after Camera. Its circular authenticated profile photo falls back to an initial and has a brand-colored selected ring plus the existing selected accessibility trait. Discovery identity taps open this same root tab. Camera remains full screen and returns to the prior tab. Profile uses a title-only root header. Device visual acceptance is deferred to the user; no new Figma frame exists.
