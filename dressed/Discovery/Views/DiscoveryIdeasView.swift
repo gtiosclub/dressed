@@ -314,6 +314,9 @@ struct DiscoveryIdeaDetailView: View {
                     }
                 }
                 ProductContributionEvidenceView(product: product)
+                if HTTPProductContributionService.baseURL != nil {
+                    ProductCommunityPhotosView(productId: product.id, ownerId: ContributionCurrentUser.id)
+                }
                 ProductContributionEntryButton(title: "Suggest an edit", product: product)
                 Text("Source: \(product.sourceName)")
                     .font(DSFont.body)

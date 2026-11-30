@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <title>Dressed · Product review</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to review workspace</a>
+  <header class="app-header">
+    <a class="wordmark" href="./" aria-label="Dressed review home">dressed<span>review studio</span></a>
+    <div class="account"><span id="account-name"></span><button id="sign-out" class="quiet" hidden>Sign out</button></div>
+  </header>
+  <div id="fixture-banner" class="fixture-banner" hidden>Local fixture workspace · synthetic records only · nothing is published</div>
+  <main id="main">
+    <section id="sign-in" class="sign-in">
+      <div class="intro"><h1>A considered catalog.</h1><p>Review the details. Choose the right match. Publish only the images that belong.</p></div>
+      <form id="login-form" class="login-form">
+        <h2>Reviewer sign in</h2><p class="muted">Use your Dressed account with catalog reviewer access.</p>
+        <label>Email<input id="email" type="email" autocomplete="username" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">Sign in</button>
+        <button type="button" id="fixture-login" class="secondary" hidden>Open fixture workspace</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+    <section id="workspace" hidden>
+      <div class="workspace-heading"><div><h1>Product review</h1><p class="muted">Good information. Clean imagery. Clear credit.</p></div><button id="refresh" class="secondary">Refresh queue</button></div>
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+      <div class="workbench">
+        <aside class="queue-pane" aria-label="Review queue">
+          <div class="queue-tabs"><button id="submissions-tab" aria-pressed="true">Submissions</button><button id="reports-tab" aria-pressed="false">Photo reports</button></div>
+          <label class="filter-label" id="filter-label">Show<select id="queue-filter"><option value="pending_review">In review</option><option value="changes_requested">Changes requested</option><option value="awaiting_cover">Awaiting cover</option><option value="accepted">Accepted</option><option value="rejected">Not accepted</option></select></label>
+          <p id="queue-status" class="muted" role="status"></p>
+          <div id="queue" class="queue-list"></div>
+          <button id="load-more" class="quiet" hidden>Load more</button>
+        </aside>
+        <section id="detail" class="detail-pane" aria-label="Selected submission"><div class="empty"><h2>A place for every piece.</h2><p>Select a submission to compare its evidence and prepare it for the catalog.</p></div></section>
+      </div>
+    </section>
+  </main>
+  <dialog id="confirm-dialog"><form method="dialog"><h2 id="confirm-title">Confirm action</h2><p id="confirm-copy"></p><div class="button-row"><button value="cancel" class="secondary">Cancel</button><button id="confirm-action" value="confirm" class="danger">Confirm</button></div></form></dialog>
+</body>
+</html>

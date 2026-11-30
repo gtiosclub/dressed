@@ -728,3 +728,7 @@ Photo-library selection and manual name/category entry come first. Views display
 ## Live retailer catalog
 
 `FirebaseCatalogService` reads at most 200 `catalogProducts` documents for authenticated Discovery browsing. `RetailCatalogRecord` maps the catalog envelope into `CatalogProduct` while preserving nested `RetailProduct` photos, descriptions, options and offers. The For You feed adds a retailer shelf and a searchable full catalog without changing outfit/Friends routing. Catalog records remain separate from owned clothing and wishlist confirmation. Client catalog writes are denied. See [retailer implementation](retailer-import-implementation.md).
+
+## Reviewed community uploads — November 30 branch implementation
+
+`codex/product-contributions` adds the Firebase-backed submission API in `backend/functions/contributions.js`, the reviewer dashboard in `admin/`, native requested-change recovery, and opt-in product-detail community photos. Firestore stores submissions/identity/reward/publication records; Storage holds private evidence and separately approved covers. A separate profile-photo flow uses owner-written Storage versions and a transactional public-profile pointer. See [cloud rollout](product-contributions-cloud.md) for data boundaries, local verification and undeployed production prerequisites. This does not change the six-field private ClothingItem contract or authorize deployment of the unrelated outfit-prefetch image-generation function.

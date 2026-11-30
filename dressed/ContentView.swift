@@ -233,6 +233,7 @@ private struct AppTabs: View {
                         DiscoveryHeader(
                             section: $discoverySection,
                             profileInitial: profileInitial(userProfiles.profile(for: userId)?.displayName ?? session.accountName),
+                            profilePhotoPath: userProfiles.profile(for: userId)?.avatarPath,
                             onProfile: { isShowingProfile = true },
                             onCreatePost: {
                                 discoverySection = 1

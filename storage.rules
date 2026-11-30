@@ -1,6 +1,29 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Community profile photos use immutable, owner-scoped versions. Replacing
+    // one uploads a new file, updates the profile pointer, then removes the old file.
+    match /profilePhotos/{uid}/{fileName} {
+      function validPhotoName() {
+        return fileName.matches('[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}\\.jpg');
+      }
+      function owner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function activePhoto() {
+        return firestore.exists(/databases/(default)/documents/users/$(uid))
+          && firestore.get(/databases/(default)/documents/users/$(uid)).data.avatarPath
+            == 'profilePhotos/' + uid + '/' + fileName;
+      }
+      allow read: if request.auth != null && validPhotoName() && (owner() || activePhoto());
+      allow create: if owner() && validPhotoName() && resource == null
+        && request.resource.size > 0
+        && request.resource.size <= 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow update: if false;
+      allow delete: if owner() && validPhotoName();
+    }
+
     // #72 uploads only JPEG bytes to this private, lead-supplied path.
     match /users/{uid}/items/{itemId}/original.jpg {
       allow read: if request.auth != null && request.auth.uid == uid;

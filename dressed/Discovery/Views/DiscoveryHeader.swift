@@ -6,12 +6,22 @@ struct DiscoveryHeader: View {
     @Binding var section: Int
     /// First letter of the signed-in user's name (see `profileInitial`).
     var profileInitial = "?"
+    var profilePhotoPath: String? = nil
     let onProfile: () -> Void
     let onCreatePost: () -> Void
 
     var body: some View {
         HStack {
             DSCircleButton(content: .initial(profileInitial), accessibilityLabel: "Profile", action: onProfile)
+                .overlay {
+                    if let profilePhotoPath {
+                        GeometryReader { geometry in
+                            ProfilePhotoView(path: profilePhotoPath, name: profileInitial, size: geometry.size.width)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
                 .accessibilityIdentifier("app.profileButton")
             Spacer(minLength: DSSpacing.sm)
             DSSegmentedControl(options: [0, 1], selection: $section) { $0 == 0 ? "For You" : "Friends" }

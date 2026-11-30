@@ -13,7 +13,13 @@ enum DiscoveryCatalogSource {
             return DemoCatalogService()
         }
         #endif
-        if HTTPProductContributionService.baseURL != nil { return ContributionCatalogService() }
+        if HTTPProductContributionService.baseURL != nil {
+            return CommunityCatalogOverlay(curated: curated)
+        }
+        return curated
+    }
+
+    private static var curated: any CatalogSearching {
         if let baseURL = CatalogConfiguration.baseURL {
             return HTTPCatalogService(baseURL: baseURL)
         }

@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// Presentation input, not a replacement for the shared Codable UserProfile contract.
-/// Images must already be approved for community display by the parent.
+/// Profile photos remain authenticated community media.
 struct PublicProfilePresentation {
     let authorID: String
     let displayName: String
     let username: String
     var avatar: Image?
+    var avatarPath: String? = nil
 }
 
 struct PublicProfileView: View {
@@ -25,7 +26,7 @@ struct PublicProfileView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DSSpacing.lg) {
                 if let profile {
-                    ProfileHeader(avatar: profile.avatar, name: profile.displayName, username: profile.username)
+                    ProfileHeader(avatar: profile.avatar, name: profile.displayName, username: profile.username, avatarPath: profile.avatarPath)
                         .padding(.horizontal, DSSpacing.lg)
                         .padding(.top, DSSpacing.lg)
                     VStack(spacing: DSSpacing.md) {
@@ -159,7 +160,8 @@ struct AuthorProfileView: View {
                 VStack(alignment: .leading, spacing: DSSpacing.lg) {
                     ProfileHeader(
                         name: userProfiles.displayName(for: authorId),
-                        username: userProfiles.handle(for: authorId)
+                        username: userProfiles.handle(for: authorId),
+                        avatarPath: userProfiles.profile(for: authorId)?.avatarPath
                     )
                     .padding(.horizontal, DSSpacing.lg)
                     .accessibilityIdentifier("authorProfile.header")

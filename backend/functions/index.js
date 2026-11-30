@@ -159,3 +159,5 @@ export const prefetchOutfitsOnClosetItemCreated = onDocumentCreated(
     console.log(`Prefetch done: rendered=${rendered} skipped=${skipped} errors=${results.filter((r) => r?.error).length}`);
   }
 );
+// Community catalog endpoints and bounded media cleanup. Deploy these explicitly.
+export { contributionApi, cleanupAbandonedContributionUploads } from "./contributions.js";

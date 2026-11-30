@@ -12,6 +12,7 @@ struct ProductContributionView: View {
     @State private var comparison: ContributionMatch?
     @State private var confirmsPublication = false
     @State private var showsHistory = false
+    @State private var confirmsDraftReplacement = false
     @State private var work: Task<Void, Never>?
     private let photoRoles = ["front", "back", "detail", "tag", "on-body", "other"]
 
@@ -58,6 +59,10 @@ struct ProductContributionView: View {
             .photosPicker(isPresented: $showsPhotoPicker, selection: $selectedPhotos, maxSelectionCount: 8, matching: .images)
             .sheet(item: $comparison) { candidate in comparisonView(candidate) }
             .sheet(isPresented: $showsHistory) { historyView }
+            .confirmationDialog("Replace your unfinished draft with this revision?", isPresented: $confirmsDraftReplacement, titleVisibility: .visible) {
+                Button("Replace Draft", role: .destructive) { beginRevision() }
+                Button("Keep Draft", role: .cancel) {}
+            }
             .task { if showsHistory { await model.refreshHistory() } }
             .onChange(of: selectedPhotos) { _, items in
                 work = Task {
@@ -140,10 +145,13 @@ struct ProductContributionView: View {
     private func photoGallery(editable: Bool) -> some View {
         ForEach(Array(model.draft.photos.enumerated()), id: \.element.id) { index, photo in
             VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                if let image = UIImage(data: photo.data) {
+                if let data = photo.data, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180)
                         .clipShape(RoundedRectangle(cornerRadius: DSRadius.md))
-                        .accessibilityLabel(index == 0 ? "Cover photo" : "Product photo \(index + 1)")
+                        .accessibilityLabel(index == 0 ? "Proposed cover" : "Product photo \(index + 1)")
+                } else if let path = photo.imageURL {
+                    ContributionRemoteImage(path: path, service: model.service)
+                        .accessibilityLabel("Previously uploaded product photo \(index + 1)")
                 }
                 if editable {
                     Picker("Photo \(index + 1) view", selection: $model.draft.photos[index].role) {
@@ -155,7 +163,7 @@ struct ProductContributionView: View {
                                 model.draft.photos.insert(model.draft.photos.remove(at: index), at: 0); model.persist()
                             }
                             Button("Move Earlier") { model.draft.photos.swapAt(index, index - 1); model.persist() }
-                        } else { Text("Cover").foregroundStyle(DSColor.textMuted) }
+                        } else { Text("Proposed cover").foregroundStyle(DSColor.textMuted) }
                         Spacer()
                         Button("Remove", role: .destructive) { model.draft.photos.remove(at: index); model.persist() }
                     }.buttonStyle(.ds(.text))
@@ -220,6 +228,28 @@ struct ProductContributionView: View {
                 .disabled(model.draft.submissionLocked)
                 .accessibilityIdentifier("contribution.credit")
             Text(model.draft.publicCredit ? "Accepted contributions link to your profile. This credits the catalog entry, not the garment’s designer." : "Public credit will say Community contributor.")
+            Toggle("Share my photos in this product’s community gallery", isOn: Binding(
+                get: { model.draft.shareGallery ?? false },
+                set: {
+                    model.draft.shareGallery = $0
+                    if !$0 { model.draft.ownershipConfirmed = false }
+                    model.persist()
+                }
+            ))
+            .disabled(model.draft.submissionLocked || model.draft.photos.isEmpty)
+            .accessibilityIdentifier("contribution.galleryConsent")
+            Text("Optional. Reviewed community photos appear on the product page, separate from its clean catalog cover. Your closet photos stay private unless you share them here.")
+                .font(DSFont.search).foregroundStyle(DSColor.textMuted)
+            if model.draft.shareGallery == true {
+                Toggle("I own this item", isOn: Binding(
+                    get: { model.draft.ownershipConfirmed ?? false },
+                    set: { model.draft.ownershipConfirmed = $0; model.persist() }
+                ))
+                .disabled(model.draft.submissionLocked)
+                .accessibilityIdentifier("contribution.ownership")
+                Text("Ownership is self-reported, not a verified purchase. Photos still need review before publication.")
+                    .font(DSFont.search).foregroundStyle(DSColor.textMuted)
+            }
             Text("Accepted new products: 10 points. Useful matches: 5. Useful photos/details: 3. Checked retailer links: 5. One award per product per person; duplicates and rejected submissions earn none.")
                 .foregroundStyle(DSColor.textMuted)
             Toggle("I can share these photos and details in the public catalog", isOn: $confirmsPublication)
@@ -239,15 +269,43 @@ struct ProductContributionView: View {
 
     private var receipt: some View {
         VStack(alignment: .leading, spacing: DSSpacing.lg) {
-            Text(model.draft.receipt?.state == "accepted" ? "Contribution Accepted" : model.draft.receipt?.state == "rejected" ? "Contribution Not Accepted" : "Submitted for Review")
+            Text(model.draft.receipt?.statusTitle ?? "Status Unavailable")
                 .font(DSFont.navTitle).accessibilityIdentifier("contribution.receipt")
+            Text(model.draft.title).font(DSFont.bodyEmphasis)
+            Text(model.draft.receipt?.statusDetail ?? "Refresh to check the latest status.")
+                .foregroundStyle(DSColor.textMuted)
             Text("\(model.draft.receipt?.points ?? 0) points awarded")
-            if model.draft.receipt?.state == "pending_review" {
-                Text("Points are pending review. Your submission has not been published yet.")
+            if let reason = model.draft.receipt?.reason, !reason.isEmpty {
+                Text(reason).font(DSFont.body)
+                    .accessibilityIdentifier("contribution.reviewReason")
             }
-            if let reason = model.draft.receipt?.reason { Text(reason) }
-            action("Refresh Status", id: "contribution.refresh") { work = Task { await model.refreshHistory() } }
-            action(model.targetProduct == nil ? "Add Another Product" : "Suggest Another Edit", id: "contribution.another") { model.startNew(); confirmsPublication = false; sourceChosen = false }
+            if model.draft.receipt?.state == "changes_requested" {
+                action("Make Requested Changes", id: "contribution.revise") {
+                    if model.revisionReplacesDraft { confirmsDraftReplacement = true }
+                    else { beginRevision() }
+                }.disabled(model.busy)
+            }
+            Button("Refresh Status") { work = Task { await model.refreshHistory() } }
+                .buttonStyle(.ds(.secondary)).disabled(model.busy)
+                .accessibilityIdentifier("contribution.refresh")
+            if model.hasSuspendedDraft {
+                Button("Return to My Draft") { model.returnToDraft() }
+                    .buttonStyle(.ds(.secondary)).disabled(model.busy)
+            } else {
+                Button(model.targetProduct == nil ? "Add Another Product" : "Suggest Another Edit") {
+                    model.startNew(); confirmsPublication = false; sourceChosen = false
+                }
+                .buttonStyle(.ds(.secondary)).disabled(model.busy)
+                .accessibilityIdentifier("contribution.another")
+            }
+        }
+    }
+
+    private func beginRevision() {
+        work = Task {
+            await model.reviseSubmission()
+            confirmsPublication = false
+            sourceChosen = true
         }
     }
 
@@ -257,12 +315,22 @@ struct ProductContributionView: View {
                 Section { Text("\(model.history.points) contribution points").font(DSFont.navTitle) }
                 if model.history.contributions.isEmpty { Text("No submissions yet, or the service is unavailable.") }
                 ForEach(model.history.contributions) { item in
-                    VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                        Text(item.title ?? "Product")
-                        Text(item.state.replacingOccurrences(of: "_", with: " ").capitalized)
-                        Text("\(item.points) points")
+                    Button {
+                        work = Task {
+                            await model.openSubmission(item)
+                            if model.error == nil { showsHistory = false }
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                            Text(item.title ?? "Product").font(DSFont.bodyEmphasis)
+                            Text(item.statusTitle).foregroundStyle(DSColor.textMuted)
+                            Text("\(item.points) points").font(DSFont.search)
+                        }
                     }
+                    .disabled(model.busy)
+                    .accessibilityIdentifier("contribution.history.\(item.id)")
                 }
+                if model.busy { ProgressView(model.progress) }
                 if let error = model.error { Text(error).foregroundStyle(DSColor.destructive) }
             }.navigationTitle("My Contributions")
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showsHistory = false } } }
@@ -285,6 +353,7 @@ private struct ContributionRemoteImage: View {
             else { DSIcon("TablerHanger2", size: 48).foregroundStyle(DSColor.textMuted) }
         }.frame(width: 90, height: 110)
             .task(id: path) {
+                image = nil
                 guard let path else { return }
                 if let data = try? await service.image(path) { image = UIImage(data: data) }
             }

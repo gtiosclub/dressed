@@ -35,7 +35,7 @@ final class ProductContributionUITests: XCTestCase {
         tapVisible(app.switches["contribution.confirm"], in: app)
         XCTAssertTrue(submit.isEnabled)
         submit.tap()
-        XCTAssertTrue(app.staticTexts["Submitted for Review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["In Review"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["0 points awarded"].exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Contribution submitted with pending points"
@@ -52,7 +52,7 @@ final class ProductContributionUITests: XCTestCase {
         tapVisible(app.buttons["contribution.new"], in: app)
         tapVisible(app.switches["contribution.confirm"], in: app)
         app.buttons["contribution.submit"].tap()
-        XCTAssertTrue(app.staticTexts["Submitted for Review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["In Review"].waitForExistence(timeout: 5))
     }
     func testMultiplePhotosCanChangeCoverAndRemoveBeforeUpload() {
         let app = openContribution()

@@ -90,7 +90,7 @@ Keep status inside the contribution flow, not behind a profile button. Proposed 
 | Published / Added to Existing Product | What was accepted, public credit and points actually awarded. |
 | Not Accepted | A clear reason; no points awarded. |
 
-These are target UX states. Requested changes and separate cover-readiness tracking require additional implementation. Do not imply an immediate review turnaround; reviewer ownership and response time are TBD.
+These UX states are implemented in the current branch’s native/API flow; production deployment and real-account acceptance remain pending. Do not imply an immediate review turnaround; reviewer ownership and response time are TBD.
 
 ## Admin review and feed quality
 
@@ -131,4 +131,4 @@ Acceptance checks: photo-only and link submissions; interrupted uploads; repeate
 - Blaze billing is enabled for `out-fitted`. The checked budget is $20/month with alerts at $10, $18 and $20; this is not a hard spending cap.
 - Check spend and unusual usage before/after cloud rollout and at meaningful development milestones. No unattended monitoring schedule or automatic shutdown has been configured. Do not treat usage counts as dollar spend.
 - Remaining decisions: confirm the My Closet placement; select the initial reviewer and expected review time; define draft/evidence retention and the exact image-resolution threshold.
-- This document does not deploy services, change billing, create student assignments or claim the admin dashboard is implemented.
+- This document does not deploy services, change billing or create student assignments. See [cloud rollout](product-contributions-cloud.md) for the newly implemented dashboard and deployment boundaries.

@@ -153,7 +153,9 @@ service cloud.firestore {
         && profile.displayName is string
         && profile.displayName.size() >= 1 && profile.displayName.size() <= 50
         && (!('avatarPath' in profile) || profile.avatarPath == null
-          || (profile.avatarPath is string && profile.avatarPath.size() <= 256))
+          || (profile.avatarPath is string
+            && profile.avatarPath.matches('profilePhotos/[^/]+/[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}\\.jpg')
+            && profile.avatarPath.split('/')[1] == uid))
         && profile.createdAt is timestamp
         && profile.updatedAt is timestamp;
     }

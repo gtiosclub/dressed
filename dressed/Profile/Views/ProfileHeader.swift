@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Community identity only; the parent supplies an already-approved avatar.
+/// Community identity with an optional authenticated profile-photo path.
 struct ProfileHeader: View {
     var avatar: Image? = nil
     let name: String
     var username: String? = nil
     /// A muted line under the name, such as the owner's closet summary.
     var detail: String? = nil
+    var avatarPath: String? = nil
 
     @ScaledMetric(relativeTo: .title) private var avatarSize = 80.0
 
@@ -19,23 +20,7 @@ struct ProfileHeader: View {
     }
 
     private var avatarView: some View {
-        Circle()
-            .fill(DSColor.tile)
-            .frame(width: avatarSize, height: avatarSize)
-            .overlay {
-                if let avatar {
-                    avatar.resizable().scaledToFill()
-                } else {
-                    // Same treatment as the header's DSCircleButton initial, scaled to the avatar.
-                    Text(profileInitial(name))
-                        .font(.system(size: avatarSize * 0.4, weight: .medium))
-                        .foregroundStyle(DSColor.textMuted)
-                }
-            }
-            .clipShape(Circle())
-            .overlay(Circle().stroke(DSColor.brand.opacity(0.3), lineWidth: 1))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(avatar == nil ? "No profile photo" : "Profile photo")
+        ProfilePhotoView(path: avatarPath, name: name, size: avatarSize, image: avatar)
     }
 
     private var identity: some View {

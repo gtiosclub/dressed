@@ -260,7 +260,7 @@ private struct ObservedProfileHeader: View {
             }
             return nil
         }()
-        ProfileHeader(name: resolvedName, username: resolvedUsername, detail: detail)
+        ProfileHeader(name: resolvedName, username: resolvedUsername, detail: detail, avatarPath: profile?.avatarPath)
     }
 }
 
@@ -322,6 +322,7 @@ private struct EditProfileSheet: View {
     @State private var username = ""
     @State private var errorMessage: String?
     @State private var isSaving = false
+    @State private var isEditingPhoto = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -332,6 +333,14 @@ private struct EditProfileSheet: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: DSSpacing.md) {
+                    Button { isEditingPhoto = true } label: {
+                        Label("Change Profile Photo", tabler: "TablerPhoto", size: 20)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.ds(.secondary))
+                    .accessibilityIdentifier("editProfile.photo")
+                    .disabled(isSaving)
+
                     DSLabeledField(label: "Display Name", prompt: "Your name", text: $displayName)
                         .accessibilityIdentifier("editProfile.displayName")
 
@@ -370,6 +379,9 @@ private struct EditProfileSheet: View {
         }
         .background(DSColor.background)
         .foregroundStyle(DSColor.textPrimary)
+        .sheet(isPresented: $isEditingPhoto) {
+            ProfilePhotoEditor(ownerId: ownerId, userProfiles: userProfiles)
+        }
         .onAppear {
             if let existing = userProfiles.profile(for: ownerId) {
                 displayName = existing.displayName

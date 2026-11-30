@@ -1,5 +1,21 @@
 {
   "projects": {
     "default": "out-fitted"
+  },
+  "targets": {
+    "out-fitted": {
+      "hosting": {
+        "catalog-review": [
+          "out-fitted-review"
+        ]
+      }
+    },
+    "demo-dressed": {
+      "hosting": {
+        "catalog-review": [
+          "demo-dressed-review"
+        ]
+      }
+    }
   }
 }

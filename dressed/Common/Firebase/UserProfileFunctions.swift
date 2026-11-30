@@ -23,6 +23,7 @@ protocol UserProfileFunctions {
     func fetch(userId: String) async throws -> UserProfile?
     func fetch(userIds: [String]) async throws -> [String: UserProfile]
     func upsert(_ profile: UserProfile) async throws
+    func setAvatarPath(userId: String, path: String?) async throws -> UserProfile
 }
 
 struct FirebaseUserProfileFunctions: UserProfileFunctions {
@@ -58,15 +59,51 @@ struct FirebaseUserProfileFunctions: UserProfileFunctions {
         return result
     }
 
+    func setAvatarPath(userId: String, path: String?) async throws -> UserProfile {
+        guard isValidFirestoreDocumentId(userId) else { throw UserProfileError.invalidUserId }
+        let ref = db.collection("users").document(userId)
+        let result = try await db.runTransaction { transaction, errorPointer -> Any? in
+            do {
+                let snapshot = try transaction.getDocument(ref)
+                var profile = try snapshot.data(as: UserProfile.self)
+                profile.avatarPath = path
+                profile.updatedAt = Date()
+                transaction.updateData([
+                    "avatarPath": path as Any? ?? NSNull(),
+                    "updatedAt": Timestamp(date: profile.updatedAt)
+                ], forDocument: ref)
+                return try JSONEncoder().encode(profile)
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
+        guard let data = result as? Data else { throw UserProfileError.invalidUserId }
+        return try JSONDecoder().decode(UserProfile.self, from: data)
+    }
+
     func upsert(_ profile: UserProfile) async throws {
         guard isValidFirestoreDocumentId(profile.id) else {
             throw UserProfileError.invalidUserId
         }
         let data = try Firestore.Encoder().encode(profile)
-        try await db
-            .collection("users")
-            .document(profile.id)
-            .setData(data, merge: false)
+        let ref = db.collection("users").document(profile.id)
+        _ = try await db.runTransaction { transaction, errorPointer -> Any? in
+            do {
+                let snapshot = try transaction.getDocument(ref)
+                var current = data
+                if snapshot.exists {
+                    // Identity edits from a stale device must not resurrect a retired photo.
+                    current["avatarPath"] = snapshot.data()?["avatarPath"] ?? NSNull()
+                    current["createdAt"] = snapshot.data()?["createdAt"] ?? data["createdAt"]
+                }
+                transaction.setData(current, forDocument: ref)
+                return nil
+            } catch {
+                errorPointer?.pointee = error as NSError
+                return nil
+            }
+        }
     }
 }
 
@@ -135,6 +172,14 @@ final class DemoUserProfileFunctions: UserProfileFunctions {
         }
         let data = try encoder.encode(profile)
         defaults.set(data, forKey: storageKey(for: profile.id))
+    }
+
+    func setAvatarPath(userId: String, path: String?) async throws -> UserProfile {
+        guard var profile = try await fetch(userId: userId) else { throw UserProfileError.invalidUserId }
+        profile.avatarPath = path
+        profile.updatedAt = Date()
+        try await upsert(profile)
+        return profile
     }
 
     private func storageKey(for userId: String) -> String {
@@ -251,7 +296,19 @@ final class UserProfileStore: ObservableObject {
             updatedAt: now
         )
         try await service.upsert(updated)
-        profiles[userId] = updated
+        // Fetch the committed pointer; another device may have changed its photo.
+        profiles[userId] = (try? await service.fetch(userId: userId)) ?? updated
+    }
+
+    func setProfilePhotoPath(userId: String, path: String?) async throws {
+        if let path {
+            let prefix = "profilePhotos/\(userId)/"
+            guard path.hasPrefix(prefix), path.hasSuffix(".jpg"),
+                  UUID(uuidString: String(path.dropFirst(prefix.count).dropLast(4))) != nil else {
+                throw UserProfileError.invalidUserId
+            }
+        }
+        profiles[userId] = try await service.setAvatarPath(userId: userId, path: path)
     }
 
     static func isValidUsername(_ username: String) -> Bool {

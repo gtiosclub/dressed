@@ -85,16 +85,19 @@ struct CatalogProductImage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityHidden(true)
-        .task(id: product.id) { await load() }
+        .task(id: product.displayImageURL) { await load() }
     }
 
     private func load() async {
-        guard let url = product.displayImageURL else { image = nil; return }
+        image = nil
+        guard let url = product.displayImageURL else { return }
         if url.isFileURL {
             if let cached = CatalogCutoutCache.cached(url, maxPixel: maxPixel) { image = cached; return }
             let loaded = await CatalogCutoutCache.load(url, maxPixel: maxPixel)
             withAnimation(.easeOut(duration: 0.2)) { image = loaded }
-        } else if let (data, _) = try? await URLSession.shared.data(from: url), let loaded = UIImage(data: data) {
+        } else if let (data, response) = try? await URLSession.shared.data(from: url),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  !Task.isCancelled, let loaded = UIImage(data: data) {
             withAnimation(.easeOut(duration: 0.2)) { image = loaded }
         }
     }

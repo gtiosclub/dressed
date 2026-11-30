@@ -159,6 +159,8 @@ below it compile but were not compared to their frames.
 
 ## Open items
 
+- Profile photos (November 30): existing profile editor now offers circular photo cropping and explicit save/removal; ProfileHeader and Discovery’s profile circle show authenticated uploaded photos with initials as fallback. This composes existing tokens/components without changing shared styling. Native UI acceptance is deferred to Neal’s phone testing; crop/save logic has focused tests.
+
 - Contribution navigation (November 29): user-directed change from the earlier Discovery action. My Closet’s pieces view reuses DSFloatingActionButton beside search; its sheet uses DSFont, DSSpacing, DSCircleButton and existing primary/secondary button styles. The profile uses a noninteractive TablerStar and monospaced total beside identity, with an unavailable dash. No shared tokens/components were changed. No new Figma frame or get_design_context tool was available; this pass follows the user’s direction and checked-in components. Visual acceptance is deferred to user testing as requested.
 
 - The closet chip row sits on a solid white bar so the grid does not show through it (product decision, November 28).

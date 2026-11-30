@@ -1,6 +1,6 @@
 # Product contributions branch
 
-This branch adds a native, reviewed contribution flow and a local authenticated backend. It does not deploy a production service, change Firebase billing, publish cloud rules, or implement learned visual embeddings. The original unfinished import pipeline is preserved in a separate baseline commit.
+This branch now includes a native reviewed contribution flow, a Firebase Firestore/Storage API, profile-photo upload and a reviewer web dashboard. Cloud deployment has not been performed. The local Python implementation remains a reference/test backend. See [cloud rollout and verification](product-contributions-cloud.md) for the current architecture and operational prerequisites. Learned visual embeddings and automatic image generation are not implemented.
 
 ## User flow
 
@@ -88,7 +88,7 @@ The latest direction removes Add product from Discovery and its empty search res
 
 The profile has no contribution-history button or contribution sheet. A noninteractive Tabler star and points total sit beside the identity information, with a stacked fallback for constrained space. Points come from the authenticated service; unavailable totals show a dash rather than a false zero. Pull to refresh also reloads points. Submission history remains within the contribution flow itself.
 
-The admin dashboard and complete cover-approval workflow remain planned. Native interaction checks are deferred to the user’s manual testing preference. Existing fixture UI tests were adjusted to the new entry path, but not run for this navigation pass.
+The dashboard and separate cover-approval workflow are now implemented in `admin/` and `backend/functions/contributions.js`; production rollout remains pending. Native interaction checks remain deferred to the user’s manual testing preference. See the cloud rollout document for current verification evidence.
 
 ### Firebase billing and the local draft
 
@@ -97,3 +97,14 @@ The current phone build has no contribution API endpoint. Local drafts preserve 
 For the existing `out-fitted` Firebase project, the user can open the Firebase console, choose Upgrade → Blaze, and link a Cloud Billing account. Set a budget alert while upgrading; an alerts-only budget does not stop spending. Blaze is pay-as-you-go and is required for Cloud Storage for Firebase. Sources checked November 29, 2026: [Firebase plans](https://firebase.google.com/docs/projects/billing/firebase-pricing-plans), [Storage billing requirements](https://firebase.google.com/docs/storage/faqs-storage-changes-announced-sept-2024), [budget alerts](https://firebase.google.com/docs/projects/billing/budget-alerts).
 
 Remaining engineering work: durable cloud persistence/media, authenticated hosted submission endpoints, reviewer permissions and publication/image gates, then the app’s HTTPS endpoint configuration. No billing, cloud deployment, or data migration was performed in this navigation pass.
+
+## November 30 implementation expansion
+
+- Profile editor supports photo-library selection, circular drag/pinch crop, explicit save/removal, sanitized 512px JPEG, transactional photo pointer updates and authenticated active-photo reads. Name edits preserve the latest photo pointer across devices.
+- Firebase contribution API stores durable submissions, uploaded media, reviewer revisions, identity locks, points and product publication state. Client writes to canonical records and totals are denied.
+- Admin dashboard has review queues, comparison, accept/request-changes/reject actions, separate approved cover upload, manual source-evidence verification, community-photo reports and revocation.
+- Product details display opt-in reviewed community photos with rounded tiles and self-reported Owned by / Shared by credit. These photos never become Discovery covers automatically.
+- Native submission history can reopen requested-change revisions with fresh retry IDs and retained uploaded media.
+- Deployment config, Firestore indexes, explicit reviewer-role CLI and reviewed catalog seed importer are included. The importer validates all 214 current bundled cutouts in dry-run mode. No production data was seeded.
+
+Earlier local verification records below/above refer to their dated implementation, not live cloud acceptance. Production bucket/site/reviewer setup and real-account phone upload checks remain rollout work.

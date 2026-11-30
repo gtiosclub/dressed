@@ -191,10 +191,12 @@ try {
     ] } }));
     await assertSucceeds(setDoc(target, { ...publicPost, outfitSnapshot: { items: ten } }));
     await assertFails(updateDoc(target, { caption: 'Changed after publication' }));
-    await assertFails(deleteDoc(target));
+    await assertFails(deleteDoc(doc(bob.firestore(), 'posts/post_002')));
+    await assertFails(deleteDoc(doc(guest.firestore(), 'posts/post_002')));
     const readBack = (await assertSucceeds(getDoc(doc(bob.firestore(), 'posts/post_002')))).data();
     assert.equal(readBack.outfitSnapshot.items.length, 10);
     assert.equal(readBack.outfitSnapshot.items[9].name, 'Blue shirt');
+    await assertSucceeds(deleteDoc(target));
   });
 
   await test('pending media stays private; published copies survive deletion of the private original', async () => {
@@ -270,7 +272,8 @@ try {
     await assertFails(getDocs(query(collection(alice.firestore(), 'posts/comment_test/comments'), limit(51))));
     await assertFails(setDoc(doc(bob.firestore(), path), { ...record, text: 'Edited' }));
     await assertFails(deleteDoc(doc(bob.firestore(), path)));
-    await assertFails(deleteDoc(doc(alice.firestore(), path)));
+    await assertFails(deleteDoc(doc(guest.firestore(), path)));
+    await assertSucceeds(deleteDoc(doc(alice.firestore(), path)));
     await env.withSecurityRulesDisabled(async (admin) => {
       await deleteDoc(doc(admin.firestore(), 'posts/comment_test'));
     });
@@ -347,6 +350,89 @@ try {
     await assertFails(setDoc(doc(alice.firestore(), 'posts/post_001'), {
       authorId: 'alice', likeCount: 1,
     }));
+  });
+
+  await test('catalog contribution records and private evidence cannot bypass the reviewed API', async () => {
+    await env.clearFirestore();
+    for (const collectionName of ['contributionSubmissions', 'contributionProducts', 'contributionRewards',
+      'contributionTotals', 'contributionUploads', 'contributionCommunityPhotos', 'contributionIdentities']) {
+      const path = `${collectionName}/protected`;
+      await env.withSecurityRulesDisabled(async context => { await setDoc(doc(context.firestore(), path), { ownerId: 'alice' }); });
+      await assertFails(getDoc(doc(alice.firestore(), path)));
+      await assertFails(setDoc(doc(alice.firestore(), path), { ownerId: 'alice', points: 999 }));
+      await assertFails(deleteDoc(doc(bob.firestore(), path)));
+    }
+    await assertFails(uploadBytes(ref(alice.storage(bucket), 'contributionUploads/alice/spoof.jpg'), jpeg, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(ref(alice.storage(bucket), 'contributionCovers/product/spoof.png'), jpeg, { contentType: 'image/png' }));
+  });
+
+  await test('profile photos are owner-created immutable JPEGs readable by signed-in members', async () => {
+    await env.clearStorage();
+    await env.clearFirestore();
+    const path = 'profilePhotos/alice/5E1CFF11-6E6E-4A15-9026-AF639F025BE2.jpg';
+    const own = ref(alice.storage(bucket), path);
+    const other = ref(bob.storage(bucket), path);
+    const anonymous = ref(guest.storage(bucket), path);
+    await assertFails(uploadBytes(other, jpeg, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(anonymous, jpeg, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(own, jpeg, { contentType: 'image/png' }));
+    await assertFails(uploadBytes(own, new Uint8Array(0), { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(own, new Uint8Array(1024 * 1024 + 1), { contentType: 'image/jpeg' }));
+    await assertSucceeds(uploadBytes(own, jpeg, { contentType: 'image/jpeg' }));
+    assert.deepEqual(new Uint8Array(await assertSucceeds(getBytes(own))), jpeg);
+    await assertFails(getBytes(other));
+    await env.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), 'users/alice'), { avatarPath: path });
+    });
+    assert.deepEqual(new Uint8Array(await assertSucceeds(getBytes(other))), jpeg);
+    await env.withSecurityRulesDisabled(async context => {
+      await updateDoc(doc(context.firestore(), 'users/alice'), { avatarPath: null });
+    });
+    await assertFails(getBytes(other));
+    await assertSucceeds(getBytes(own));
+    await assertFails(getBytes(anonymous));
+    await assertFails(getMetadata(anonymous));
+    await assertFails(uploadBytes(own, jpeg, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(other, jpeg, { contentType: 'image/jpeg' }));
+    await assertFails(deleteObject(other));
+    await assertFails(deleteObject(anonymous));
+    await assertSucceeds(deleteObject(own));
+  });
+
+  await test('profile photo paths must be UUID JPEG versions and allow the exact size boundary', async () => {
+    await env.clearStorage();
+    for (const name of ['avatar.jpg', '5e1cff11-6e6e-4a15-9026-af639f025be2.png',
+      '5e1cff11-6e6e-4a15-9026-af639f025be2.jpg/extra.jpg']) {
+      await assertFails(uploadBytes(ref(alice.storage(bucket), `profilePhotos/alice/${name}`), jpeg, { contentType: 'image/jpeg' }));
+    }
+    const path = 'profilePhotos/alice/5e1cff11-6e6e-4a15-9026-af639f025be2.jpg';
+    await assertSucceeds(uploadBytes(ref(alice.storage(bucket), path), new Uint8Array(1024 * 1024), { contentType: 'image/jpeg' }));
+    await assertSucceeds(deleteObject(ref(alice.storage(bucket), path)));
+  });
+
+  await test('profile avatar pointer is optional, owner-scoped, and preserves other profile validation', async () => {
+    await env.clearFirestore();
+    const own = doc(alice.firestore(), 'users/alice');
+    const profile = { id: 'alice', schemaVersion: 1, username: 'alice', displayName: 'Alice', createdAt, updatedAt: createdAt };
+    const first = 'profilePhotos/alice/5E1CFF11-6E6E-4A15-9026-AF639F025BE2.jpg';
+    const replacement = 'profilePhotos/alice/5e1cff11-6e6e-4a15-9026-af639f025be3.jpg';
+    await assertSucceeds(setDoc(own, profile));
+    await assertSucceeds(updateDoc(own, { avatarPath: first }));
+    await assertSucceeds(getDoc(doc(bob.firestore(), 'users/alice')));
+    await assertFails(getDoc(doc(guest.firestore(), 'users/alice')));
+    await assertFails(updateDoc(doc(bob.firestore(), 'users/alice'), { avatarPath: replacement }));
+    await assertFails(updateDoc(doc(guest.firestore(), 'users/alice'), { avatarPath: null }));
+    for (const avatarPath of [first.replace('/alice/', '/bob/'), first + '/extra',
+      'profilePhotos/alice/avatar.jpg', 'users/alice/items/item_001/original.jpg',
+      'https://example.com/photo.jpg', 42]) {
+      await assertFails(updateDoc(own, { avatarPath }));
+    }
+    await assertSucceeds(updateDoc(own, { avatarPath: replacement, displayName: 'Alice A', username: 'alice.a' }));
+    await assertFails(updateDoc(own, { username: 'Invalid username!' }));
+    await assertFails(updateDoc(own, { createdAt: new Date('2026-11-30T00:00:00Z') }));
+    await assertSucceeds(updateDoc(own, { avatarPath: null }));
+    assert.equal((await assertSucceeds(getDoc(own))).data().avatarPath, null);
+    await assertSucceeds(setDoc(own, profile));
   });
 
   await test('private JPEG media is owner-only and size/type-limited', async () => {

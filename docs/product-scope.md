@@ -90,3 +90,9 @@ Follows and personalized feed ranking; likes/comments; per-user weighted tags; l
 For milestone 1, account A selects a photo, enters its name/category, saves it and sees it after relaunch. For the later end-to-end demo, account A saves multiple manually described items, creates an outfit and publishes it. Account B sees that post and its item breakdown, saves it, and sees the saved state after relaunch. Account B cannot read A's private closet or write A's records. A failed import can be retried without duplicate items. Deleting a private original does not break an already published outfit snapshot.
 
 Use development data. A wider public launch additionally needs a defined report/block/moderation process and account/content deletion policy; those decisions are outside the initial classroom demo scope.
+
+## Custom products and profile photos — November 30 direction
+
+Clothing scan/private closet saves and shared catalog contributions remain distinct. My Closet’s + offers private Scan or Upload and a separate Contribute a Product action; Discovery has no submission CTA. Profile points are an informational star/number, with no contribution-history button. Product details may show separately consented, moderated community photos with rounded tiles and self-reported ownership attribution; feed product images remain approved clean cutouts only. Profile editing supports a user-selected circular photo crop, explicit save/removal and member-visible profile images.
+
+See the [user plan](custom-product-upload-user-plan.md) and [cloud implementation/rollout](product-contributions-cloud.md). Cloud-backed code and the admin dashboard are implemented on the contribution branch; production activation and real-account acceptance are still pending.

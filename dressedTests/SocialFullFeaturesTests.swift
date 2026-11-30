@@ -32,6 +32,14 @@ final class SocialFullFeaturesTests: XCTestCase {
             return result
         }
 
+        func setAvatarPath(userId: String, path: String?) async throws -> UserProfile {
+            guard var profile = stored[userId] else { throw UserProfileError.invalidUserId }
+            profile.avatarPath = path
+            profile.updatedAt = Date()
+            try await upsert(profile)
+            return profile
+        }
+
         func upsert(_ profile: UserProfile) async throws {
             if let upsertError { throw upsertError }
             upsertedProfiles.append(profile)
@@ -250,6 +258,26 @@ final class SocialFullFeaturesTests: XCTestCase {
     }
 
     // MARK: - FollowViewModel
+
+    func testProfilePhotoUpdatePreservesIdentityAndRejectsAnotherOwnersPath() async throws {
+        let service = MockUserProfileService()
+        let store = UserProfileStore(service: service)
+        await store.ensureOwnProfile(userId: "alice", accountName: "Alice")
+        let original = try XCTUnwrap(store.profile(for: "alice"))
+        let path = "profilePhotos/alice/\(UUID().uuidString).jpg"
+        try await store.setProfilePhotoPath(userId: "alice", path: path)
+        XCTAssertEqual(store.profile(for: "alice")?.avatarPath, path)
+        XCTAssertEqual(store.profile(for: "alice")?.username, original.username)
+        XCTAssertEqual(store.profile(for: "alice")?.createdAt, original.createdAt)
+        do {
+            try await store.setProfilePhotoPath(userId: "alice", path: "profilePhotos/bob/\(UUID().uuidString).jpg")
+            XCTFail("A different owner's photo cannot be assigned")
+        } catch {}
+        XCTAssertEqual(store.profile(for: "alice")?.avatarPath, path)
+        try await store.setProfilePhotoPath(userId: "alice", path: nil)
+        XCTAssertNil(store.profile(for: "alice")?.avatarPath)
+        XCTAssertEqual(store.profile(for: "alice")?.displayName, "Alice")
+    }
 
     func testFollowViewModelLoadsFollowsCountsAndTogglesWithRevertOnError() async {
         let service = MockFollowService()
