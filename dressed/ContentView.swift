@@ -21,6 +21,11 @@ struct ContentView: View {
                     .id(userId)
             }
         }
+        // The design system currently supplies light-only surfaces. Page-style
+        // TabView leaves its safe areas transparent; give those areas a matching
+        // backing and keep system material/navigation colors in the same theme.
+        .background(DSColor.background.ignoresSafeArea())
+        .preferredColorScheme(.light)
     }
 }
 

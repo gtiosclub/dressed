@@ -42,17 +42,6 @@ struct MyProfileView: View {
                 VStack(alignment: .leading, spacing: DSSpacing.lg) {
                     headerSection
 
-                    if userProfiles != nil, ownerId != nil {
-                        Button {
-                            isEditingProfile = true
-                        } label: {
-                            Text("Edit Profile").frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.ds(.secondary))
-                        .padding(.horizontal, DSSpacing.lg)
-                        .accessibilityIdentifier("profile.editProfile")
-                    }
-
                     statsSection
 
                     postsSection
@@ -128,16 +117,28 @@ struct MyProfileView: View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .center, spacing: DSSpacing.md) {
                 identityHeader
-                pointsBadge.fixedSize()
+                profileActions.fixedSize()
             }
             VStack(alignment: .leading, spacing: DSSpacing.md) {
                 identityHeader
-                pointsBadge
+                profileActions
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .padding(.horizontal, DSSpacing.lg)
         .accessibilityIdentifier("profile.header")
+    }
+
+    private var profileActions: some View {
+        HStack(spacing: DSSpacing.sm) {
+            pointsBadge
+            if userProfiles != nil, ownerId != nil {
+                DSCircleButton(content: .icon("TablerPencil"), accessibilityLabel: "Edit Profile") {
+                    isEditingProfile = true
+                }
+                .accessibilityIdentifier("profile.editProfile")
+            }
+        }
     }
 
     @ViewBuilder private var identityHeader: some View {
