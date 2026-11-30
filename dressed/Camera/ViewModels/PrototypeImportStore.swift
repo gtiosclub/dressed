@@ -85,6 +85,29 @@ final class PrototypeClosetStore: ObservableObject {
 
     func belongs(to userID: String) -> Bool { ownerId == userID }
 
+    /// Union cloud Firestore items into local closet; cloud row wins on id clash. Writes JPEG/PNG under `images/`.
+    func mergeRestoredCloudItems(_ cloud: [ClothingItem], imageBytes: [String: Data]) throws {
+        var merged = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let imageDirectory = directory.appendingPathComponent("images", isDirectory: true)
+        try FileManager.default.createDirectory(at: imageDirectory, withIntermediateDirectories: true)
+        for var item in cloud where item.ownerId == ownerId {
+            if let data = imageBytes[item.id], !data.isEmpty {
+                let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+                let rel = "images/\(item.id).\(isPNG ? "png" : "jpg")"
+                try data.write(to: directory.appendingPathComponent(rel), options: .atomic)
+                item.imagePath = rel
+                if let ui = UIImage(data: data) {
+                    imageCache.setObject(ui.preparingForDisplay() ?? ui, forKey: rel as NSString)
+                }
+            }
+            merged[item.id] = item
+        }
+        let sorted = merged.values.sorted { $0.createdAt > $1.createdAt }
+        try persist(sorted)
+        items = sorted
+        error = nil
+    }
+
     func save(imageData: Data, draftId: String, name: String, category: ClothingCategory) throws {
         guard error == nil else { throw PrototypeImportError.unavailableStorage }
         guard UUID(uuidString: draftId) != nil else { throw PrototypeImportError.invalidIdentifier }
@@ -125,17 +148,6 @@ final class PrototypeClosetStore: ObservableObject {
             #if !RECOGNITION_LAB
             if let savedImage = UIImage(data: encoded) {
                 GarmentBodyPartCoordinator.shared(for: ownerId).itemSaved(record, image: savedImage)
-                AlignedOutfitPrefetchCoordinator.shared(for: ownerId).itemSaved(
-                    record,
-                    closet: updated,
-                    image: savedImage,
-                    resolvePhoto: { [weak self] id in
-                        guard let self else { return nil }
-                        if id == record.id { return savedImage }
-                        guard let piece = updated.first(where: { $0.id == id }) else { return nil }
-                        return self.image(for: piece)
-                    }
-                )
                 Task {
                     await ClosetCloudSync.syncSavedItem(record, imageData: encoded)
                 }

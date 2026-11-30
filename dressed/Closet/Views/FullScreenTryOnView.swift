@@ -148,9 +148,33 @@ struct FullScreenTryOnView: View {
                 }
             }
             .overlay(alignment: .topLeading) { failureBanner }
+            .overlay(alignment: .top) {
+                AlignedOutfitGeneratingBanner(
+                    ownerId: tryOn.closetOwnerId,
+                    garmentIds: alignedStudioGarmentIds,
+                    activity: tryOn.activity,
+                    isTabRoot: isTabRoot
+                )
+            }
             .overlay(alignment: .bottom) { bottomToolBar }
+            .onReceive(NotificationCenter.default.publisher(for: .alignedOutfitCacheReady)) { notification in
+                guard let userId = notification.userInfo?[AlignedOutfitCacheRequest.ownerIdKey] as? String,
+                      userId == tryOn.closetOwnerId else { return }
+                tryOn.reconcileOutfitCompositeIfNeeded()
+            }
             .animation(.snappy, value: selectedZone)
             .animation(.snappy, value: viewportScale)
+            .task(id: tryOn.closetOwnerId) {
+                guard isTabRoot else { return }
+                let hydrated = await AlignedOutfitCloudCache.reinstallHydrateFromL2OncePerSession(
+                    ownerId: tryOn.closetOwnerId,
+                    reason: "avatar-tab"
+                )
+                if hydrated > 0 {
+                    await tryOn.reload()
+                    tryOn.reconcileOutfitCompositeIfNeeded()
+                }
+            }
             .task(id: wornSignature) {
                 await refreshTryOnForFullScreen()
                 refreshShareSnapshot()
@@ -236,6 +260,10 @@ struct FullScreenTryOnView: View {
             .padding(.top, DSSpacing.sm)
     }
 
+
+    private var alignedStudioGarmentIds: [String] {
+        TryOnEditorModel.alignedCacheGarmentIds(from: model.worn)
+    }
 
     @ViewBuilder
     private var failureBanner: some View {
@@ -604,29 +632,26 @@ struct FullScreenTryOnView: View {
         placed.category = category
         var proposed = model.worn
         proposed[category] = placed
-        let cacheIds = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
-        if cacheIds.count >= 2, !tryOn.canApplyAlignedCombo(garmentIds: cacheIds) {
-            #if DEBUG
-            NSLog("[TryOn] picker skipped — aligned combo not cached")
-            #endif
-            AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).prefetchGarmentCombo(
-                garmentIds: cacheIds,
-                closet: items,
-                resolvePhoto: { id in
-                    guard let item = items.first(where: { $0.id == id }) else { return nil }
-                    return photo(for: item)
-                }
-            )
-            return
-        }
         model.withoutWornHistory {
             clearUnbatched(zone)
             model.worn[category] = placed
         }
+        applyWornGarment(placed, category: category)
+        let cacheIds = TryOnEditorModel.alignedCacheGarmentIds(from: model.worn)
+        tryOn.updateAlignedCacheContext(closet: items) { id in
+            guard let item = items.first(where: { $0.id == id }) else { return nil }
+            return photo(for: item)
+        }
+        if cacheIds.count >= 2 {
+            tryOn.requestAlignedOutfitCacheIfNeeded(garmentIds: cacheIds)
+        }
+    }
+
+    private func applyWornGarment(_ placed: ClothingItem, category: ClothingCategory) {
         guard let template = TryOnTemplateID.suggested(for: category) else {
             return
         }
-        guard let photo = photo(for: item) else {
+        guard let photo = photo(for: placed) else {
             return
         }
         if TryOnVersions.bodyPartTileCompositingEnabled {
@@ -704,11 +729,37 @@ struct FullScreenTryOnView: View {
     }
 }
 
-#Preview {
-    FullScreenTryOnView(
-        model: OutfitStudioModel(),
-        tryOn: TryOnEditorModel(ownerId: "preview"),
-        items: ClothingItem.previewSamples,
-        image: { _ in Image("TablerPhoto") }
-    )
+/// Capsule “Generating” while an on-demand combo render is in flight.
+private struct AlignedOutfitGeneratingBanner: View {
+    let ownerId: String
+    let garmentIds: [String]
+    let activity: String?
+    var isTabRoot: Bool = false
+
+    @Bindable private var tracker: AlignedOutfitGenerationTracker
+
+    init(ownerId: String, garmentIds: [String], activity: String?, isTabRoot: Bool = false) {
+        self.ownerId = ownerId
+        self.garmentIds = garmentIds
+        self.activity = activity
+        self.isTabRoot = isTabRoot
+        _tracker = Bindable(wrappedValue: AlignedOutfitGenerationTracker.shared(for: ownerId))
+    }
+
+    var body: some View {
+        let generating = tracker.isGenerating(garmentIds: garmentIds) || activity == "Generating outfit…"
+        if generating, garmentIds.count >= 2 {
+            HStack(spacing: DSSpacing.sm) {
+                ProgressView()
+                Text("Generating")
+                    .font(DSFont.button)
+                    .foregroundStyle(DSColor.textStrong)
+            }
+            .padding(.horizontal, DSSpacing.md)
+            .padding(.vertical, DSSpacing.sm)
+            .background(.regularMaterial, in: Capsule())
+            .padding(.top, isTabRoot ? DSSpacing.lg : 72)
+            .accessibilityIdentifier("tryon.generating")
+        }
+    }
 }

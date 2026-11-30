@@ -14,22 +14,35 @@ actor TryOnLibrary {
     let root: URL
 
     init(ownerId: String) {
+        root = Self.libraryRoot(for: ownerId)
+    }
+
+    /// Synchronous read for first-frame avatar / draft before any actor or network work.
+    nonisolated static func localSnapshot(ownerId: String) -> TryOnLibrarySnapshot {
+        snapshot(at: libraryRoot(for: ownerId))
+    }
+
+    nonisolated private static func libraryRoot(for ownerId: String) -> URL {
         let trimmed = ownerId.trimmingCharacters(in: .whitespacesAndNewlines)
         let safe = trimmed.isEmpty ? "local" : trimmed.replacingOccurrences(of: "/", with: "_")
-        root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("PrototypeCloset", isDirectory: true)
             .appendingPathComponent(safe, isDirectory: true)
             .appendingPathComponent("tryon", isDirectory: true)
     }
 
-    func snapshot() -> TryOnLibrarySnapshot {
+    nonisolated private static func snapshot(at root: URL) -> TryOnLibrarySnapshot {
         TryOnLibrarySnapshot(
             root: root,
-            avatar: loadCurrentAvatar(),
-            garments: loadGarments(),
-            outfits: loadOutfits(),
-            draft: decode(TryOnOutfit.self, relative: "draft.json")
+            avatar: loadCurrentAvatar(at: root),
+            garments: loadGarments(at: root),
+            outfits: loadOutfits(at: root),
+            draft: decode(TryOnOutfit.self, at: root, relative: "draft.json")
         )
+    }
+
+    func snapshot() -> TryOnLibrarySnapshot {
+        Self.snapshot(at: root)
     }
 
     /// Writes a cloud-downloaded avatar bundle (PNG + metadata) as the current avatar.
@@ -203,17 +216,30 @@ actor TryOnLibrary {
         guard !sorted.isEmpty else { return nil }
         let target = Set(sorted)
         let floor = max(1, avatarVersion - versionLookback)
+        let pvFloor = max(1, TryOnVersions.alignedOutfitProcessing - TryOnVersions.alignedOutfitProcessingLookback)
         for version in stride(from: avatarVersion, through: floor, by: -1) {
-            let key = OutfitCompositeRecord.cacheKey(garmentIds: sorted, avatarVersion: version)
-            let relative = OutfitCompositeRecord.localRelativePath(cacheKey: key)
-            if validatePNG(at: root.appendingPathComponent(relative)) {
+            for pv in stride(from: TryOnVersions.alignedOutfitProcessing, through: pvFloor, by: -1) {
+                let key = OutfitCompositeRecord.cacheKey(
+                    garmentIds: sorted,
+                    avatarVersion: version,
+                    processingVersion: pv
+                )
+                let relative = OutfitCompositeRecord.localRelativePath(cacheKey: key)
+                let fileURL = root.appendingPathComponent(relative)
+                guard validatePNG(at: fileURL) else { continue }
+                let metaURL = root.appendingPathComponent(AlignedOutfitCacheMeta.relativePath(cacheKey: key))
+                if let data = try? Data(contentsOf: metaURL),
+                   let meta = try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: data),
+                   Set(meta.normalizedGarmentIds) != target {
+                    continue
+                }
                 writeMetaIfMissing(
                     root: root,
                     cacheKey: key,
                     meta: AlignedOutfitCacheMeta(
                         garmentIds: sorted,
                         avatarVersion: version,
-                        processingVersion: TryOnVersions.alignedOutfitProcessing
+                        processingVersion: pv
                     )
                 )
                 return relative
@@ -307,27 +333,29 @@ actor TryOnLibrary {
         return url(relative)
     }
 
-    private func loadCurrentAvatar() -> TryOnAvatar? {
-        guard let data = try? Data(contentsOf: url("current-avatar-id.txt")),
+    nonisolated private static func loadCurrentAvatar(at root: URL) -> TryOnAvatar? {
+        guard let data = try? Data(contentsOf: root.appendingPathComponent("current-avatar-id.txt")),
               let id = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
               !id.isEmpty else { return nil }
-        return decode(TryOnAvatar.self, relative: "avatars/\(id)/avatar.json")
+        return decode(TryOnAvatar.self, at: root, relative: "avatars/\(id)/avatar.json")
     }
 
-    private func loadGarments() -> [TryOnGarmentAsset] {
-        let directory = url("garments")
+    nonisolated private static func loadGarments(at root: URL) -> [TryOnGarmentAsset] {
+        let directory = root.appendingPathComponent("garments", isDirectory: true)
         guard let folders = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
         ) else { return [] }
-        return folders.compactMap { decode(TryOnGarmentAsset.self, relative: "garments/\($0.lastPathComponent)/asset.json") }
+        return folders.compactMap {
+            decode(TryOnGarmentAsset.self, at: root, relative: "garments/\($0.lastPathComponent)/asset.json")
+        }
     }
 
-    private func loadOutfits() -> [TryOnOutfit] {
-        let directory = url("outfits")
+    nonisolated private static func loadOutfits(at root: URL) -> [TryOnOutfit] {
+        let directory = root.appendingPathComponent("outfits", isDirectory: true)
         guard let files = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: nil
         ) else { return [] }
-        return files.compactMap { decode(TryOnOutfit.self, relative: "outfits/\($0.lastPathComponent)") }
+        return files.compactMap { decode(TryOnOutfit.self, at: root, relative: "outfits/\($0.lastPathComponent)") }
             .sorted { $0.updatedAt > $1.updatedAt }
     }
 
@@ -352,9 +380,13 @@ actor TryOnLibrary {
         try data.write(to: destination, options: .atomic)
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, relative: String) -> T? {
-        guard let data = try? Data(contentsOf: url(relative)) else { return nil }
+    nonisolated private static func decode<T: Decodable>(_ type: T.Type, at root: URL, relative: String) -> T? {
+        guard let data = try? Data(contentsOf: root.appendingPathComponent(relative)) else { return nil }
         return try? TryOnCoding.decoder.decode(type, from: data)
+    }
+
+    private func decode<T: Decodable>(_ type: T.Type, relative: String) -> T? {
+        Self.decode(type, at: root, relative: relative)
     }
 
     private func url(_ relative: String) -> URL {

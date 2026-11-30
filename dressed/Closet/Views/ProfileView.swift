@@ -39,6 +39,9 @@ nonisolated final class OutfitStudioModel: ObservableObject {
         guard !isRestoring, wornHistorySuppressed == 0 else { return }
         history.commit(OutfitSnapshot(worn))
         refreshHistoryFlags()
+        if let ownerId {
+            StudioWornStore.save(worn, ownerId: ownerId)
+        }
     }
 
     /// Applies several `worn` mutations as one undo step (zone clear + wear).
@@ -126,16 +129,37 @@ nonisolated final class OutfitStudioModel: ObservableObject {
         }
     }
 
-    /// Applies a closet-based starter outfit once, with that outfit as the undo baseline.
-    func seedDefaultOutfitIfEmpty(from items: [ClothingItem]) {
+    /// Restores saved studio picks, then try-on draft slots, then closet defaults — once per launch when empty.
+    func restoreWornIfEmpty(
+        from items: [ClothingItem],
+        tryOnDraftWorn: [ClothingCategory: ClothingItem]? = nil
+    ) {
         guard worn.isEmpty else { return }
-        let seeded = OutfitDefaults.defaultWorn(from: items)
+        var seeded: [ClothingCategory: ClothingItem] = [:]
+
+        if let ownerId {
+            seeded = StudioWornStore.load(ownerId: ownerId, closet: items)
+        }
+        if seeded.isEmpty, let tryOnDraftWorn, !tryOnDraftWorn.isEmpty {
+            seeded = tryOnDraftWorn
+        }
+        if seeded.isEmpty {
+            seeded = OutfitDefaults.defaultWorn(from: items)
+        }
         guard !seeded.isEmpty else { return }
         isRestoring = true
         worn = seeded
         isRestoring = false
         history = UndoHistory(initial: OutfitSnapshot(seeded))
         refreshHistoryFlags()
+        if let ownerId {
+            StudioWornStore.save(worn, ownerId: ownerId)
+        }
+    }
+
+    /// Applies a closet-based starter outfit once, with that outfit as the undo baseline.
+    func seedDefaultOutfitIfEmpty(from items: [ClothingItem]) {
+        restoreWornIfEmpty(from: items)
     }
 }
 
@@ -207,11 +231,21 @@ struct ProfileView: View {
         } message: {
             Text(model.lookSaveError ?? "Please try again.")
         }
+        .onAppear {
+            model.restoreWornIfEmpty(
+                from: items,
+                tryOnDraftWorn: tryOn.studioWornItems(from: items)
+            )
+            syncFits()
+        }
         .task {
-            model.seedDefaultOutfitIfEmpty(from: items)
             GarmentBodyPartCoordinator.shared(for: username).attach(tryOn: tryOn)
-            // The avatar comes from the owner's photo (onboarding or the change-photo button), not the neutral figure.
             await tryOn.reload()
+            model.restoreWornIfEmpty(
+                from: items,
+                tryOnDraftWorn: tryOn.studioWornItems(from: items)
+            )
+            syncFits()
             let photos = Dictionary(
                 uniqueKeysWithValues: items.compactMap { item -> (String, UIImage)? in
                     guard let photo = uiImage?(item) else { return nil }
@@ -219,7 +253,14 @@ struct ProfileView: View {
                 }
             )
             GarmentBodyPartCoordinator.shared(for: username).backfill(items: items, photos: photos)
-            syncFits()
+            let hydrated = await AlignedOutfitCloudCache.reinstallHydrateFromL2OncePerSession(
+                ownerId: username,
+                reason: "avatar-profile"
+            )
+            if hydrated > 0 {
+                await tryOn.reload()
+                syncFits()
+            }
         }
         .onChange(of: wornSignature) { _, _ in
             syncFits()

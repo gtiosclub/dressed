@@ -126,6 +126,66 @@ enum TryOnVision {
         return TryOnPoint(x: Double(point.location.x), y: Double(1 - point.location.y))
     }
 
+    /// True when a meaningful fraction of pixels are already transparent (studio cutout or keyed PNG).
+    static func hasTransparentBackground(_ image: CGImage, minimumClearRatio: Double = 0.12) -> Bool {
+        guard let rgba = TryOnBitmap.rgba(from: image) else { return false }
+        let total = max(rgba.width * rgba.height, 1)
+        var clear = 0
+        for index in stride(from: 3, to: rgba.bytes.count, by: 4) where rgba.bytes[index] < 32 {
+            clear += 1
+        }
+        return Double(clear) / Double(total) >= minimumClearRatio
+    }
+
+    /// Person segmentation on a closet / worn photo — transparent background for OpenAI edit refs.
+    static func isolatedSubject(_ image: CGImage) -> CGImage? {
+        if hasTransparentBackground(image) { return image }
+        guard let source = TryOnBitmap.rgba(from: image),
+              let alpha = personAlphaMask(matching: image),
+              alpha.count == source.width * source.height else { return nil }
+        var bytes = source.bytes
+        for row in 0..<source.height {
+            for column in 0..<source.width {
+                let pixel = row * source.width + column
+                let index = pixel * 4
+                let coverage = alpha[pixel]
+                let scaled = UInt8((Double(bytes[index + 3]) / 255.0 * Double(coverage) / 255.0 * 255).rounded())
+                bytes[index + 3] = scaled
+                if scaled < 16 {
+                    bytes[index] = 0
+                    bytes[index + 1] = 0
+                    bytes[index + 2] = 0
+                }
+            }
+        }
+        return TryOnBitmap.cgImage(width: source.width, height: source.height, bytes: bytes)
+    }
+
+    private static func personAlphaMask(matching image: CGImage) -> [UInt8]? {
+        let segmentation = VNGeneratePersonSegmentationRequest()
+        segmentation.qualityLevel = .accurate
+        segmentation.outputPixelFormat = kCVPixelFormatType_OneComponent8
+        let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
+        guard (try? handler.perform([segmentation])) != nil,
+              let buffer = segmentation.results?.first?.pixelBuffer else { return nil }
+        let source = CIImage(cvPixelBuffer: buffer)
+        let scaleX = CGFloat(image.width) / max(source.extent.width, 1)
+        let scaleY = CGFloat(image.height) / max(source.extent.height, 1)
+        let scaled = source.transformed(by: CGAffineTransform(scaleX: scaleX, y: scaleY))
+        let context = CIContext()
+        guard let maskImage = context.createCGImage(
+            scaled,
+            from: CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        ),
+              let rgba = TryOnBitmap.rgba(from: maskImage) else { return nil }
+        var alpha: [UInt8] = []
+        alpha.reserveCapacity(rgba.width * rgba.height)
+        for index in stride(from: 0, to: rgba.bytes.count, by: 4) {
+            alpha.append(rgba.bytes[index])
+        }
+        return alpha
+    }
+
     private static func maskImage(_ buffer: CVPixelBuffer, matching image: CGImage) -> CGImage? {
         let source = CIImage(cvPixelBuffer: buffer)
         let scaleX = CGFloat(image.width) / max(source.extent.width, 1)
