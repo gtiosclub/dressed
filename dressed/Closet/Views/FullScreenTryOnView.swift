@@ -394,7 +394,7 @@ struct FullScreenTryOnView: View {
             .offset(viewportOffset)
             .contentShape(Rectangle())
             .highPriorityGesture(viewportMagnification)
-            .simultaneousGesture(viewportPan)
+            .simultaneousGesture(viewportPan, including: viewportScale > 1.02 ? .all : .subviews)
             .frame(width: size.width, height: size.height)
             .frame(width: geo.size.width, height: geo.size.height)
             .onAppear {

@@ -16,9 +16,12 @@ nonisolated final class CameraController: NSObject, ObservableObject, AVCaptureP
     private let queue = DispatchQueue(label: "dressed.camera.session")
     private var position: AVCaptureDevice.Position = .back
     private var isConfigured = false
+    private let activationLock = NSLock()
+    private var wantsRunning = false
     var onPhoto: ((Data) -> Void)?
 
     func start() {
+        activationLock.withLock { wantsRunning = true }
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized:
             run()
@@ -32,10 +35,11 @@ nonisolated final class CameraController: NSObject, ObservableObject, AVCaptureP
     }
 
     func stop() {
-        queue.async { [session] in
+        activationLock.withLock { wantsRunning = false }
+        queue.async { [self] in
             if session.isRunning { session.stopRunning() }
+            set(.idle)
         }
-        set(.idle)
     }
 
     func flip() {
@@ -58,6 +62,7 @@ nonisolated final class CameraController: NSObject, ObservableObject, AVCaptureP
 
     private func run() {
         queue.async { [self] in
+            guard activationLock.withLock({ wantsRunning }) else { return }
             if !isConfigured {
                 guard let input = makeInput(), session.canAddInput(input), session.canAddOutput(output) else {
                     set(.unavailable)
@@ -112,21 +117,37 @@ struct CameraPreview: UIViewRepresentable {
 
 struct CameraCaptureView: View {
     @StateObject private var camera = CameraController()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let onClose: () -> Void
+    var isActive: Bool = true
     let onUpload: () -> Void
     let onPhoto: (Data) -> Void
-    /// Shown top right while a shared item is waiting for review.
+    /// Shown top left while a shared item is waiting for review.
     var onReviewShare: (() -> Void)?
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if camera.status == .running {
-                CameraPreview(session: camera.session)
-                    .ignoresSafeArea()
-                    .accessibilityHidden(true)
+            // Keep the preview layer mounted before the session starts. Recreating
+            // it at `.running` adds an extra black frame during page transitions.
+            CameraPreview(session: camera.session)
+                .ignoresSafeArea()
+                .opacity(camera.status == .running ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: camera.status == .running)
+                .accessibilityHidden(true)
+
+            if camera.status == .idle {
+                VStack(spacing: DSSpacing.md) {
+                    ProgressView().tint(DSColor.glass)
+                    Text("Starting camera…")
+                        .font(DSFont.search)
+                        .foregroundStyle(DSColor.glass)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("camera.loading")
+                .transition(.opacity)
             } else if camera.status == .denied || camera.status == .unavailable {
                 VStack(spacing: DSSpacing.md) {
                     DSIcon("TablerCamera", size: 48)
@@ -142,12 +163,12 @@ struct CameraCaptureView: View {
 
             VStack {
                 HStack {
-                    DSCloseButton(accessibilityLabel: "Close camera", action: onClose)
-                    .accessibilityIdentifier("camera.close")
-                    Spacer()
                     if let onReviewShare {
                         Button("Review Share", action: onReviewShare).buttonStyle(.ds(.glass))
                     }
+                    Spacer()
+                    DSCloseButton(accessibilityLabel: "Back to Closet", action: onClose)
+                        .accessibilityIdentifier("camera.close")
                 }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.top, DSSpacing.sm)
@@ -161,7 +182,10 @@ struct CameraCaptureView: View {
         }
         .onAppear {
             camera.onPhoto = onPhoto
-            camera.start()
+            if isActive { camera.start() }
+        }
+        .onChange(of: isActive) { _, active in
+            if active { camera.start() } else { camera.stop() }
         }
         .onDisappear { camera.stop() }
     }

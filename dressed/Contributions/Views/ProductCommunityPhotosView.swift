@@ -139,33 +139,34 @@ struct ProductCommunityPhotosView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DSSpacing.md) {
-            Text("Community Photos").font(DSFont.bodyEmphasis).accessibilityAddTraits(.isHeader)
-            Text("Shared by people who matched this product. Ownership is self-reported.")
-                .font(DSFont.search).foregroundStyle(DSColor.textMuted)
-            if model.loading { ProgressView("Loading photos…") }
-            if let error = model.error {
-                Text(error).font(DSFont.search).foregroundStyle(DSColor.destructive)
-                Button("Try Again") { actionTask = Task { await model.load(productId: productId) } }
-                    .buttonStyle(.ds(.text))
-            } else if !model.loading && model.photos.isEmpty {
-                Text("No community photos yet.").font(DSFont.body).foregroundStyle(DSColor.textMuted)
-            }
-            if let feedback = model.feedback {
-                Text(feedback).font(DSFont.search).foregroundStyle(DSColor.textMuted)
-            }
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DSSpacing.md) {
-                ForEach(model.photos) { photo in
-                    Button { selected = photo } label: {
-                        VStack(alignment: .leading, spacing: DSSpacing.sm) {
-                            CommunityPhotoImage(photo: photo, service: model.service)
-                                .aspectRatio(1, contentMode: .fit)
-                                .clipShape(RoundedRectangle(cornerRadius: DSRadius.md))
-                            Text(credit(photo)).font(DSFont.search).foregroundStyle(DSColor.textPrimary)
-                                .lineLimit(2)
+            if !model.photos.isEmpty {
+                Text("Community Photos").font(DSFont.bodyEmphasis).accessibilityAddTraits(.isHeader)
+                Text("Shared by people who matched this product. Ownership is self-reported.")
+                    .font(DSFont.search).foregroundStyle(DSColor.textMuted)
+                if model.loading { ProgressView("Loading photos…") }
+                if let error = model.error {
+                    Text(error).font(DSFont.search).foregroundStyle(DSColor.destructive)
+                    Button("Try Again") { actionTask = Task { await model.load(productId: productId) } }
+                        .buttonStyle(.ds(.text))
+
+                }
+                if let feedback = model.feedback {
+                    Text(feedback).font(DSFont.search).foregroundStyle(DSColor.textMuted)
+                }
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: DSSpacing.md) {
+                    ForEach(model.photos) { photo in
+                        Button { selected = photo } label: {
+                            VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                                CommunityPhotoImage(photo: photo, service: model.service)
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .clipShape(RoundedRectangle(cornerRadius: DSRadius.md))
+                                Text(credit(photo)).font(DSFont.search).foregroundStyle(DSColor.textPrimary)
+                                    .lineLimit(2)
+                            }
                         }
+                        .buttonStyle(.dsPress)
+                        .accessibilityIdentifier("product.communityPhoto.\(photo.id)")
                     }
-                    .buttonStyle(.dsPress)
-                    .accessibilityIdentifier("product.communityPhoto.\(photo.id)")
                 }
             }
         }

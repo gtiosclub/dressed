@@ -72,6 +72,7 @@ struct CatalogProductImage: View {
     /// Longest side to decode, in pixels; tiles need far less than the full cutout.
     var maxPixel = 600
     @State private var image: UIImage?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -92,13 +93,17 @@ struct CatalogProductImage: View {
         image = nil
         guard let url = product.displayImageURL else { return }
         if url.isFileURL {
-            if let cached = CatalogCutoutCache.cached(url, maxPixel: maxPixel) { image = cached; return }
+            if let cached = CatalogCutoutCache.cached(url, maxPixel: maxPixel) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { image = cached }
+                return
+            }
             let loaded = await CatalogCutoutCache.load(url, maxPixel: maxPixel)
-            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { image = loaded }
         } else if let (data, response) = try? await URLSession.shared.data(from: url),
                   (response as? HTTPURLResponse)?.statusCode == 200,
                   !Task.isCancelled, let loaded = UIImage(data: data) {
-            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { image = loaded }
         }
     }
 }

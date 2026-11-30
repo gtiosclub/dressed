@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The signed-in user's own profile, available from the rightmost Profile tab.
+/// The signed-in user's own profile, opened from the profile photo in the Discovery header.
 /// No Figma frame exists yet; it is composed from design-system parts and follows
 /// `PublicProfileView` for the post grid.
 struct MyProfileView: View {
@@ -15,9 +15,11 @@ struct MyProfileView: View {
     var userProfiles: UserProfileStore? = nil
     var follows: FollowViewModel? = nil
     var onDeletePost: ((Post) async throws -> Void)? = nil
+    var onCreatePost: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
-    @State private var confirmingSignOut = false
+    @State private var showsSettings = false
+    @State private var editAfterSettings = false
     @State private var isEditingProfile = false
     @State private var selectedPost: Post?
 
@@ -25,36 +27,44 @@ struct MyProfileView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Group {
+            HStack(spacing: DSSpacing.sm) {
                 if showsBackButton {
-                    DSBackHeader(title: "Profile") { (onBack ?? { dismiss() })() }
-                } else {
-                    Text("Profile")
+                    Button { (onBack ?? { dismiss() })() } label: {
+                        DSIcon("TablerChevronLeft", size: 24).frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back")
+                }
+                resolvedIdentity { displayName, username, _ in
+                    Text(username.map { "@\($0)" } ?? displayName)
                         .font(DSFont.navTitle)
+                        .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                Menu {
+                    if let onCreatePost {
+                        Button("Create Outfit Post", action: onCreatePost)
+                    }
+                    Button("Settings") { showsSettings = true }
+                        .accessibilityIdentifier("profile.settings")
+                } label: {
+                    DSIcon("TablerDots", size: 24)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Profile menu")
+                .accessibilityIdentifier("profile.menu")
             }
-                .padding(.horizontal, DSSpacing.lg)
-                .padding(.top, DSSpacing.sm)
-                .padding(.bottom, DSSpacing.md)
+            .padding(.horizontal, DSSpacing.lg)
+            .padding(.top, DSSpacing.sm)
+            .padding(.bottom, DSSpacing.md)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: DSSpacing.lg) {
                     headerSection
 
-                    statsSection
-
                     postsSection
 
-                    Button(role: .destructive) {
-                        confirmingSignOut = true
-                    } label: {
-                        Text("Sign Out").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.ds(.secondary))
-                    .padding(.horizontal, DSSpacing.lg)
-                    .padding(.top, DSSpacing.sm)
-                    .accessibilityIdentifier("profile.signOut")
                 }
                 .padding(.top, DSSpacing.sm)
                 .padding(.bottom, DSSpacing.lg)
@@ -65,9 +75,22 @@ struct MyProfileView: View {
         .foregroundStyle(DSColor.textPrimary)
         .toolbar(.hidden, for: .navigationBar)
         .task { await loadAll() }
-        .confirmationDialog("Sign out of Dressed?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
-            Button("Sign Out", role: .destructive, action: onSignOut)
-            Button("Cancel", role: .cancel) {}
+        .sheet(isPresented: $showsSettings, onDismiss: {
+            if editAfterSettings {
+                editAfterSettings = false
+                isEditingProfile = true
+            }
+        }) {
+            ProfileSettingsView(
+                onEditProfile: {
+                    editAfterSettings = true
+                    showsSettings = false
+                },
+                onSignOut: {
+                    showsSettings = false
+                    onSignOut()
+                }
+            )
         }
         .sheet(isPresented: $isEditingProfile) {
             if let userProfiles, let ownerId {
@@ -114,43 +137,45 @@ struct MyProfileView: View {
     // MARK: - Header
 
     private var headerSection: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: DSSpacing.md) {
-                identityHeader
-                profileActions.fixedSize()
+        VStack(alignment: .leading, spacing: DSSpacing.md) {
+            resolvedIdentity { displayName, _, avatarPath in
+                HStack(alignment: .center, spacing: DSSpacing.md) {
+                    ProfilePhotoView(path: avatarPath, name: displayName, size: 76)
+                    VStack(alignment: .leading, spacing: DSSpacing.sm) {
+                        HStack(alignment: .firstTextBaseline, spacing: DSSpacing.sm) {
+                            Text(displayName)
+                                .font(DSFont.bodyEmphasis)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            pointsBadge
+                        }
+                        statsSection
+                    }
+                }
             }
-            VStack(alignment: .leading, spacing: DSSpacing.md) {
-                identityHeader
-                profileActions
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(spacing: DSSpacing.md) {
+                Label(closetSummary, tabler: "TablerHanger2", size: 18)
+                    .font(DSFont.search)
+                    .foregroundStyle(DSColor.textMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if userProfiles != nil, ownerId != nil {
+                    DSCircleButton(content: .icon("TablerPencil"), accessibilityLabel: "Edit Profile") {
+                        isEditingProfile = true
+                    }
+                    .accessibilityIdentifier("profile.editProfile")
+                }
             }
         }
         .padding(.horizontal, DSSpacing.lg)
         .accessibilityIdentifier("profile.header")
     }
 
-    private var profileActions: some View {
-        HStack(spacing: DSSpacing.sm) {
-            pointsBadge
-            if userProfiles != nil, ownerId != nil {
-                DSCircleButton(content: .icon("TablerPencil"), accessibilityLabel: "Edit Profile") {
-                    isEditingProfile = true
-                }
-                .accessibilityIdentifier("profile.editProfile")
-            }
-        }
-    }
-
-    @ViewBuilder private var identityHeader: some View {
+    @ViewBuilder private func resolvedIdentity<Content: View>(
+        @ViewBuilder content: @escaping (String, String?, String?) -> Content
+    ) -> some View {
         if let userProfiles, let ownerId {
-            ObservedProfileHeader(
-                userProfiles: userProfiles,
-                ownerId: ownerId,
-                fallbackName: name,
-                detail: closetSummary
-            )
+            ObservedProfileIdentity(userProfiles: userProfiles, ownerId: ownerId, fallbackName: name, content: content)
         } else {
-            ProfileHeader(name: name ?? "Your profile", detail: closetSummary)
+            content(name ?? "Your profile", nil, nil)
         }
     }
 
@@ -182,7 +207,8 @@ struct MyProfileView: View {
             ProfileStatsRow(
                 postCount: model.postCount,
                 followerCount: nil,
-                followingCount: nil
+                followingCount: nil,
+                compact: true
             )
         }
     }
@@ -190,10 +216,17 @@ struct MyProfileView: View {
     // MARK: - Posts
 
     @ViewBuilder private var postsSection: some View {
-        Text("Posts")
-            .font(DSFont.bodyEmphasis)
-            .padding(.horizontal, DSSpacing.lg)
-            .accessibilityAddTraits(.isHeader)
+        HStack(spacing: DSSpacing.xs) {
+            DSIcon("TablerLayoutGrid", size: 20)
+            Text("Posts").font(DSFont.bodyEmphasis)
+        }
+        .foregroundStyle(DSColor.textPrimary)
+        .padding(.vertical, DSSpacing.sm)
+        .padding(.horizontal, DSSpacing.lg)
+        .overlay(alignment: .bottom) { DSColor.brand.frame(height: 2) }
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .bottom) { DSColor.divider.frame(height: 0.5) }
+        .accessibilityAddTraits(.isHeader)
 
         switch model.posts {
         case .loading:
@@ -208,9 +241,15 @@ struct MyProfileView: View {
             }
             .accessibilityIdentifier("profile.posts.error")
         case .loaded(let posts) where posts.isEmpty:
-            status(icon: "TablerPhoto", title: "No posts yet",
-                   detail: "Outfits you post to Discovery appear here.") { EmptyView() }
-                .accessibilityIdentifier("profile.posts.empty")
+            status(icon: "TablerPhoto", title: "Share your first outfit",
+                   detail: "Share an outfit you love. Your posts will appear here and in Discovery.") {
+                if let onCreatePost {
+                    Button("Create First Outfit Post", action: onCreatePost)
+                        .buttonStyle(.ds(.primary))
+                        .accessibilityIdentifier("profile.createFirstPost")
+                }
+            }
+            .accessibilityIdentifier("profile.posts.empty")
         case .loaded(let posts):
             LazyVGrid(columns: columns, spacing: DSSpacing.xxs) {
                 ForEach(posts) { post in
@@ -250,27 +289,18 @@ struct MyProfileView: View {
     }
 }
 
-private struct ObservedProfileHeader: View {
+private struct ObservedProfileIdentity<Content: View>: View {
     @ObservedObject var userProfiles: UserProfileStore
     let ownerId: String
     let fallbackName: String?
-    let detail: String
+    let content: (String, String?, String?) -> Content
 
     var body: some View {
         let profile = userProfiles.profile(for: ownerId)
-        let resolvedName: String = {
-            if let displayName = profile?.displayName, !displayName.isEmpty {
-                return displayName
-            }
-            return fallbackName ?? "Your profile"
-        }()
-        let resolvedUsername: String? = {
-            if let username = profile?.username, !username.isEmpty {
-                return username
-            }
-            return nil
-        }()
-        ProfileHeader(name: resolvedName, username: resolvedUsername, detail: detail, avatarPath: profile?.avatarPath)
+        let displayName = profile.map { $0.displayName.isEmpty ? fallbackName ?? "Your profile" : $0.displayName }
+            ?? fallbackName ?? "Your profile"
+        let username = profile.flatMap { $0.username.isEmpty ? nil : $0.username }
+        content(displayName, username, profile?.avatarPath)
     }
 }
 
@@ -283,7 +313,8 @@ private struct ObservedFollowStats: View {
         ProfileStatsRow(
             postCount: postCount,
             followerCount: follows.followerCounts[ownerId],
-            followingCount: follows.followingCounts[ownerId]
+            followingCount: follows.followingCounts[ownerId],
+            compact: true
         )
     }
 }
@@ -293,6 +324,7 @@ struct ProfileStatsRow: View {
     let followerCount: Int?
     let followingCount: Int?
     var idPrefix = "profile"
+    var compact = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -300,9 +332,9 @@ struct ProfileStatsRow: View {
             stat(value: followerCount.map(String.init), label: "Followers", id: "followers")
             stat(value: followingCount.map(String.init), label: "Following", id: "following")
         }
-        .padding(.vertical, DSSpacing.md)
-        .overlay(alignment: .top) { Rectangle().fill(DSColor.divider).frame(height: 1) }
-        .overlay(alignment: .bottom) { Rectangle().fill(DSColor.divider).frame(height: 1) }
+        .padding(.vertical, compact ? 0 : DSSpacing.md)
+        .overlay(alignment: .top) { if !compact { DSColor.divider.frame(height: 1) } }
+        .overlay(alignment: .bottom) { if !compact { DSColor.divider.frame(height: 1) } }
     }
 
     private func stat(value: String?, label: String, id: String) -> some View {
@@ -312,8 +344,10 @@ struct ProfileStatsRow: View {
                 .monospacedDigit()
                 .foregroundStyle(value == nil ? DSColor.textPlaceholder : DSColor.textPrimary)
             Text(label)
-                .font(DSFont.search)
+                .font(compact ? DSFont.tab : DSFont.search)
                 .foregroundStyle(DSColor.textMuted)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)

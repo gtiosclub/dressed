@@ -5,8 +5,9 @@ import UIKit
 struct PrototypeImportView: View {
     @ObservedObject var closet: PrototypeClosetStore
     let ownerId: String
-    /// Leaves the camera and returns to the previous tab.
+    /// Leaves the camera and returns to Closet.
     let onClose: () -> Void
+    var isActive: Bool = true
     /// Set while a shared item is deferred; shows a Review Share button over the camera.
     var onReviewShare: (() -> Void)?
     /// Presents the piece review for a queued camera capture or single upload.
@@ -27,6 +28,7 @@ struct PrototypeImportView: View {
     var body: some View {
         CameraCaptureView(
             onClose: onClose,
+            isActive: isActive,
             onUpload: { showsUploadChoices = true },
             onPhoto: { data in
                 startReview(ReviewImage(id: UUID().uuidString, data: data, source: "Camera", isShared: false))
