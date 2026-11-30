@@ -35,12 +35,7 @@ struct MyProfileView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Back")
                 }
-                resolvedIdentity { displayName, username, _ in
-                    Text(username.map { "@\($0)" } ?? displayName)
-                        .font(DSFont.navTitle)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                Spacer()
                 if userProfiles != nil, ownerId != nil {
                     DSCircleButton(content: .icon("TablerPencil"), accessibilityLabel: "Edit Profile") {
                         isEditingProfile = true
