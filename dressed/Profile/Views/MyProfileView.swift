@@ -72,6 +72,7 @@ struct MyProfileView: View {
             .refreshable { await loadAll() }
         }
         .background(DSColor.background)
+        .preferredColorScheme(.light)
         .foregroundStyle(DSColor.textPrimary)
         .toolbar(.hidden, for: .navigationBar)
         .task { await loadAll() }

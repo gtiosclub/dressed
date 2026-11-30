@@ -21,11 +21,6 @@ struct ContentView: View {
                     .id(userId)
             }
         }
-        // The design system currently supplies light-only surfaces. Page-style
-        // TabView leaves its safe areas transparent; give those areas a matching
-        // backing and keep system material/navigation colors in the same theme.
-        .background(DSColor.background.ignoresSafeArea())
-        .preferredColorScheme(.light)
     }
 }
 
@@ -82,6 +77,7 @@ private struct AppTabs: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var selectedTab: Int
+    @State private var tabBeforeCamera = 0
     @State private var isKeyboardVisible = false
     @State private var isCreatingPost = false
     @State private var discoverySection = 0
@@ -141,7 +137,6 @@ private struct AppTabs: View {
         let categories = closet.items.map(\.category)
         let openProfile: (String) -> Void = { authorId in
             if authorId == userId {
-                selectedTab = 1
                 isShowingProfile = true
             } else {
                 selectedAuthorId = authorId
@@ -200,110 +195,9 @@ private struct AppTabs: View {
     }
 
     var body: some View {
-        // The custom floating bar reserves room while scroll content can pass behind its glass.
-        Group {
+        // The system tab bar is hidden; DSTabBar sits below the tabs so their content ends above it.
+        VStack(spacing: 0) {
             TabView(selection: $selectedTab) {
-
-                // MARK: - Camera
-
-                NavigationStack {
-                    PrototypeImportView(
-                        closet: closet,
-                        ownerId: userId,
-                        onClose: { withAnimation(.smooth(duration: 0.3)) { selectedTab = 0 } },
-                        isActive: selectedTab == 2,
-                        onReviewShare: deferredSharedId != nil || deferredSharedLinkId != nil ? {
-                            deferredSharedId = nil
-                            deferredSharedLinkId = nil
-                            presentNextShare()
-                        } : nil,
-                        onReviewImage: { image in
-                            guard pendingSharedImage == nil, pendingSharedLink == nil else { return }
-                            presentedSharedId = image.id
-                            pendingSharedImage = image
-                        }
-                    )
-                }
-                .toolbar(.hidden, for: .tabBar)
-                .tag(2)
-
-                // MARK: - Discovery
-
-                NavigationStack {
-                    VStack(spacing: 0) {
-                        DiscoveryHeader(
-                            section: $discoverySection,
-                            profileInitial: profileInitial(userProfiles.profile(for: userId)?.displayName ?? session.accountName),
-                            profilePhotoPath: userProfiles.profile(for: userId)?.avatarPath,
-                            onProfile: { isShowingProfile = true },
-                            onCreatePost: {
-                                discoverySection = 1
-                                isCreatingPost = true
-                            }
-                        )
-
-                        ootdFeed
-                    }
-                    .toolbar(.hidden, for: .navigationBar)
-                    // Hide on the navigation content too, so the system bar cannot intercept feed taps.
-                    .toolbar(.hidden, for: .tabBar)
-                    .navigationDestination(item: $discoverySearchQuery) { query in
-                        DiscoveryIdeasView(initialQuery: query)
-                    }
-                    .navigationDestination(isPresented: $isShowingProfile) {
-                    MyProfileView(
-                        name: session.accountName,
-                        pieceCount: closet.items.count,
-                        outfitCount: outfits.outfits.count,
-                        model: profile,
-                        onSignOut: signOut,
-                        showsBackButton: true,
-                        ownerId: userId,
-                        userProfiles: userProfiles,
-                        follows: follows,
-                        onDeletePost: { post in
-                            try await DiscoveryPostSource.current.deletePost(id: post.id)
-                            deletedPostIds.insert(post.id)
-                        },
-                        onCreatePost: {
-                            isShowingProfile = false
-                            discoverySection = 1
-                            selectedTab = 1
-                            isCreatingPost = true
-                        }
-                    )
-                    }
-                    .navigationDestination(item: $selectedAuthorId) { authorId in
-                        AuthorProfileView(
-                            authorId: authorId,
-                            currentUserId: userId,
-                            userProfiles: userProfiles,
-                            follows: follows,
-                            moderation: moderation
-                        )
-                    }
-                }
-                .toolbar(.hidden, for: .tabBar)
-                .safeAreaPadding(.bottom, DSTabBar<Int>.layoutHeight)
-                .tag(1)
-
-                // MARK: - Avatar
-
-                NavigationStack {
-                    ProfileView(
-                        username: userId,
-                        items: closet.items,
-                        model: studio,
-                        closet: closet,
-                        outfits: outfits,
-                        onSignOut: signOut,
-                        image: { photo(for: $0) },
-                        uiImage: { closet.image(for: $0) }
-                    )
-                }
-                .toolbar(.hidden, for: .tabBar)
-                .safeAreaPadding(.bottom, DSTabBar<Int>.layoutHeight)
-                .tag(3)
 
                 // MARK: - My Closet
 
@@ -330,29 +224,116 @@ private struct AppTabs: View {
                     )
                 }
                 .toolbar(.hidden, for: .tabBar)
-                .safeAreaPadding(.bottom, DSTabBar<Int>.layoutHeight)
                 .tag(0)
 
+                // MARK: - Discovery
 
-            }
-            .tabViewStyle(.page(indexDisplayMode: .never))
-            .ignoresSafeArea(.container, edges: .vertical)
-            .overlay(alignment: .bottom) {
-                // Hidden while typing, like the system tab bar.
-                // Camera is full screen. Each other page reserves its own bar space,
-                // so switching to Camera does not resize the entire pager.
-                if !isKeyboardVisible && selectedTab != 2 {
-                    DSTabBar(
-                        items: [
-                            .init(tag: 2, title: "Camera", icon: "TablerCamera", accessibilityIdentifier: "tab.camera"),
-                            .init(tag: 1, title: "Discovery", icon: "TablerCompass", accessibilityIdentifier: "tab.discovery"),
-                            .init(tag: 3, title: "Avatar", icon: "TablerUser", accessibilityIdentifier: "tab.avatar"),
-                            .init(tag: 0, title: "Closet", icon: "TablerHanger2", accessibilityIdentifier: "tab.closet")
+                NavigationStack {
+                    VStack(spacing: 0) {
+                        DiscoveryHeader(
+                            section: $discoverySection,
+                            profileInitial: profileInitial(userProfiles.profile(for: userId)?.displayName ?? session.accountName),
+                            profilePhotoPath: userProfiles.profile(for: userId)?.avatarPath,
+                            onProfile: { isShowingProfile = true },
+                            onCreatePost: {
+                                discoverySection = 1
+                                isCreatingPost = true
+                            }
+                        )
 
-                        ],
-                        selection: $selectedTab
+                        ootdFeed
+                    }
+                    .toolbar(.hidden, for: .navigationBar)
+                    // Hide on the navigation content too, so the system bar cannot intercept feed taps.
+                    .toolbar(.hidden, for: .tabBar)
+                    .navigationDestination(item: $discoverySearchQuery) { query in
+                        DiscoveryIdeasView(initialQuery: query)
+                    }
+                    .navigationDestination(isPresented: $isShowingProfile) {
+                        MyProfileView(
+                            name: session.accountName,
+                            pieceCount: closet.items.count,
+                            outfitCount: outfits.outfits.count,
+                            model: profile,
+                            onSignOut: signOut,
+                            ownerId: userId,
+                            userProfiles: userProfiles,
+                            follows: follows,
+                            onDeletePost: { post in
+                                try await DiscoveryPostSource.current.deletePost(id: post.id)
+                                deletedPostIds.insert(post.id)
+                            },
+                            onCreatePost: {
+                                isShowingProfile = false
+                                discoverySection = 1
+                                isCreatingPost = true
+                            }
+                        )
+                    }
+                    .navigationDestination(item: $selectedAuthorId) { authorId in
+                        AuthorProfileView(
+                            authorId: authorId,
+                            currentUserId: userId,
+                            userProfiles: userProfiles,
+                            follows: follows,
+                            moderation: moderation
+                        )
+                    }
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(1)
+
+                // MARK: - Camera
+
+                NavigationStack {
+                    PrototypeImportView(
+                        closet: closet,
+                        ownerId: userId,
+                        onClose: { selectedTab = tabBeforeCamera },
+                        onReviewShare: deferredSharedId != nil || deferredSharedLinkId != nil ? {
+                            deferredSharedId = nil
+                            deferredSharedLinkId = nil
+                            presentNextShare()
+                        } : nil,
+                        onReviewImage: { image in
+                            guard pendingSharedImage == nil, pendingSharedLink == nil else { return }
+                            presentedSharedId = image.id
+                            pendingSharedImage = image
+                        }
                     )
                 }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(2)
+
+                // MARK: - Avatar
+
+                NavigationStack {
+                    ProfileView(
+                        username: userId,
+                        items: closet.items,
+                        model: studio,
+                        closet: closet,
+                        outfits: outfits,
+                        onSignOut: signOut,
+                        image: { photo(for: $0) },
+                        uiImage: { closet.image(for: $0) }
+                    )
+                }
+                .toolbar(.hidden, for: .tabBar)
+                .tag(3)
+            }
+            // Hidden while typing, like the system tab bar.
+            // The camera is full screen: its close button returns to the previous tab.
+            if !isKeyboardVisible && selectedTab != 2 {
+                DSTabBar(
+                    items: [
+                        .init(tag: 0, title: "Closet", icon: "TablerHanger2", accessibilityIdentifier: "tab.closet"),
+                        .init(tag: 1, title: "Discovery", icon: "TablerCompass", accessibilityIdentifier: "tab.discovery"),
+                        .init(tag: 3, title: "Avatar", icon: "TablerUser", accessibilityIdentifier: "tab.avatar"),
+                        .init(tag: 2, title: "Camera", icon: "TablerCamera", accessibilityIdentifier: "tab.camera")
+                    ],
+                    selection: $selectedTab
+                )
             }
         }
         .overlay {
@@ -396,6 +377,9 @@ private struct AppTabs: View {
             await userProfiles.ensureOwnProfile(userId: userId, accountName: session.accountName)
             await follows.loadFollowing()
             await moderation.loadBlockedUsers()
+        }
+        .onChange(of: selectedTab) { old, new in
+            if new == 2 && old != 2 { tabBeforeCamera = old }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
             isKeyboardVisible = true

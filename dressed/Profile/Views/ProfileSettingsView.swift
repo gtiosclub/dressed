@@ -30,10 +30,10 @@ struct ProfileSettingsView: View {
                     }
 
                     settingsSection("App") {
-                        informationRow("Appearance", value: "Light")
+                        informationRow("Profile Appearance", value: "Light")
                         Divider().overlay(DSColor.divider)
                             .padding(.horizontal, DSSpacing.lg)
-                        informationRow("Orientation", value: "Portrait")
+                        informationRow("Orientation", value: "Automatic")
                     }
 
                     settingsSection("About") {
@@ -56,6 +56,7 @@ struct ProfileSettingsView: View {
                 .padding(DSSpacing.lg)
             }
             .background(DSColor.background)
+            .preferredColorScheme(.light)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

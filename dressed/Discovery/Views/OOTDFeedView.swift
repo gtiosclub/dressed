@@ -636,9 +636,6 @@ struct PostArtwork: View {
     let post: Post
     var cornerRadius: CGFloat = DSRadius.lg
     @StateObject private var model = PublishedPostImageModel()
-    @State private var finishedMediaKey: String?
-    private var mediaKey: String { post.id + "|" + post.mediaPath }
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.postArtworkUnavailable) private var onUnavailable
 
     var body: some View {
@@ -651,11 +648,11 @@ struct PostArtwork: View {
                         .scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
-                        .transition(.opacity)
-                } else if model.isLoading || finishedMediaKey != mediaKey {
-                    // Keep the photo-sized neutral surface quiet while media arrives.
-                    // UIKit progress indicators cannot render in the Friends rail shader.
-                    Color.clear
+                } else if model.isLoading {
+                    // Plain text: the Friends rail's shader cannot draw the UIKit-backed `ProgressView`.
+                    Text("Loading outfit…")
+                        .font(DSFont.search)
+                        .foregroundStyle(DSColor.textMuted)
                 } else {
                     VStack(spacing: DSSpacing.sm) {
                         DSIcon("TablerPhoto", size: 24)
@@ -664,17 +661,13 @@ struct PostArtwork: View {
                     .foregroundStyle(DSColor.textMuted)
                 }
             }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: model.image != nil)
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.image != nil ? "Outfit photo" : (model.isLoading || finishedMediaKey != mediaKey ? "Loading outfit photo" : "Post image unavailable"))
-        .task(id: mediaKey) {
-            finishedMediaKey = nil
+        .accessibilityLabel(model.image == nil ? "Post image unavailable" : "Outfit photo")
+        .task(id: post.id + "|" + post.mediaPath) {
             await model.load(post)
-            guard !Task.isCancelled else { return }
-            finishedMediaKey = mediaKey
-            if model.image == nil { onUnavailable?(post.id) }
+            if !Task.isCancelled, model.image == nil { onUnavailable?(post.id) }
         }
     }
 }

@@ -15,8 +15,6 @@ private final class FeedExposureTracker {
 struct InfiniteDiscoveryFeed<Artwork: View>: View {
     @StateObject private var model: ChronologicalFeedModel
     @Binding private var section: Int
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var initialArrivalWindowExpired = false
     @State private var nearBottom = false
     @State private var frontFriendPostID: String?
     @State private var pageTask: Task<Void, Never>?
@@ -211,14 +209,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         .navigationTitle("Discovery")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadInitial() }
-        .task {
-            if case .idle = catalog.state { catalog.search(query: "", category: nil) }
-            // Coalesce the independently arriving catalog and posts, but never hold
-            // usable content hostage to a slow or failed source.
-            guard !initialArrivalWindowExpired else { return }
-            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
-            initialArrivalWindowExpired = true
-        }
+        .task { catalog.search(query: "", category: nil) }
         .task(id: loadedAuthorIds) {
             await userProfiles.loadIfNeeded(userIds: loadedAuthorIds)
         }
@@ -230,7 +221,8 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         }
         .overlay(alignment: .bottom) {
             if section == 0 {
-                DSFloatingSearchButton(title: "Search Styles", identifier: "discovery.searchButton") { isSearching = true }
+                DSFloatingSearchButton(title: "Search Styles") { isSearching = true }
+                    .accessibilityIdentifier("discovery.searchButton")
                     .padding(.horizontal, DSSpacing.lg)
                     .padding(.bottom, DSSpacing.sm)
             }
@@ -319,61 +311,31 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         }
     }
 
-    private var catalogHasSettled: Bool {
-        switch catalog.state {
-        case .loaded, .failed: true
-        case .idle, .loading: false
-        }
-    }
-
-    private var showsInitialPlaceholders: Bool {
-        let postsHaveSettled = model.hasLoaded || model.errorMessage != nil
-        if !initialArrivalWindowExpired && !(postsHaveSettled && catalogHasSettled) { return true }
-        return forYouEntries.isEmpty && !(postsHaveSettled && catalogHasSettled)
-    }
-
-    private var arrivalAnimation: Animation? {
-        reduceMotion ? nil : .easeOut(duration: 0.25)
-    }
-
     private var forYouGrid: some View {
         ScrollView {
             LazyVStack(spacing: DSSpacing.lg) {
                 LazyVGrid(columns: columns, spacing: DSSpacing.md) {
-                    if showsInitialPlaceholders {
-                        ForEach(0..<6, id: \.self) { _ in
-                            DSTile(style: .photo) { Color.clear }
-                                .accessibilityHidden(true)
-                        }
-                    } else {
-                        ForEach(forYouEntries) { entry in
-                            Group {
-                                switch entry {
-                                case .post(let post):
-                                    Button { selectedPost = post } label: {
-                                        // Fixed square first, photo filling it, so every tile is the same size
-                                        // whatever the photo's own proportions.
-                                        Color.clear
-                                            .aspectRatio(1, contentMode: .fit)
-                                            .overlay { artwork(post) }
-                                            .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous))
-                                    }
-                                    .buttonStyle(.dsPress(0.98))
-                                    .accessibilityLabel("\(post.caption), by \(userProfiles.displayName(for: post.authorId))")
-                                    .accessibilityIdentifier("infinite.post.\(post.id)")
-                                    .onAppear { exposureTracker.record(post: post) }
-                                case .product(let product):
-                                    DiscoveryRetailPhotoTile(product: product)
-                                }
+                    ForEach(forYouEntries) { entry in
+                        switch entry {
+                        case .post(let post):
+                            Button { selectedPost = post } label: {
+                                // Fixed square first, photo filling it, so every tile is the same size
+                                // whatever the photo's own proportions.
+                                Color.clear
+                                    .aspectRatio(1, contentMode: .fit)
+                                    .overlay { artwork(post) }
+                                    .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous))
                             }
-                            .transition(.opacity)
+                            .buttonStyle(.dsPress(0.98))
+                            .accessibilityLabel("\(post.caption), by \(userProfiles.displayName(for: post.authorId))")
+                            .accessibilityIdentifier("infinite.post.\(post.id)")
+                            .onAppear { exposureTracker.record(post: post) }
+                        case .product(let product):
+                            DiscoveryRetailPhotoTile(product: product)
                         }
                     }
                 }
-                .animation(arrivalAnimation, value: showsInitialPlaceholders)
-                .animation(arrivalAnimation, value: forYouEntries.map(\.id))
-                .accessibilityLabel(showsInitialPlaceholders ? "Loading discovery" : "")
-                if !showsInitialPlaceholders || model.errorMessage != nil { footer }
+                footer
             }
             .padding(.horizontal, DSSpacing.lg)
             .padding(.top, DSSpacing.md)

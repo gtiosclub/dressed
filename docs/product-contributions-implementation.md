@@ -1,3 +1,5 @@
+> **Current scope — November 30:** retain custom product upload, profile-photo upload, the redesigned profile and Settings. Navigation, tab order/bar/container, Camera UI, Avatar gestures and Discovery feed UI are restored to `main`; Profile opens from Discovery. Earlier navigation experiments remain only in the preserved `codex/product-contributions` history. The narrower implementation is on `codex/profile-contributions-original-ui`.
+
 # Product contributions branch
 
 This branch now includes a native reviewed contribution flow, a Firebase Firestore/Storage API, profile-photo upload and a reviewer web dashboard. Cloud deployment has not been performed. The local Python implementation remains a reference/test backend. See [cloud rollout and verification](product-contributions-cloud.md) for the current architecture and operational prerequisites. Learned visual embeddings and automatic image generation are not implemented.
