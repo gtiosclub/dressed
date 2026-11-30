@@ -61,6 +61,7 @@ final class TryOnEditorModel {
             }
             self.reconcileOutfitCompositeIfNeeded()
         }
+        applyLibrarySnapshot(TryOnLibrary.localSnapshot(ownerId: self.ownerId))
     }
 
     var closetOwnerId: String { ownerId }
@@ -142,23 +143,36 @@ final class TryOnEditorModel {
     }
 
     func reload() async {
-        await TryOnCloudSync.restoreLocalAvatarIfNeeded(ownerId: ownerId)
-        let snapshot = await library.snapshot()
-        root = snapshot.root
-        avatar = snapshot.avatar
-        garments = snapshot.garments
-        outfits = snapshot.outfits
-        draft = snapshot.draft
+        applyLibrarySnapshot(await library.snapshot())
         meshes = [:]
         for garment in garments {
             if let path = garment.meshPath, let mesh = await library.loadMesh(relative: path) {
                 meshes[path] = mesh
             }
         }
+        textureEpoch += 1
+        let restored = await TryOnCloudSync.restoreLocalAvatarIfNeeded(ownerId: ownerId)
+        if restored {
+            applyLibrarySnapshot(await library.snapshot())
+            meshes = [:]
+            for garment in garments {
+                if let path = garment.meshPath, let mesh = await library.loadMesh(relative: path) {
+                    meshes[path] = mesh
+                }
+            }
+            textureEpoch += 1
+        }
+    }
+
+    private func applyLibrarySnapshot(_ snapshot: TryOnLibrarySnapshot) {
+        root = snapshot.root
+        avatar = snapshot.avatar
+        garments = snapshot.garments
+        outfits = snapshot.outfits
+        draft = snapshot.draft
         if draft?.avatarID != avatar?.id { draft = nil }
         ensureDraft()
         reconcileOutfitCompositeIfNeeded()
-        textureEpoch += 1
     }
 
     /// Loads any saved avatar, then generates the canonical one when this closet has none yet.

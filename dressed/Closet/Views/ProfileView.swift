@@ -231,18 +231,21 @@ struct ProfileView: View {
         } message: {
             Text(model.lookSaveError ?? "Please try again.")
         }
+        .onAppear {
+            model.restoreWornIfEmpty(
+                from: items,
+                tryOnDraftWorn: tryOn.studioWornItems(from: items)
+            )
+            syncFits()
+        }
         .task {
             GarmentBodyPartCoordinator.shared(for: username).attach(tryOn: tryOn)
-            // The avatar comes from the owner's photo (onboarding or the change-photo button), not the neutral figure.
-            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2OncePerSession(
-                ownerId: username,
-                reason: "avatar-profile"
-            )
             await tryOn.reload()
             model.restoreWornIfEmpty(
                 from: items,
                 tryOnDraftWorn: tryOn.studioWornItems(from: items)
             )
+            syncFits()
             let photos = Dictionary(
                 uniqueKeysWithValues: items.compactMap { item -> (String, UIImage)? in
                     guard let photo = uiImage?(item) else { return nil }
@@ -250,7 +253,14 @@ struct ProfileView: View {
                 }
             )
             GarmentBodyPartCoordinator.shared(for: username).backfill(items: items, photos: photos)
-            syncFits()
+            let hydrated = await AlignedOutfitCloudCache.reinstallHydrateFromL2OncePerSession(
+                ownerId: username,
+                reason: "avatar-profile"
+            )
+            if hydrated > 0 {
+                await tryOn.reload()
+                syncFits()
+            }
         }
         .onChange(of: wornSignature) { _, _ in
             syncFits()
