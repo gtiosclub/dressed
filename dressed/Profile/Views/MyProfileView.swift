@@ -42,19 +42,10 @@ struct MyProfileView: View {
                     }
                     .accessibilityIdentifier("profile.editProfile")
                 }
-                Menu {
-                    if let onCreatePost {
-                        Button("Create Outfit Post", action: onCreatePost)
-                    }
-                    Button("Settings") { showsSettings = true }
-                        .accessibilityIdentifier("profile.settings")
-                } label: {
-                    DSIcon("TablerDots", size: 24)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                DSCircleButton(content: .icon("TablerSettings"), accessibilityLabel: "Settings") {
+                    showsSettings = true
                 }
-                .accessibilityLabel("Profile menu")
-                .accessibilityIdentifier("profile.menu")
+                .accessibilityIdentifier("profile.settings")
             }
             .padding(.horizontal, DSSpacing.lg)
             .padding(.top, DSSpacing.sm)
@@ -255,16 +246,18 @@ struct MyProfileView: View {
         icon: String, title: String, detail: String,
         @ViewBuilder action: () -> Action
     ) -> some View {
-        VStack(spacing: DSSpacing.sm) {
+        VStack(spacing: DSSpacing.lg) {
             DSIcon(icon, size: 48).foregroundStyle(DSColor.iconMuted)
-            Text(title).font(DSFont.bodyEmphasis)
-            Text(detail).font(DSFont.body).foregroundStyle(DSColor.textMuted)
-            action().padding(.top, DSSpacing.xs)
+            VStack(spacing: DSSpacing.sm) {
+                Text(title).font(DSFont.bodyEmphasis)
+                Text(detail).font(DSFont.body).foregroundStyle(DSColor.textMuted)
+            }
+            action()
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, DSSpacing.lg)
-        .padding(.vertical, DSSpacing.lg)
+        .padding(.horizontal, DSSpacing.lg * 2)
+        .padding(.vertical, DSSpacing.lg * 2)
     }
 }
 
