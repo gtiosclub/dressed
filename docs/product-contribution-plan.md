@@ -2,6 +2,8 @@
 
 Status: user-approved direction; initial implementation on `codex/product-contributions`. See [implementation and verification](product-contributions-implementation.md) for what is built and what remains deferred. Prepared November 29, 2026. “User-submitted project” is interpreted as a product.
 
+For the consolidated screen-by-screen experience and latest navigation direction, see the [custom product upload user plan](custom-product-upload-user-plan.md).
+
 ## Key architecture points
 
 - One shared product can have many contributors, photos, variants and retailer offers. Keep the private six-field ClothingItem unchanged.
