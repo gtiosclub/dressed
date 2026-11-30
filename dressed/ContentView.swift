@@ -194,8 +194,8 @@ private struct AppTabs: View {
     }
 
     var body: some View {
-        // The system tab bar is hidden; DSTabBar sits below the tabs so their content ends above it.
-        VStack(spacing: 0) {
+        // The custom floating bar reserves room while scroll content can pass behind its glass.
+        Group {
             TabView(selection: $selectedTab) {
 
                 // MARK: - My Closet
@@ -322,24 +322,26 @@ private struct AppTabs: View {
                 .toolbar(.hidden, for: .tabBar)
                 .tag(4)
             }
-            // Hidden while typing, like the system tab bar.
-            // The camera is full screen: its close button returns to the previous tab.
-            if !isKeyboardVisible && selectedTab != 2 {
-                DSTabBar(
-                    items: [
-                        .init(tag: 0, title: "Closet", icon: "TablerHanger2", accessibilityIdentifier: "tab.closet"),
-                        .init(tag: 1, title: "Discovery", icon: "TablerCompass", accessibilityIdentifier: "tab.discovery"),
-                        .init(tag: 3, title: "Avatar", icon: "TablerUser", accessibilityIdentifier: "tab.avatar"),
-                        .init(tag: 2, title: "Camera", icon: "TablerCamera", accessibilityIdentifier: "tab.camera"),
-                        .init(
-                            tag: 4, title: "Profile", icon: "TablerUser",
-                            accessibilityIdentifier: "tab.profile",
-                            avatarPath: userProfiles.profile(for: userId)?.avatarPath,
-                            avatarName: userProfiles.profile(for: userId)?.displayName ?? session.accountName ?? "You"
-                        )
-                    ],
-                    selection: $selectedTab
-                )
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Hidden while typing, like the system tab bar.
+                // The camera is full screen: its close button returns to the previous tab.
+                if !isKeyboardVisible && selectedTab != 2 {
+                    DSTabBar(
+                        items: [
+                            .init(tag: 0, title: "Closet", icon: "TablerHanger2", accessibilityIdentifier: "tab.closet"),
+                            .init(tag: 1, title: "Discovery", icon: "TablerCompass", accessibilityIdentifier: "tab.discovery"),
+                            .init(tag: 3, title: "Avatar", icon: "TablerUser", accessibilityIdentifier: "tab.avatar"),
+                            .init(tag: 2, title: "Camera", icon: "TablerCamera", accessibilityIdentifier: "tab.camera"),
+                            .init(
+                                tag: 4, title: "Profile", icon: "TablerUser",
+                                accessibilityIdentifier: "tab.profile",
+                                avatarPath: userProfiles.profile(for: userId)?.avatarPath,
+                                avatarName: userProfiles.profile(for: userId)?.displayName ?? session.accountName ?? "You"
+                            )
+                        ],
+                        selection: $selectedTab
+                    )
+                }
             }
         }
         .overlay {
