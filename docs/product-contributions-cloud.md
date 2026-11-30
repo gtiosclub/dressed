@@ -1,6 +1,6 @@
 # Reviewed uploads: cloud rollout and verification
 
-The contribution branch implements Firebase-backed product submissions, profile-photo upload, a private reviewer dashboard and an opt-in product-detail community gallery. These are reviewable code changes; production resources, reviewer claims and the phone's API endpoint have not been changed by this implementation. The existing local Python service remains a development/reference implementation.
+The contribution branch implements Firebase-backed product submissions, profile-photo upload, a private reviewer dashboard and an opt-in product-detail community gallery. The November 30 rollout deployed the contribution services and connected phone build; reviewer access and real-account acceptance remain pending (see deployment record below). The existing local Python service remains a development/reference implementation.
 
 ## Boundaries
 
@@ -25,14 +25,17 @@ Use the existing `out-fitted` project, not a new project. Confirm the live budge
 6. Grant a designated reviewer's existing Firebase Auth UID the `catalogReviewer` custom claim. The dashboard uses normal Firebase email/password sign-in and server enforcement. A reviewer cannot approve their own submission; use separate submitter/reviewer development accounts for acceptance tests.
 7. Set `CONTRIBUTION_API_BASE_URL` to `https://out-fitted-review.web.app/api` in the intended iOS build configuration (adjust if a different site was chosen), then build/install the app. The Hosting `/api` prefix is intentional.
 
-Commands below are rollout instructions, not actions already performed:
+The staging helper packages only the contribution exports. This avoids Firebase inspecting the unrelated outfit-generation secret during source analysis, even with `--only`. Node 22 is required; Node 20 deployment is retired. The helper prints a temporary config path and does not deploy anything itself.
+
+Deployment commands:
 
 ```sh
 # Inspect first; create only the new review site after confirming its name/target.
 npx firebase hosting:sites:list --project out-fitted
 npx firebase hosting:sites:create out-fitted-review --project out-fitted
 
-npx firebase deploy --project out-fitted \
+deploy_config="$(python3 scripts/stage-contribution-deploy.py)"
+npx firebase deploy --config "$deploy_config" --project out-fitted \
   --only functions:contributionApi,functions:cleanupAbandonedContributionUploads,firestore:rules,firestore:indexes,storage,hosting:catalog-review
 
 # Uses Application Default Credentials kept outside the repository.
@@ -45,6 +48,8 @@ node backend/functions/seed-reviewed-catalog.mjs \
 node backend/functions/manage-reviewer.mjs --project out-fitted --uid REVIEWER_UID --grant
 # Repeat with --apply after verifying the UID. Use --revoke to remove the claim.
 ```
+
+For catalog seeding only, add `--gcloud` when the operator is already signed in through gcloud but has no Application Default Credentials. The script obtains a short-lived token in memory and refreshes it through the existing login; it does not write tokens, create keys, change IAM, or configure ADC. Run the same dry run first, then add `--apply`.
 
 Sign in again after changing custom claims. The admin web config contains only the existing public Firebase client API key, not a private server credential. Check its API/application restrictions allow the intended web Auth flow. Tokens stay in memory, not URLs or browser local storage. The production Hosting config excludes the fixture server.
 
@@ -73,3 +78,13 @@ The Cloud Storage bucket, dedicated Hosting site, reviewer UID and real-account 
 - Admin Playwright fixture walkthrough: 375×812, 768×1024 and 1440×1000, no horizontal overflow. Covered accept/cover publication, requested changes, rejection, consent restrictions, self-review, evidence verification, unpublish, photo reporting/revocation, 403/409/empty states and sign-out. Final normal console had no errors or warnings.
 - Reviewed catalog seed dry run: 214 valid records/cutouts; no cloud writes.
 - SwiftLint is unavailable. No live Firebase authentication, cloud upload or production publication is claimed by these local checks.
+
+## Cloud deployment — November 30
+
+- Created `out-fitted.firebasestorage.app` in US-CENTRAL1 and dedicated Hosting site `out-fitted-review`; deployed Storage/Firestore rules and indexes.
+- Deployed only `contributionApi` and `cleanupAbandonedContributionUploads` on Node 22. The first concurrent creation hit a source-bucket conflict; retry succeeded after the bucket existed. The unrelated image-generation service was excluded using the staging helper.
+- Review dashboard released at https://out-fitted-review.web.app. An unauthenticated API request returns the expected 401 JSON, confirming the Hosting rewrite reaches authentication enforcement.
+- Seeded 214 reviewed catalog products and 214 PNG covers (about 110 MiB), with zero skipped products. No source verification badges were invented.
+- Installed a signed Debug phone build with the Hosting `/api` endpoint verified in the built plist. Added explicit Debug/Release plist entries because generated custom Info.plist build settings alone omitted the URL. Automatic launch was blocked by the locked phone; native visual and real-account upload acceptance are pending user testing.
+- Reviewer claim remains unassigned pending the user's Dressed sign-in email. No reviewer access is implied by the dashboard's availability.
+- Rechecked the $20 monthly alert budget (50/90/100% thresholds). Current dollar spend was not available from the budget API. Configured seven-day cleanup of function deployment images; this does not delete product media or running service revisions.
