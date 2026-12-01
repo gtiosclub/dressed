@@ -756,3 +756,30 @@ a post. Catalog publishing no longer manufactures posts or prunes unrelated
 products. By Neal's explicit instruction, existing demo posts remain untouched
 until real-author mappings are supplied. The shared public feed may therefore
 still contain those historical demo posts; they are not newly seeded account data.
+
+## Custom profile photos (December 1, 2026)
+
+The profile editor selects an image through PhotosPicker and previews it before
+Save. `ProfilePhotoModel` re-encodes it as an orientation-corrected, metadata-free
+JPEG with an 800 px maximum dimension. `UserProfileStore` uploads through the
+injected `ProfilePhotoFunctions` service, then persists the returned Storage path
+in the existing `users/{uid}.avatarPath` field. No Auth photoURL or external image
+hosting is used. Own and author profile headers load that path with the authenticated
+Firebase Storage SDK and fall back to initials when unavailable.
+
+Profile media lives at `profilePhotos/{uid}/{UUID}.jpg`, separate from private
+closet images and try-on avatars. Storage rules allow only the owner to upload or
+delete, allow signed-in members to read, and limit uploads to nonempty JPEGs of at
+most 2 MiB. Each replacement gets a new path; a failed Firestore save triggers
+best-effort cleanup of the new image, and a successful save triggers best-effort
+cleanup of the previous image. Failed cleanup can leave an orphan object; there is
+no server cleanup job yet. Photo selection and dismissing without Save never upload.
+
+The new Storage rule must be deployed before live uploads can succeed. Emulator
+checks reproduce the old permission denial and pass with the new rule; live
+rule deployment is pending Firebase CLI login. A normally signed iOS 27 simulator
+run restored the existing test-account session: the picker opened, a sample landscape
+photo appeared in the circular preview, and Save surfaced the live Storage permission
+denial while retaining the selection. End-to-end save/relaunch verification remains
+pending deployment. All 11 `SocialFullFeaturesTests` and 23 emulator rules tests pass.
+SwiftLint is not installed on the verification machine.

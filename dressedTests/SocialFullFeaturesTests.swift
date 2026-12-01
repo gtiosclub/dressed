@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 @testable import dressed
 
 @MainActor
@@ -37,6 +38,47 @@ final class SocialFullFeaturesTests: XCTestCase {
             upsertedProfiles.append(profile)
             stored[profile.id] = profile
         }
+    }
+
+    private final class MockProfilePhotos: ProfilePhotoFunctions {
+        var uploaded: [String] = []
+        var deleted: [String] = []
+        func upload(_ jpeg: Data, ownerId: String, photoId: String) async throws -> String {
+            let path = "profilePhotos/\(ownerId)/\(photoId).jpg"
+            uploaded.append(path)
+            return path
+        }
+        func delete(path: String) async throws { deleted.append(path) }
+        func load(path: String) async throws -> UIImage? { nil }
+    }
+
+    func testProfilePhotoSavePersistsReferenceAndDeletesPreviousPhoto() async throws {
+        let service = MockUserProfileService()
+        let photos = MockProfilePhotos()
+        let store = UserProfileStore(service: service, photos: photos)
+        try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Alice", photoJPEG: Data([1]))
+        let first = try XCTUnwrap(store.profile(for: "alice")?.avatarPath)
+        XCTAssertEqual(first, photos.uploaded.first)
+        try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Alice", photoJPEG: Data([2]))
+        XCTAssertEqual(photos.deleted, [first])
+        XCTAssertEqual(service.stored["alice"]?.avatarPath, photos.uploaded.last)
+        XCTAssertNotEqual(first, photos.uploaded.last)
+    }
+
+    func testProfilePhotoFailedSaveCleansUploadAndPreservesProfile() async throws {
+        let service = MockUserProfileService()
+        let photos = MockProfilePhotos()
+        let store = UserProfileStore(service: service, photos: photos)
+        try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Alice", photoJPEG: Data([1]))
+        let original = store.profile(for: "alice")?.avatarPath
+        service.upsertError = StubError.failed
+        do {
+            try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Changed", photoJPEG: Data([2]))
+            XCTFail("Expected failed save")
+        } catch {}
+        XCTAssertEqual(store.profile(for: "alice")?.avatarPath, original)
+        XCTAssertEqual(store.profile(for: "alice")?.displayName, "Alice")
+        XCTAssertEqual(photos.deleted, [try XCTUnwrap(photos.uploaded.last)])
     }
 
     private final class MockFollowService: FollowFunctions {

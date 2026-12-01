@@ -1,6 +1,16 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Community profile photos are separate from private closet/try-on media.
+    match /profilePhotos/{uid}/{fileName} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && fileName.matches('[A-Fa-f0-9-]{36}\\.jpg')
+        && request.resource.size > 0 && request.resource.size <= 2 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // #72 uploads only JPEG bytes to this private, lead-supplied path.
     match /users/{uid}/items/{itemId}/original.jpg {
       allow read: if request.auth != null && request.auth.uid == uid;
