@@ -117,6 +117,15 @@ final class CatalogIndexTests: XCTestCase {
             .first?.product.id, "green-crew")
     }
 
+    /// A worn shoe's crop is mostly trouser hem, so its colour must not reorder shoes.
+    func testShoesRankOnLooksNotCropColour() throws {
+        try writePack([("white-trainer", "shoes", [1, 0]), ("navy-flat", "shoes", [0.95, 0.312])],
+                      colors: [[85, 0, 0], [15, 2, -10]])
+        let index = try CatalogIndex(directory: directory)
+        XCTAssertEqual(index.nearest(to: [1, 0], category: .shoes, color: GarmentColor.Lab(15, 2, -10))
+            .first?.product.id, "white-trainer")
+    }
+
     func testPackAcceptsWebPCutoutsAndProductsShowOnlyCutouts() throws {
         try writePack([("a", "tops", [1, 0])], imagePath: "cutouts/a.webp")
         let product = try XCTUnwrap(CatalogIndex(directory: directory).entries.first?.product)

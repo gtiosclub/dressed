@@ -193,7 +193,10 @@ struct ProfileView: View {
 
     let uiImage: ((ClothingItem) -> UIImage?)?
 
-    @State private var tryOn: TryOnEditorModel
+    /// Created when the tab appears, never in `init`: the tabs rebuild this view inside their `body`,
+    /// where constructing the observable editor registers its state as a dependency of that body.
+    /// The editor then changes that state, which rebuilds the view and a new editor, forever.
+    @State private var tryOn: TryOnEditorModel?
 
     init(
         username: String,
@@ -216,16 +219,6 @@ struct ProfileView: View {
         self.onSignOut = onSignOut
         self.image = image
         self.uiImage = uiImage
-        let tryOnModel = TryOnEditorModel(ownerId: username)
-        _tryOn = State(initialValue: tryOnModel)
-        // Seed `model.worn` before the child `.task` runs so the figure and picker agree on first paint.
-        // Syncing (which can request generation) waits for `onAppear`: this init reruns on every parent render.
-        if !items.isEmpty {
-            model.restoreWornIfEmpty(
-                from: items,
-                tryOnDraftWorn: tryOnModel.studioWornItems(from: items)
-            )
-        }
     }
 
     private var wornSignature: String {
@@ -236,6 +229,24 @@ struct ProfileView: View {
     }
 
     var body: some View {
+        if let tryOn {
+            studio(tryOn)
+        } else {
+            Color.clear.onAppear {
+                let editor = TryOnEditorModel(ownerId: username)
+                // Seed `model.worn` before the studio first renders so the figure and picker agree.
+                if !items.isEmpty {
+                    model.restoreWornIfEmpty(
+                        from: items,
+                        tryOnDraftWorn: editor.studioWornItems(from: items)
+                    )
+                }
+                tryOn = editor
+            }
+        }
+    }
+
+    private func studio(_ tryOn: TryOnEditorModel) -> some View {
         FullScreenTryOnView(
             model: model,
             tryOn: tryOn,
@@ -261,7 +272,7 @@ struct ProfileView: View {
                 from: items,
                 tryOnDraftWorn: tryOn.studioWornItems(from: items)
             )
-            syncFits()
+            syncFits(tryOn)
         }
         .task {
             GarmentBodyPartCoordinator.shared(for: username).attach(tryOn: tryOn)
@@ -270,7 +281,7 @@ struct ProfileView: View {
                 from: items,
                 tryOnDraftWorn: tryOn.studioWornItems(from: items)
             )
-            syncFits()
+            syncFits(tryOn)
             let photos = Dictionary(
                 uniqueKeysWithValues: items.compactMap { item -> (String, UIImage)? in
                     guard let photo = uiImage?(item) else { return nil }
@@ -284,15 +295,15 @@ struct ProfileView: View {
             )
             if hydrated > 0 {
                 await tryOn.reload()
-                syncFits()
+                syncFits(tryOn)
             }
         }
         .onChange(of: wornSignature) { _, _ in
-            syncFits()
+            syncFits(tryOn)
         }
     }
 
-    private func syncFits() {
+    private func syncFits(_ tryOn: TryOnEditorModel) {
         tryOn.syncWornItems(
             worn: model.worn,
             closet: items,

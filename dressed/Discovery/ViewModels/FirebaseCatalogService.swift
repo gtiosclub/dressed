@@ -31,16 +31,18 @@ struct FirebaseCatalogService: CatalogSearching {
         try Task.checkCancellation()
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         var seenIDs: Set<String> = []
-        let products = records.filter { $0.status == "active" && seenIDs.insert($0.id).inserted }.map { record in
+        let active: [RetailCatalogRecord] = records.filter { $0.status == "active" && seenIDs.insert($0.id).inserted }
+        let resolved: [CatalogProduct] = active.map { record in
             var product = record.catalogProduct
             product.cutoutImageURL = resolveCutout(record)
             return product
-        }.filter { product in
-            (category == nil || category == product.category) && terms.allSatisfy { term in
-                [product.title, product.sourceName, product.brand ?? "", product.category.rawValue]
-                    .contains { $0.localizedCaseInsensitiveContains(term) }
-            }
-        }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        }
+        let matching: [CatalogProduct] = resolved.filter { product in
+            guard category == nil || category == product.category else { return false }
+            let fields: [String] = [product.title, product.sourceName, product.brand ?? "", product.category.rawValue]
+            return terms.allSatisfy { term in fields.contains { $0.localizedCaseInsensitiveContains(term) } }
+        }
+        let products = matching.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         return CatalogSearchResponse(products: products, total: products.count, nextOffset: nil)
     }
 
