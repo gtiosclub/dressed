@@ -523,7 +523,10 @@ struct AvatarStudioView: View {
             }
             let typedName = draftOutfitName.trimmingCharacters(in: .whitespacesAndNewlines)
             let name = typedName.isEmpty ? "Unnamed Outfit \(outfits.outfits.count + 1)" : typedName
-            try outfits.save(name: name, placements: placements, availableItems: items)
+            let saved = try outfits.save(
+                id: UUID().uuidString, name: name, placements: placements, availableItems: items
+            )
+            if let closet { AlignedOutfitPrefetchCoordinator.renderSavedOutfit(saved, closet: closet) }
             draftOutfitName = ""
         } catch {
             saveError = error.localizedDescription

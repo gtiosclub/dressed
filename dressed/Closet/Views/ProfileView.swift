@@ -1,6 +1,13 @@
 import Combine
 import SwiftUI
 
+struct ClosetTryOnRequest: Equatable {
+    let id = UUID()
+    let worn: [ClothingCategory: ClothingItem]
+
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+}
+
 struct SavedOutfit: Identifiable {
     let id = UUID()
     var name: String
@@ -12,8 +19,14 @@ nonisolated final class OutfitStudioModel: ObservableObject {
         didSet { saveLook() }
     }
     @Published var worn: [ClothingCategory: ClothingItem] = [:] {
-        didSet { recordWornChange() }
+        didSet {
+            persistWorn()
+            recordWornChange()
+        }
     }
+    /// A closet "Try on outfit" waiting for the Avatar tab to start its outfit-change animation.
+    /// `worn` changes only after that animation has captured the current look.
+    @Published private(set) var pendingClosetTryOn: ClosetTryOnRequest?
     @Published var savedOutfits: [SavedOutfit] = []
     @Published var zoom: Double = 1
     @Published private(set) var lookSaveError: String?
@@ -22,8 +35,6 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     // each change. In-memory only, like `worn` itself.
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
-    /// Set when the closet applies a full saved outfit; Avatar tab may show outfit-generation UX once.
-    var expectsFullOutfitGeneratingUX = false
     private var history = UndoHistory(initial: OutfitSnapshot())
     private var isRestoring = false
     /// Nested `withoutWornHistory` calls commit once at the outermost scope (one user gesture).
@@ -37,13 +48,16 @@ nonisolated final class OutfitStudioModel: ObservableObject {
         look = ownerId.map(AvatarLookStore.load(ownerId:)) ?? [:]
     }
 
+    /// Every change is saved, including batched picks and undo/redo, so a relaunch shows the last look.
+    private func persistWorn() {
+        guard let ownerId else { return }
+        StudioWornStore.save(worn, ownerId: ownerId)
+    }
+
     private func recordWornChange() {
         guard !isRestoring, wornHistorySuppressed == 0 else { return }
         history.commit(OutfitSnapshot(worn))
         refreshHistoryFlags()
-        if let ownerId {
-            StudioWornStore.save(worn, ownerId: ownerId)
-        }
     }
 
     /// Applies several `worn` mutations as one undo step (zone clear + wear).
@@ -131,17 +145,14 @@ nonisolated final class OutfitStudioModel: ObservableObject {
         }
     }
 
-    /// Closet “Try on outfit” should use the full-outfit generating overlay when the cache is cold.
+    /// Closet “Try on outfit”: the Avatar tab plays the outfit-change animation, then applies `worn`.
     func replaceWornFromClosetTryOn(_ worn: [ClothingCategory: ClothingItem]) {
-        expectsFullOutfitGeneratingUX = true
-        self.worn = worn
+        pendingClosetTryOn = ClosetTryOnRequest(worn: worn)
     }
 
-    /// Returns whether full-outfit generating UX should run once, then clears the flag.
-    func consumeFullOutfitGeneratingUX() -> Bool {
-        let value = expectsFullOutfitGeneratingUX
-        expectsFullOutfitGeneratingUX = false
-        return value
+    /// Called by the Avatar tab once it has taken over the queued closet try-on.
+    func clearPendingClosetTryOn() {
+        pendingClosetTryOn = nil
     }
 
     /// Restores saved studio picks, then try-on draft slots, then closet defaults — once per launch when empty.
@@ -167,9 +178,6 @@ nonisolated final class OutfitStudioModel: ObservableObject {
         isRestoring = false
         history = UndoHistory(initial: OutfitSnapshot(seeded))
         refreshHistoryFlags()
-        if let ownerId {
-            StudioWornStore.save(worn, ownerId: ownerId)
-        }
     }
 
     /// Applies a closet-based starter outfit once, with that outfit as the undo baseline.

@@ -36,6 +36,13 @@ capped (e.g. 20 outfits), storing metadata under
 and [garment-body-part.md](../backend/schemas/garment-body-part.md). Full combinatorial
 generation on every upload is explicitly **not** done on the client.
 
+**L1/L2 sync (December 1, 2026):** each sign-in lists every `outfitComposites` record in
+one query, downloads the ready renders for the current avatar that L1 lacks (four at a time),
+then uploads any L1 render Firebase does not hold (`AlignedOutfitCloudCache.backupL1ToL2`).
+Uploads write the Storage PNG before the Firestore record, so a ready record always has an
+image; the `outfitCacheIndex` key list is best effort. Renders drawn on other avatars are
+backed up but not downloaded. Not yet verified on a simulator or device.
+
 Per-item **body-region** layers still cache locally/Firestore for reuse as references.
 See [garment-body-part.md](../backend/schemas/garment-body-part.md). Firestore/Storage
 rule changes are in-repo and not deployed unless published separately.

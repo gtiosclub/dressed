@@ -67,7 +67,10 @@ enum TryOnVersions {
     static let bodyPartPrompt = "body-part-prompt-v2"
     static let bodyPartGeneration = "body-part-v2"
     static let poseSet = "poses-v1"
+    /// Tag stored on generated assets; changing it invalidates saved body-part layers.
     static let provider = "gpt-image-2.5-sunburst"
+    /// Model sent to OpenAI images/edits. Keep in sync with `MODEL` in `backend/functions/openai.js`.
+    static let imageModel = "gpt-image-2.6-sunburst"
     static let processing = 8
     /// Outfit composite baked from per-item body-part layers instead of overlay fitting.
     static let bodyPartProcessing = 14

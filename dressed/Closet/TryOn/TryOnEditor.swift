@@ -317,6 +317,16 @@ final class TryOnEditorModel {
         return false
     }
 
+    /// The L1 render for these pieces on the current avatar, without putting it on the avatar.
+    func alignedOutfitImage(garmentIds: [String]) -> UIImage? {
+        guard let avatar,
+              let relative = findLocalAlignedOutfitPath(
+                  garmentIds: Array(Set(garmentIds)).sorted(),
+                  avatarVersion: avatar.version
+              ) else { return nil }
+        return UIImage(contentsOfFile: root.appendingPathComponent(relative).path)
+    }
+
     func canApplyStudioWorn(_ worn: [ClothingCategory: ClothingItem]) -> Bool {
         canApplyAlignedCombo(garmentIds: Self.alignedCacheGarmentIds(from: worn))
     }

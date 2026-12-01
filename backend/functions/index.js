@@ -60,10 +60,11 @@ export const prefetchDefaultOutfits = onCall(
       if (message.includes("tryOn profile")) {
         throw new HttpsError("failed-precondition", message);
       }
+      console.error("prefetchDefaultOutfits failed", uid, err);
       if (message.includes("HTTP") || message.includes("fetching image")) {
-        throw new HttpsError("failed-precondition", "avatar or garment image unavailable");
+        throw new HttpsError("failed-precondition", `avatar or garment image unavailable: ${message}`, { reason: message });
       }
-      throw new HttpsError("internal", message);
+      throw new HttpsError("internal", message, { reason: message });
     }
   }
 );

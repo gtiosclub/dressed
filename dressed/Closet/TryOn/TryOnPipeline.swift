@@ -510,28 +510,37 @@ actor TryOnPipeline {
                   garment.status == .ready || garment.status == .needsReview,
                   let category = ClothingCategory(rawValue: garment.sourceCategory),
                   let slot = garment.tryOnBodySlot else { continue }
+            let name = garment.sourceName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             worn.append(WornPiece(
                 slot: slot,
                 category: category,
-                label: category.rawValue.capitalized,
+                label: name.isEmpty ? category.rawValue.capitalized : name,
                 garment: garment
             ))
         }
         guard !worn.isEmpty else { throw TryOnImageError.emptyImage }
         progress("Rendering aligned outfit on avatar")
         var payloads = [try referencePayloadPNG(avatarImage, stripBackground: false)]
-        for piece in worn where payloads.count < 4 {
+        // Only pieces whose photo was attached are listed, so each image number names the right piece.
+        var promptPieces: [(slot: TryOnBodySlot, category: ClothingCategory, label: String)] = []
+        for piece in worn where payloads.count < 5 {
+            let reference: CGImage?
             if let original = await image(at: piece.garment.originalImagePath) {
-                payloads.append(try referencePayloadPNG(original, stripBackground: true))
+                reference = original
             } else if let bodyPartPath = piece.garment.bodyPartImagePath,
                       let bodyPart = await image(at: bodyPartPath) {
-                payloads.append(try referencePayloadPNG(bodyPart, stripBackground: true))
+                reference = bodyPart
             } else if let fittedPath = piece.garment.fittedReferencePath,
                       let fitted = await image(at: fittedPath) {
-                payloads.append(try referencePayloadPNG(fitted, stripBackground: true))
+                reference = fitted
+            } else {
+                reference = nil
             }
+            guard let reference else { continue }
+            payloads.append(try referencePayloadPNG(reference, stripBackground: true))
+            promptPieces.append((slot: piece.slot, category: piece.category, label: piece.label))
         }
-        let promptPieces = worn.map { (slot: $0.slot, category: $0.category, label: $0.label) }
+        guard !promptPieces.isEmpty else { throw TryOnImageError.emptyImage }
         let prompt = TryOnPrompts.alignedOutfit(worn: promptPieces, avatarVersion: avatar.version)
         let generated = try await generatedImage(key: key, prompt: prompt, images: payloads, quality: "high")
         let keyed = TryOnBitmap.keyedIfNeeded(generated).image
@@ -593,7 +602,72 @@ actor TryOnPipeline {
         guard TryOnBitmap.stats(of: keyed)?.opaqueFraction ?? 0 > 0.08 else {
             throw TryOnImageError.provider("The outfit image came back nearly empty.")
         }
-        return keyed
+        // OpenAI masks are guidance only, so pixels outside the changed slots come from the base.
+        return keepBaseOutside(slots: regions, base: base, edited: keyed, landmarks: avatar.fittingMap.landmarks)
+            ?? keyed
+    }
+
+    /// `edited` inside the slots' regions (feathered edges), `base` everywhere else.
+    private func keepBaseOutside(
+        slots: [TryOnBodySlot],
+        base: CGImage,
+        edited: CGImage,
+        landmarks: TryOnLandmarks
+    ) -> CGImage? {
+        guard !slots.isEmpty,
+              let basePixels = TryOnBitmap.rgba(from: base),
+              let editedPixels = TryOnBitmap.rgba(from: resized(edited, width: base.width, height: base.height))
+        else { return nil }
+        let width = basePixels.width
+        let height = basePixels.height
+        let pad = 0.03
+        let feather = max(1.0, Double(height) * 0.012)
+        var weights = [Double](repeating: 0, count: width * height)
+        for slot in Set(slots) {
+            let frame = slot.figureFrame(landmarks: landmarks)
+            let minX = (frame.x - pad) * Double(width)
+            let maxX = (frame.x + frame.width + pad) * Double(width)
+            let minY = (frame.y - pad) * Double(height)
+            let maxY = (frame.y + frame.height + pad) * Double(height)
+            let startX = max(0, Int(minX)), endX = min(width, Int(maxX.rounded(.up)))
+            let startY = max(0, Int(minY)), endY = min(height, Int(maxY.rounded(.up)))
+            guard startX < endX, startY < endY else { continue }
+            for y in startY..<endY {
+                let dy = min(Double(y) - minY, maxY - Double(y))
+                for x in startX..<endX {
+                    let inside = min(dy, min(Double(x) - minX, maxX - Double(x)))
+                    let weight = min(1, max(0, inside / feather))
+                    let index = y * width + x
+                    if weight > weights[index] { weights[index] = weight }
+                }
+            }
+        }
+        var bytes = basePixels.bytes
+        for index in 0..<(width * height) where weights[index] > 0 {
+            let weight = weights[index]
+            for channel in 0..<4 {
+                let offset = index * 4 + channel
+                let mixed = Double(editedPixels.bytes[offset]) * weight + Double(bytes[offset]) * (1 - weight)
+                bytes[offset] = UInt8(min(255, max(0, mixed.rounded())))
+            }
+        }
+        return TryOnBitmap.cgImage(width: width, height: height, bytes: bytes)
+    }
+
+    private func resized(_ image: CGImage, width: Int, height: Int) -> CGImage {
+        guard image.width != width || image.height != height,
+              let context = CGContext(
+                  data: nil,
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: width * 4,
+                  space: CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+              ) else { return image }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage() ?? image
     }
 
     /// Opaque everywhere except the body regions that are allowed to change.

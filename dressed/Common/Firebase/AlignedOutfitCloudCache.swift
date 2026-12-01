@@ -55,6 +55,25 @@ enum AlignedOutfitCloudCache {
         return await reinstallHydrateFromL2(ownerId: key, reason: reason)
     }
 
+    /// Clears this owner's outfit renders on the phone (L1), then in Firebase (L2).
+    /// The phone is cleared even if Firebase fails; the error says what is left.
+    static func clearAll(ownerId: String) async throws -> (local: Int, remote: Int) {
+        let key = ownerId.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let inFlight = hydrateInFlight[key] { _ = await inFlight.value }
+        let local = await TryOnLibrary(ownerId: key).deleteAllAlignedOutfitCaches()
+        // The avatar shows the bare figure until a render is requested again.
+        AlignedOutfitCacheRequest.postReady(ownerId: key, garmentIds: [])
+        do {
+            let remote = try await OutfitCompositeFunctions.deleteAll(ownerId: key)
+            return (local, remote)
+        } catch {
+            throw NSError(domain: "AlignedOutfitCloudCache", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Removed \(local) outfit image(s) from this phone, but the Firebase cache "
+                    + "could not be cleared: \(error.localizedDescription)"
+            ])
+        }
+    }
+
     static func localAlignedOutfitPNGCount(ownerId: String) -> Int {
         let trimmed = ownerId.trimmingCharacters(in: .whitespacesAndNewlines)
         let safe = trimmed.isEmpty ? "local" : trimmed.replacingOccurrences(of: "/", with: "_")
@@ -78,20 +97,37 @@ enum AlignedOutfitCloudCache {
         )
         #endif
         await TryOnCloudSync.restoreLocalAvatarIfNeeded(ownerId: ownerId)
-        guard let avatar = await TryOnCloudSync.resolveAvatarForCache(ownerId: ownerId) else {
+        let remote: [OutfitCompositeRecord]
+        do {
+            remote = try await OutfitCompositeFunctions.fetchAllRecords(ownerId: ownerId)
+        } catch {
             #if DEBUG
-            NSLog("[AlignedOutfitCloudCache] reinstall hydrate skipped — no avatar version owner=%@", ownerId)
+            NSLog("[AlignedOutfitCloudCache] L2 list failed %@", error.localizedDescription)
             #endif
             return 0
         }
-        let hydrated = await hydrateAllFromL2(ownerId: ownerId, avatarVersion: avatar.version, avatarId: avatar.id)
+        var hydrated = 0
+        if let avatar = await TryOnCloudSync.resolveAvatarForCache(ownerId: ownerId) {
+            hydrated = await hydrate(
+                records: remote,
+                ownerId: ownerId,
+                avatarVersion: avatar.version,
+                avatarId: avatar.id
+            )
+        } else {
+            #if DEBUG
+            NSLog("[AlignedOutfitCloudCache] reinstall hydrate skipped — no avatar version owner=%@", ownerId)
+            #endif
+        }
+        let uploaded = await backupL1ToL2(ownerId: ownerId, remote: remote)
         #if DEBUG
         let after = localAlignedOutfitPNGCount(ownerId: ownerId)
         NSLog(
-            "[AlignedOutfitCloudCache] reinstall hydrate done reason=%@ owner=%@ hydrated=%ld l1PngCount=%ld",
+            "[AlignedOutfitCloudCache] sync done reason=%@ owner=%@ hydrated=%ld uploaded=%ld l1PngCount=%ld",
             reason,
             ownerId,
             hydrated,
+            uploaded,
             after
         )
         #endif
@@ -107,49 +143,146 @@ enum AlignedOutfitCloudCache {
         maxCount: Int = .max
     ) async -> Int {
         guard OutfitCompositeFunctions.isOwnerSignedIn(ownerId) else { return 0 }
-        let library = TryOnLibrary(ownerId: ownerId)
-        let root = library.root
-        var hydrated = 0
         do {
-            let keys = try await OutfitCompositeFunctions.fetchCachedOutfitKeys(ownerId: ownerId)
-            let scan = maxCount == .max ? keys : Array(keys.prefix(maxCount))
-            for key in scan {
-                guard let record = try await OutfitCompositeFunctions.downloadMetadata(ownerId: ownerId, cacheKey: key),
-                      record.status == .ready,
-                      record.storagePath != nil,
-                      AlignedOutfitAvatarMatch.accepts(
-                          entryAvatarId: record.avatarId,
-                          currentAvatarId: avatarId,
-                          root: root
-                      ) else { continue }
-                let sorted = record.garmentIds.sorted()
-                guard sorted.count >= 2 else { continue }
-                if await library.findAlignedOutfitCacheRelative(
-                    garmentIds: sorted,
-                    avatarVersion: avatarVersion,
-                    avatarId: avatarId
-                ) != nil {
-                    continue
-                }
-                if await hydrateFromRemote(
-                    library: library,
-                    record: record,
-                    garmentIds: sorted,
-                    avatarVersion: avatarVersion,
-                    avatarId: avatarId
-                ) {
-                    hydrated += 1
-                }
-            }
-            #if DEBUG
-            NSLog("[AlignedOutfitCloudCache] L2→L1 hydrate count=%ld keysScanned=%ld", hydrated, scan.count)
-            #endif
+            let records = try await OutfitCompositeFunctions.fetchAllRecords(ownerId: ownerId)
+            return await hydrate(
+                records: records,
+                ownerId: ownerId,
+                avatarVersion: avatarVersion,
+                avatarId: avatarId,
+                maxCount: maxCount
+            )
         } catch {
             #if DEBUG
             NSLog("[AlignedOutfitCloudCache] L2→L1 hydrate failed %@", error.localizedDescription)
             #endif
+            return 0
         }
+    }
+
+    /// Downloads every ready render for this avatar that L1 lacks, a few at a time.
+    private static func hydrate(
+        records: [OutfitCompositeRecord],
+        ownerId: String,
+        avatarVersion: Int,
+        avatarId: String?,
+        maxCount: Int = .max
+    ) async -> Int {
+        let library = TryOnLibrary(ownerId: ownerId)
+        let root = library.root
+        var wanted: [(record: OutfitCompositeRecord, garmentIds: [String])] = []
+        var seen = Set<String>()
+        for record in records where wanted.count < maxCount {
+            guard record.status == .ready,
+                  record.storagePath != nil,
+                  AlignedOutfitAvatarMatch.accepts(
+                      entryAvatarId: record.avatarId,
+                      currentAvatarId: avatarId,
+                      root: root
+                  ) else { continue }
+            let sorted = Array(Set(record.garmentIds)).sorted()
+            guard sorted.count >= 2, seen.insert(sorted.joined(separator: ",")).inserted else { continue }
+            if await library.findAlignedOutfitCacheRelative(
+                garmentIds: sorted,
+                avatarVersion: avatarVersion,
+                avatarId: avatarId
+            ) != nil {
+                continue
+            }
+            wanted.append((record, sorted))
+        }
+        var hydrated = 0
+        await withTaskGroup(of: Bool.self) { group in
+            var queue = wanted.makeIterator()
+            func addNext() {
+                guard let next = queue.next() else { return }
+                group.addTask {
+                    await hydrateFromRemote(
+                        library: library,
+                        record: next.record,
+                        garmentIds: next.garmentIds,
+                        avatarVersion: avatarVersion,
+                        avatarId: avatarId
+                    )
+                }
+            }
+            for _ in 0..<syncParallelLimit { addNext() }
+            for await succeeded in group {
+                if succeeded { hydrated += 1 }
+                addNext()
+            }
+        }
+        #if DEBUG
+        NSLog(
+            "[AlignedOutfitCloudCache] L2→L1 hydrate count=%ld wanted=%ld remote=%ld",
+            hydrated,
+            wanted.count,
+            records.count
+        )
+        #endif
         return hydrated
+    }
+
+    private static let syncParallelLimit = 4
+
+    /// Uploads every L1 render that Firebase does not already hold, so a new phone can restore it.
+    /// A remote copy counts when it is ready and drawn on the same avatar (untagged entries match any).
+    @discardableResult
+    static func backupL1ToL2(ownerId: String, remote: [OutfitCompositeRecord]) async -> Int {
+        guard OutfitCompositeFunctions.isOwnerSignedIn(ownerId) else { return 0 }
+        let library = TryOnLibrary(ownerId: ownerId)
+        let root = library.root
+        var remoteAvatars: [String: [String?]] = [:]
+        for record in remote where record.status == .ready && record.storagePath != nil {
+            remoteAvatars[Array(Set(record.garmentIds)).sorted().joined(separator: ","), default: []]
+                .append(record.avatarId)
+        }
+        var pending: [(record: OutfitCompositeRecord, file: URL)] = []
+        for entry in await library.listAlignedOutfitCaches() {
+            let metaURL = root.appendingPathComponent(AlignedOutfitCacheMeta.relativePath(cacheKey: entry.cacheKey))
+            guard let data = try? Data(contentsOf: metaURL),
+                  let meta = try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: data) else { continue }
+            let garmentIds = meta.normalizedGarmentIds
+            guard (1...20).contains(garmentIds.count) else { continue }
+            let backedUp = remoteAvatars[garmentIds.joined(separator: ",")]?.contains { remoteAvatar in
+                remoteAvatar == nil || meta.avatarId == nil || remoteAvatar == meta.avatarId
+            } ?? false
+            guard !backedUp else { continue }
+            let record = OutfitCompositeRecord(
+                id: entry.cacheKey,
+                cacheKey: entry.cacheKey,
+                ownerId: ownerId,
+                garmentIds: garmentIds,
+                avatarId: meta.avatarId,
+                avatarVersion: meta.avatarVersion,
+                processingVersion: meta.processingVersion,
+                storagePath: OutfitCompositeRecord.storagePath(ownerId: ownerId, cacheKey: entry.cacheKey),
+                status: .ready,
+                createdAt: entry.modifiedAt,
+                updatedAt: Date()
+            )
+            pending.append((record, root.appendingPathComponent(entry.relativePath)))
+        }
+        var uploaded = 0
+        await withTaskGroup(of: Bool.self) { group in
+            var queue = pending.makeIterator()
+            func addNext() {
+                guard let next = queue.next() else { return }
+                group.addTask {
+                    guard let png = try? Data(contentsOf: next.file) else { return false }
+                    return await OutfitCompositeFunctions.upload(record: next.record, pngData: png)
+                }
+            }
+            for _ in 0..<syncParallelLimit { addNext() }
+            for await succeeded in group {
+                if succeeded { uploaded += 1 }
+                addNext()
+            }
+        }
+        #if DEBUG
+        NSLog("[AlignedOutfitCloudCache] L1→L2 backup uploaded=%ld of %ld missing", uploaded, pending.count)
+        #endif
+        return uploaded
     }
 
     /// Drops combos that already exist locally or in Firebase; pulls remote PNGs into L1 when missing on disk.
@@ -256,14 +389,10 @@ enum AlignedOutfitCloudCache {
         return nil
     }
 
+    /// Metadata only: Storage `data(maxSize:)` fails outright when the file is larger than the cap.
     private static func remotePNGExists(path: String?) async -> Bool {
-        guard let path else { return false }
-        do {
-            let data = try await OutfitCompositeFunctions.downloadPNG(storagePath: path, maxBytes: 256 * 1024)
-            return data.count > 128
-        } catch {
-            return false
-        }
+        guard let path, let size = await OutfitCompositeFunctions.storedPNGSize(storagePath: path) else { return false }
+        return size > 128
     }
 
     private static func localWearableCache(

@@ -322,6 +322,31 @@ actor TryOnLibrary {
         }
     }
 
+    /// Removes every aligned-outfit render and its sidecar. Saved try-on outfits in the same folder stay.
+    /// Returns how many renders were removed.
+    @discardableResult
+    func deleteAllAlignedOutfitCaches() -> Int {
+        let directory = url("outfits")
+        guard let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        else { return 0 }
+        var removed = 0
+        for fileURL in files {
+            let name = fileURL.lastPathComponent
+            let stem: String
+            if name.hasSuffix(".meta.json") {
+                stem = String(name.dropLast(".meta.json".count))
+            } else if name.hasSuffix(".png") {
+                stem = String(name.dropLast(".png".count))
+            } else {
+                continue
+            }
+            guard stem.count == 64, stem.allSatisfy({ $0.isHexDigit }) else { continue }
+            guard (try? FileManager.default.removeItem(at: fileURL)) != nil else { continue }
+            if name.hasSuffix(".png") { removed += 1 }
+        }
+        return removed
+    }
+
     static func validatePNG(at fileURL: URL) -> Bool {
         let path = fileURL.path
         guard FileManager.default.fileExists(atPath: path) else { return false }
