@@ -363,18 +363,18 @@ struct SharedImportReviewView: View {
 
     // MARK: - Step 2: summary and import
 
-    // Sizes from 1253:449: a 362 pt collage with 7 pt gaps, 64 pt rows 4 pt apart and
-    // the three actions pinned 14 pt above the bottom edge.
+    // Matches the closet outfit detail (PrototypeOutfitDetailView): same collage gaps, spacing and
+    // category rows, with the three actions from 1253:449 pinned 14 pt above the bottom edge.
     private func summaryStep(_ draft: ImportDraft) -> some View {
         let selected = selectedCandidates
         return VStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: DSSpacing.md) {
                     if isProcessing {
                         ProgressView("Finding possible pieces…")
                             .font(DSFont.body).foregroundStyle(DSColor.textMuted)
                     }
-                    DSOutfitCollage(count: min(4, selected.count), cornerRadius: DSRadius.md, gap: 7) { index in
+                    DSOutfitCollage(count: min(4, selected.count), cornerRadius: DSRadius.md) { index in
                         candidateImage(selected[index]).resizable().scaledToFit()
                     }
                     .accessibilityIdentifier("sharedImport.collage")
@@ -392,7 +392,7 @@ struct SharedImportReviewView: View {
                     } else {
                         VStack(spacing: DSSpacing.xs) {
                             ForEach(selected) { candidate in
-                                DSItemRow(title: candidate.name, trailing: {
+                                DSItemRow(title: candidate.name, subtitle: candidate.category.rawValue.capitalized, trailing: {
                                     DSMoreMenu(accessibilityLabel: "More options for \(candidate.name)") {
                                         Button("Remove", role: .destructive) { remove(candidate) }
                                     }
