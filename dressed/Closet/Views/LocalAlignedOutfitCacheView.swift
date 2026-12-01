@@ -14,7 +14,9 @@ struct LocalAlignedOutfitCacheView: View {
     @State private var entries: [AlignedOutfitCacheFile] = []
     @State private var root: URL?
     @State private var confirmsClear = false
+    @State private var entryPendingDelete: AlignedOutfitCacheFile?
     @State private var isClearing = false
+    @State private var deletingKey: String?
     @State private var clearResult: String?
 
     var body: some View {
@@ -67,6 +69,23 @@ struct LocalAlignedOutfitCacheView: View {
             } message: {
                 Text("Every saved outfit image is deleted from this phone and from Firebase. Outfits you try on later are generated again.")
             }
+            .confirmationDialog(
+                "Delete this outfit image?",
+                isPresented: Binding(
+                    get: { entryPendingDelete != nil },
+                    set: { if !$0 { entryPendingDelete = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Delete from Phone and Firebase", role: .destructive) {
+                    guard let entry = entryPendingDelete else { return }
+                    entryPendingDelete = nil
+                    Task { await deleteEntry(entry) }
+                }
+                Button("Cancel", role: .cancel) { entryPendingDelete = nil }
+            } message: {
+                Text("This outfit image is removed from this phone and from Firebase. Trying the same outfit later generates it again.")
+            }
             .alert("Outfit cache", isPresented: Binding(
                 get: { clearResult != nil },
                 set: { if !$0 { clearResult = nil } }
@@ -91,9 +110,22 @@ struct LocalAlignedOutfitCacheView: View {
         await reload()
     }
 
+    private func deleteEntry(_ entry: AlignedOutfitCacheFile) async {
+        deletingKey = entry.cacheKey
+        defer { deletingKey = nil }
+        do {
+            try await AlignedOutfitCloudCache.clearOne(ownerId: ownerId, cacheKey: entry.cacheKey)
+            entries.removeAll { $0.cacheKey == entry.cacheKey }
+        } catch {
+            clearResult = error.localizedDescription
+            await reload()
+        }
+    }
+
     @ViewBuilder
     private func cacheCell(_ entry: AlignedOutfitCacheFile) -> some View {
         let shape = RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
+        let isDeleting = deletingKey == entry.cacheKey
         shape
             .fill(DSColor.tile)
             .aspectRatio(3 / 4, contentMode: .fit)
@@ -108,13 +140,39 @@ struct LocalAlignedOutfitCacheView: View {
                         .foregroundStyle(DSColor.textMuted)
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                Button {
+                    entryPendingDelete = entry
+                } label: {
+                    Group {
+                        if isDeleting {
+                            ProgressView()
+                        } else {
+                            DSIcon("TablerTrash", size: 16)
+                                .foregroundStyle(DSColor.textMuted)
+                        }
+                    }
+                    .frame(width: 36, height: 36)
+                    .background(.ultraThinMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isDeleting || isClearing)
+                .padding(DSSpacing.sm)
+                .accessibilityLabel("Delete cached outfit")
+                .accessibilityIdentifier("outfitCache.delete.\(entry.cacheKey)")
+            }
             .clipShape(shape)
             .accessibilityLabel("Cached outfit")
-        #if DEBUG
-            .onLongPressGesture {
-                UIPasteboard.general.string = entry.cacheKey
+            .contextMenu {
+                Button("Delete from Phone and Firebase", role: .destructive) {
+                    entryPendingDelete = entry
+                }
+                #if DEBUG
+                Button("Copy Cache Key") {
+                    UIPasteboard.general.string = entry.cacheKey
+                }
+                #endif
             }
-        #endif
     }
 
     /// Downloads ready Firebase renders this phone doesn't have yet (no OpenAI calls), then redraws the grid.

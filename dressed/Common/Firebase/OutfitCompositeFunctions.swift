@@ -96,6 +96,36 @@ enum OutfitCompositeFunctions {
         return records.documents.count
     }
 
+    /// Removes one outfit render from Storage, its Firestore record and the key index.
+    /// Missing objects are ignored so a phone-only entry still clears cleanly.
+    static func deleteOne(ownerId: String, cacheKey: String) async throws {
+        let trimmed = cacheKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isOwnerSignedIn(ownerId), !trimmed.isEmpty else {
+            throw NSError(domain: "OutfitComposite", code: 401, userInfo: [
+                NSLocalizedDescriptionKey: "Sign in again to clear this cloud cache entry."
+            ])
+        }
+        let db = Firestore.firestore()
+        let storage = Storage.storage()
+        let doc = db.collection("users").document(ownerId)
+            .collection("outfitComposites").document(trimmed)
+        let snapshot = try? await doc.getDocument(source: .server)
+        let path = (snapshot?.data()?["storagePath"] as? String)
+            ?? OutfitCompositeRecord.storagePath(ownerId: ownerId, cacheKey: trimmed)
+        if !path.hasPrefix("http") {
+            try await deleteIgnoringMissing(storage.reference(withPath: path))
+        }
+        if snapshot?.exists == true {
+            try await doc.delete()
+        }
+        let indexRef = db.collection("users").document(ownerId)
+            .collection("outfitCacheIndex").document(OutfitCacheIndexRecord.documentId)
+        try? await indexRef.setData([
+            "cachedKeys": FieldValue.arrayRemove([trimmed]),
+            "updatedAt": FieldValue.serverTimestamp()
+        ], merge: true)
+    }
+
     private static func deleteIgnoringMissing(_ reference: StorageReference) async throws {
         do {
             try await reference.delete()

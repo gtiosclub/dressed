@@ -310,6 +310,12 @@ actor TryOnLibrary {
         return nil
     }
 
+    func alignedOutfitCacheMeta(cacheKey: String) -> AlignedOutfitCacheMeta? {
+        let metaURL = url(AlignedOutfitCacheMeta.relativePath(cacheKey: cacheKey))
+        guard let data = try? Data(contentsOf: metaURL) else { return nil }
+        return try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: data)
+    }
+
     func deleteAlignedOutfitCache(cacheKey: String) {
         let relative = OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)
         let fileURL = url(relative)

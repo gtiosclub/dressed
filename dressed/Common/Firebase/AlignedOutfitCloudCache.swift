@@ -55,6 +55,29 @@ enum AlignedOutfitCloudCache {
         return await reinstallHydrateFromL2(ownerId: key, reason: reason)
     }
 
+    /// Removes one outfit render from the phone (L1) and Firebase (L2).
+    /// The phone entry is removed even if Firebase fails; the error says what is left.
+    static func clearOne(ownerId: String, cacheKey: String) async throws {
+        let key = ownerId.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = cacheKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, !trimmed.isEmpty else { return }
+        if let inFlight = hydrateInFlight[key] { _ = await inFlight.value }
+        let library = TryOnLibrary(ownerId: key)
+        let meta = await library.alignedOutfitCacheMeta(cacheKey: trimmed)
+        await library.deleteAlignedOutfitCache(cacheKey: trimmed)
+        AlignedOutfitCacheRequest.postReady(ownerId: key, garmentIds: meta?.normalizedGarmentIds ?? [])
+        DebugLog.log("[AlignedOutfitCloudCache] deleted L1 cacheKey=\(trimmed)")
+        do {
+            try await OutfitCompositeFunctions.deleteOne(ownerId: key, cacheKey: trimmed)
+            DebugLog.log("[AlignedOutfitCloudCache] deleted L2 cacheKey=\(trimmed)")
+        } catch {
+            throw NSError(domain: "AlignedOutfitCloudCache", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: "Removed this outfit image from this phone, but Firebase "
+                    + "could not be cleared: \(error.localizedDescription)"
+            ])
+        }
+    }
+
     /// Clears this owner's outfit renders on the phone (L1), then in Firebase (L2).
     /// The phone is cleared even if Firebase fails; the error says what is left.
     static func clearAll(ownerId: String) async throws -> (local: Int, remote: Int) {
