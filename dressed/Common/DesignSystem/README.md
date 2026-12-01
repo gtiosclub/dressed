@@ -11,17 +11,29 @@ The Figma file has no published variables, so token values were read from the fr
 
 | File | Contents |
 | --- | --- |
-| `DSColor` | Brand purple `#9D83EB`, `brandLight` `#A98BFF` (selected outlines), scrim, camera bar, text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
+| `DSColor` | Brand purple `#9D83EB`, `brandLight` `#A98BFF` (selected outlines), `destructive` `#D93025` (validation/errors), scrim, camera bar, `aurora*` colour clouds (try-on generating animation), text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
 | `DSSpacing` | 2, 4, 8, 12, 20 pt |
-| `DSRadius` | 5, 8, 16, 26, 30 pt |
+| `DSRadius` | 5, 8, 12 (crop frame), 16, 26 pt |
 | `DSFont` | 16 regular/medium, 14 medium button, 13 medium search, 20 nav title, 11 badge, 10 tab and field label |
-| `DSShadow` | raised, floating, card, brand glow, selected tile glow, selected row, and two inner shadows |
+| `DSShadow` | raised, floating, card, selected tile glow, selected row, and inner shadows (`pressedInner`, `recessedInner`) |
+
+### Raised and pressed controls
+
+Chips and the segmented control have depth in the mockups (`915:526`, `915:933`). Keep both halves:
+
+| State | Surface | Shadow |
+| --- | --- | --- |
+| Raised: unselected `DSChip`, segment thumb | `DSColor.raised` | `.dsShadow(.raised)`: 25% black, 2 pt downward |
+| Pressed: selected `DSChip`, segment track | `DSColor.pressed` with a `pressedBorder` stroke | `.fill(DSColor.pressed.shadow(DSShadow.pressedInner))`: 40% black inner shadow from the top |
+
+The downward offset is intentional; do not center it. The segment thumb fills its 93 x 34 pt segment and labels sit at the capsule's center, with no optical offset.
 
 ### Replacing literals
 
 | Instead of | Use |
 | --- | --- |
 | `Color(hex: 0x9D83EB)`, purple accents | `DSColor.brand` |
+| `Color.red`, validation or error text | `DSColor.destructive` |
 | `.secondary`, grey captions and dates | `DSColor.textMuted` |
 | `Color(.secondarySystemBackground)`, grey tile fill | `DSColor.tile` |
 | `.padding(.horizontal, 16)` screen margins | `.padding(.horizontal, DSSpacing.lg)` (20 in the mockups) |
@@ -44,22 +56,25 @@ shows every component on one screen: preview it, or launch a Debug build with
 | Component | Mockup use |
 | --- | --- |
 | `DSChip` | Closet category pills; with `icon: "TablerX"`, removable filter chips (Discovery styles); `style: .flat` is the black/grey filter row on Create Outfit |
-| `DSSegmentedControl` | For You / Friends switch; the thumb springs with a bounce and a selection haptic |
+| `DSSegmentedControl` | For You / Friends switch; the thumb stretches, springs and squashes inside the track, with a selection haptic. Optional `menuOption` + `menu`: tapping that segment while it is selected opens a dropdown (no chevron); bumping `nudgeTrigger` plays a two-tug downward hint (off with Reduce Motion) |
 | `DSCircleButton` | Profile initial, new-post plus |
-| `DSTile` | Closet item and For You photo grid tiles; `isHighlighted` is the purple outline on the newest piece, `isChecked` adds the Create Outfit select circle |
+| `DSTile` | Closet item and For You photo grid tiles; `isHighlighted` is the purple outline on the newest piece, `isChecked` adds the Create Outfit select circle, `isPicked` is the worn piece in the avatar try-on picker (purple outline and check) |
 | `DSBadge` | "New" on closet tiles, "3 of 3" counter on the share photo |
-| `DSSelectionMark` | 24 pt select circle (ring or black check) |
-| `DSOutfitCollage` | 2 x 2 outfit preview: closet Outfits grid, outfit detail, import review |
+| `DSSelectionMark` | 24 pt select circle (ring or black check; `tint` recolours it for the try-on picker) |
+| `DSOutfitCollage` | 2 x 2 outfit preview: closet Outfits grid, outfit detail (empty cells add a piece), import review |
 | `DSItemRow` | Piece row with bordered thumbnail and "more" dots: outfit detail, import |
 | `DSFloatingActionButton` | Purple 56 pt new-outfit button beside the floating search pill |
 | `DSBackHeader` | Chevron and 20 pt title for pushed screens (Outfit Name, Select Items) |
-| `DSLabeledField` | Outline text field with small label (Outfit Name) |
-| `DSSearchSheet` | Search mode: dimming scrim, white close button, suggestion sheet, pill field. Discovery presents it over the whole screen (`DiscoverySearchOverlay`) |
+| `DSLabeledField` | Outline text field with small label (Outfit Name, sign-in email and password; `isSecure` for passwords) |
+| `DSSearchSheet` | Search mode: dimming scrim, white close button, suggestion sheet, pill field. Discovery presents it over the whole screen (`DiscoverySearchOverlay`). An optional `accessory` sits above the suggestions (Discovery's People results) |
+| `DSPersonRow` | Initial circle, display name and @handle; a person result inside `DSSearchSheet` |
+| `DSCloseButton`, `DSCloseIcon` | The camera's 50 pt glass close control: camera, piece review and its search sheet |
+| `DSSearchField` | Bordered floating pill search field used by `DSSearchSheet` and the review search |
 | `DSCameraControls` | Upload, shutter and flip inside the translucent capture bar |
-| `DSFloatingSearchButton` | "Search Your Closet" / "Search Styles" pinned above the tab bar; opens search mode. Pad scroll content by `DSFloatingSearchButton.height` |
+| `DSFloatingSearchButton` | "Search Your Closet" / "Search Styles" pinned above the tab bar; opens search mode. Pass `onClear` while a search is applied to show a clear button. Pad scroll content by `DSFloatingSearchButton.height` |
 | `DSButtonStyle` (`.ds(.primary/.secondary/.glass/.text)`) | Search, Back, Skip, Next, shop, close, full-width Import / Create Outfit (put `.frame(maxWidth: .infinity)` on the label, inside the `Button`, not on the button), Find More (`.text`) |
-| `DSPostCard` | Friends feed card |
-| `DSPageIndicator` | Friends carousel dots |
+| `DSPostCard` | Friends feed card. `isPhotoInset` (Outfit Preview) lets the photo size itself and insets it with rounded corners instead of a fixed edge-to-edge box |
+| `DSPageIndicator` | Carousel dots (in the gallery only; the Friends rail has none) |
 | `DSCandidateRow` | Share-to-Dressed product rows; `isSelected` adds the purple outline |
 | `DSThumbnailSlot`, `DSCropFrame` | Share flow queued pieces and detection frame (`color:` white, or brand once a candidate is selected) |
 | `DSTabBar` | Bottom navigation: Closet, Discovery, Avatar, Camera |
@@ -71,14 +86,24 @@ Components are presentational: callers own state, data and actions.
 
 | Screen | Figma | Notes |
 | --- | --- | --- |
-| Discovery For You grid (`InfiniteDiscoveryFeed`) | `1380:337` | Photos only: outfit photos plus retailer product photos (no titles or prices; the product page opens on tap), floating "Search Styles" above the tab bar, no Save pill or bookmark row. Friends cards have no Save control. Saved-posts code remains but has no entry point. |
-| My Closet (`PrototypeClosetView`), outfit detail and Create Outfit (`PrototypeOutfitViews`) | `915:526`, `973:5888`, `1280:421`, `1273:173` | Chip row (Outfits, All, Wishlist, then one per category), `DSTile` piece grid with a "New" badge on the newest piece (added in the last 24 h), `DSOutfitCollage` outfit tiles, floating `Search Your Closet` plus a purple new-outfit button on the Outfits chip, search via `DSSearchSheet`. Outfit detail uses `DSBackHeader`, `DSOutfitCollage` and `DSItemRow` with a `DSMoreMenu` (Try On). Create Outfit: `DSLabeledField`, flat `DSChip`s, `DSTile(isChecked:)`, a Create Outfit button. Tapping a piece still opens `PrototypeItemDetailView` (not restyled). |
+| Discovery For You grid (`InfiniteDiscoveryFeed`) | `1380:337` | Photos only: outfit photos plus retailer product photos (no titles or prices; the product page opens on tap), floating "Search Styles & People" above the tab bar on both For You and Friends. The For You segment doubles as an All / Posts / Products dropdown. Friends cards expose comments, likes and outfit details; saving posts is not part of the design. |
+| My Closet (`PrototypeClosetView`), outfit detail and Create Outfit (`PrototypeOutfitViews`) | `915:526`, `973:5888`, `1280:421`, `1273:173` | Chip row (Outfits, All, Wishlist, then one per category), `DSTile` piece grid with a "New" badge on the newest piece (added in the last 24 h), `DSOutfitCollage` outfit tiles, floating `Search Your Closet` plus a purple new-outfit button on the Outfits chip, search via `DSSearchSheet`. Outfit detail uses `DSBackHeader` with a trailing `DSMoreMenu` (Delete Outfit, with confirmation; pieces stay in the closet), `DSOutfitCollage` (all four cells; empty ones show a plus that opens an Add a Piece sheet, one piece per category; a deviation from `1280:421`) and `DSItemRow` with a `DSMoreMenu` (Try On). Create Outfit: `DSLabeledField`, flat `DSChip`s, `DSTile(isChecked:)`, a Create Outfit button. Tapping a piece still opens `PrototypeItemDetailView` (not restyled). |
 | Camera (`CameraCaptureView`, `PrototypeImportView`) | `1012:388` | Full-screen live camera with `DSCameraControls`. Close returns to the previous tab; Upload offers photos (one item or full outfit) or a product link, and goes straight to the existing review sheets. Flip switches front and back cameras. |
-| Discovery (`DiscoveryHeader`, `DiscoveryIdeasView`) | `915:933` | For You / Friends header, photo tiles, floating "Search Styles". The one top switch controls `InfiniteDiscoveryFeed`: ranked outfit grid / chronological outfit cards. Its body is not fully migrated yet. |
+| Discovery (`DiscoveryHeader`, `DiscoveryIdeasView`) | `915:933` | For You / Friends header, photo tiles, floating "Search Styles & People". The one top switch controls `InfiniteDiscoveryFeed`: ranked outfit grid / chronological outfit cards. Its body is not fully migrated yet. |
 
 | My profile (`MyProfileView`) | none yet | Opened from the Discovery header's initial circle (`DSCircleButton(.initial)`, first letter of the account name). `DSBackHeader`, `ProfileHeader` with an initial avatar and closet summary, Posts / Followers / Following row, a 3-column grid of the user's posts, and Sign Out (`.ds(.secondary)` with a confirmation). No Figma frame exists; the name comes from the Firebase account (display name, else the email before "@") until a UserProfile service exists. Followers and Following show "–" placeholders, and posts are filtered from the 20 most recent until `PostFunctions` has an author query. |
 
+The asset-catalog `AccentColor` matches `DSColor.brand`, so system controls (alerts, links, toggles, form buttons) are purple instead of blue.
+
+Sign-in (`Authentication`) uses `DSLabeledField`. It has no Figma frame.
+
 Other feature views still use their own styling.
+
+## Copy
+
+- Titles, buttons and menu actions use Title Case; messages are sentences.
+- A closet entry is a "piece". The Figma string "Select Items" is the exception.
+- Failures start with "Couldn’t"; the retry button says "Try Again".
 
 ## Navigation
 
@@ -135,7 +160,13 @@ below it compile but were not compared to their frames.
 
 ## Open items
 
-- Closet screens are migrated except `PrototypeItemDetailView` (Form layout) and the Wishlist list. Import review still uses its own styling.
+- The closet chip row sits on a solid white bar so the grid does not show through it (product decision, November 28).
+- The app icon uses a darker purple gradient (November 28).
+- The post card's outfit details button uses Tabler `shopping-bag-question` (product decision, November 28) in place of the frame's store icon.
+- The Friends feed is a horizontal stack of `DSPostCard`s (`ClosetRail`, `Drape.metal`) that follows frame `922:1100`, with these product decisions from November 28: no page dots, no purple outline or shadow on the waiting cards, and a swing and fabric ripple while swiping (off with Reduce Motion). The post menu is a button and dialog because the shader cannot draw a `Menu`. Building the shader needs Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`).
+- `DSColor.brand` text on white (system links and form buttons) is about 3:1 contrast, below 4.5:1 for small text. A darker text accent is TBD.
+- Raised chips and the segment thumb have a thin white edge (and a faint inner highlight) in `915:526` and `915:933` that the app does not draw.
+- Closet screens are migrated except `PrototypeItemDetailView` (Form layout) and the Wishlist list. Camera and shared-image review follow `777:6352`, `1012:282` and `1253:449`; the multi-photo import review still uses its own styling. Deviations: those frames have no close control, so review places the camera's `DSCloseButton` over the top-left corner (it discards the photo); the outfit name field was dropped to match the import frame (outfits save as "Shared outfit"); a piece with no catalog match shows one "Your photo" row.
 - Create Outfit drops the old drag-and-resize arranger: pieces are placed automatically. The Figma filter row starts with "Outfits"; this uses "All" instead because there is nothing to pick from an outfit. Outfit detail keeps a "Try On Outfit" button that is not in the frame. The camera screen uses `DSCameraControls`.
 - The camera needs a real device to show a live preview; the simulator shows the "unavailable" message.
   Capture, flip and the live preview were not exercised.
@@ -149,10 +180,8 @@ below it compile but were not compared to their frames.
 - The persistent comment sheet uses shared tokens and button styles. Live Figma
   design-context access was unavailable; an independent frame comparison is pending.
 
-- The main-branch integration retains Saved Posts access in a separate bookmark row below the Discovery header, plus the existing save control on Friends cards and outfit previews. This preserves the working saved-post flow; the added access has not been compared to the live Figma frame.
+- Saved Posts and the Friends-card save control were removed from the active Discovery flow because they are not present in the approved design.
 
-- The Discovery header shows a profile icon where the mockup shows the user's initial;
-  the session does not expose a display name yet.
 - The mockups are light mode only; dark-mode colors are TBD.
 - `DSFont` sizes are fixed and do not scale with Dynamic Type.
 - The product scope still describes three tabs; the app and mockups have four

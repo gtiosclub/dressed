@@ -621,12 +621,47 @@ private struct OOTDShopItem: Identifiable {
 }
 
 /// Uses bundled images only for explicitly identified sample posts; real posts load published media.
+/// Lets a feed drop a post whose photo cannot be loaded instead of showing a placeholder tile.
+struct PostArtworkUnavailableAction {
+    let handler: (String) -> Void
+    init(_ handler: @escaping (String) -> Void) { self.handler = handler }
+    func callAsFunction(_ postId: String) { handler(postId) }
+}
+
+extension EnvironmentValues {
+    @Entry var postArtworkUnavailable: PostArtworkUnavailableAction?
+    /// Set by the Outfit Preview: show the whole photo at its own proportions instead of filling a fixed box.
+    @Entry var postArtworkShowsWholePhoto = false
+}
+
 struct PostArtwork: View {
     let post: Post
     var cornerRadius: CGFloat = DSRadius.lg
     @StateObject private var model = PublishedPostImageModel()
+    @Environment(\.postArtworkUnavailable) private var onUnavailable
+    @Environment(\.postArtworkShowsWholePhoto) private var showsWholePhoto
 
     var body: some View {
+        Group {
+            if showsWholePhoto, let image = model.image {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else if showsWholePhoto {
+                // Placeholder box until the photo's own proportions are known.
+                filled.aspectRatio(DSPostCard<EmptyView>.defaultPhotoAspectRatio, contentMode: .fit)
+            } else {
+                filled
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(model.image == nil ? "Post image unavailable" : "Outfit photo")
+        .task(id: post.id + "|" + post.mediaPath) {
+            await model.load(post)
+            if !Task.isCancelled, model.image == nil { onUnavailable?(post.id) }
+        }
+    }
+
+    private var filled: some View {
         GeometryReader { geometry in
             ZStack {
                 DSColor.tile
@@ -637,7 +672,10 @@ struct PostArtwork: View {
                         .frame(width: geometry.size.width, height: geometry.size.height)
                         .clipped()
                 } else if model.isLoading {
-                    ProgressView("Loading outfit…")
+                    // Plain text: the Friends rail's shader cannot draw the UIKit-backed `ProgressView`.
+                    Text("Loading outfit…")
+                        .font(DSFont.search)
+                        .foregroundStyle(DSColor.textMuted)
                 } else {
                     VStack(spacing: DSSpacing.sm) {
                         DSIcon("TablerPhoto", size: 24)
@@ -647,10 +685,6 @@ struct PostArtwork: View {
                 }
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(model.image == nil ? "Post image unavailable" : "Outfit photo")
-        .task(id: post.id + "|" + post.mediaPath) { await model.load(post) }
     }
 }
 

@@ -9,6 +9,7 @@ struct DiscoveryIdeasView: View {
     @State private var dismissedStyles: Set<String> = []
     @State private var isSearchFocused = false
     private let usesDemoStyles: Bool
+    @Environment(\.dismiss) private var dismiss
 
     private let columns = [GridItem(.flexible(), spacing: DSSpacing.md), GridItem(.flexible(), spacing: DSSpacing.md)]
     private let styles = ["Y2K", "Colorful", "Trendy", "Comfortable", "Monotone", "Vintage", "Minimal", "Streetwear"]
@@ -57,10 +58,14 @@ struct DiscoveryIdeasView: View {
         .background(DSColor.background)
         .overlay(alignment: .bottom) {
             if !isSearchFocused {
-                DSFloatingSearchButton(title: submittedQuery.isEmpty ? "Search Products" : submittedQuery) {
+                DSFloatingSearchButton(
+                    title: submittedQuery.isEmpty ? "Search Products" : submittedQuery,
+                    // Clearing the results returns to the Discovery feed.
+                    onClear: submittedQuery.isEmpty ? nil : { dismiss() },
+                    identifier: "discovery.searchButton"
+                ) {
                     isSearchFocused = true
                 }
-                .accessibilityIdentifier("discovery.searchButton")
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.bottom, DSSpacing.sm)
             }
@@ -137,7 +142,7 @@ struct DiscoveryIdeasView: View {
             } description: {
                 Text(message)
             } actions: {
-                Button("Retry", action: search)
+                Button("Try Again", action: search)
             }
         case .loaded(let products):
             let visible = products.filter(matchesStyles)
@@ -273,9 +278,7 @@ private struct DiscoveryIdeaTile: View {
     let product: CatalogProduct
 
     var body: some View {
-        DSTile(style: .photo) {
-            CatalogProductImage(product: product)
-        }
+        DSTile { CatalogProductImage(product: product) }
     }
 }
 
@@ -292,9 +295,7 @@ struct DiscoveryIdeaDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DSSpacing.md) {
-                DSTile(style: .photo) {
-                    CatalogProductImage(product: product)
-                }
+                DSTile { CatalogProductImage(product: product, maxPixel: 1200) }
                 Text(product.title)
                     .font(.title2.weight(.semibold))
                     .foregroundStyle(DSColor.textPrimary)
@@ -303,20 +304,6 @@ struct DiscoveryIdeaDetailView: View {
                     .foregroundStyle(DSColor.textMuted)
                 if let description = product.retailProduct?.description, !description.isEmpty {
                     Text(description).font(DSFont.body)
-                }
-                if let photos = product.retailProduct?.photos, photos.count > 1 {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: DSSpacing.sm) {
-                            ForEach(Array(photos.dropFirst().enumerated()), id: \.offset) { _, photo in
-                                AsyncImage(url: photo.url) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: { ProgressView() }
-                                .frame(width: 160, height: 200)
-                                .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg))
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("catalog.photoGallery")
                 }
                 if let options = product.retailProduct?.variantOptions {
                     ForEach(options.keys.sorted(), id: \.self) { key in
@@ -344,7 +331,7 @@ struct DiscoveryIdeaDetailView: View {
             }
             .padding(DSSpacing.lg)
         }
-        .navigationTitle("Retail product")
+        .navigationTitle("Product")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }

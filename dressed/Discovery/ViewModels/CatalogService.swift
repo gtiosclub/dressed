@@ -9,12 +9,19 @@ enum DiscoveryCatalogSource {
     static var current: any CatalogSearching {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
+        // `-bundledCatalog` keeps the shipped products during a mock sign-in; UI tests omit it.
+        if arguments.contains("-bundledCatalog"), let index = BundledCatalog.index {
+            return BundledCatalogService(index: index)
+        }
         if arguments.contains("-demoCatalog") || arguments.contains("-mockSignedIn") || arguments.contains("-mockSession") {
             return DemoCatalogService()
         }
         #endif
         if let baseURL = CatalogConfiguration.baseURL {
             return HTTPCatalogService(baseURL: baseURL)
+        }
+        if let index = BundledCatalog.index {
+            return BundledCatalogService(index: index)
         }
         return FirebaseCatalogService()
     }

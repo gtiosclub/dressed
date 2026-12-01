@@ -6,10 +6,30 @@ struct AvatarStudioView: View {
     @ObservedObject var model: OutfitStudioModel
     var closet: PrototypeClosetStore?
     let items: [ClothingItem]
-    let outfits: PrototypeOutfitStore
+    @ObservedObject var outfits: PrototypeOutfitStore
     let image: (ClothingItem) -> Image
     var uiImage: ((ClothingItem) -> UIImage?)?
+    let ownerId: String
+    @State private var tryOn: TryOnEditorModel
 
+    init(
+        model: OutfitStudioModel,
+        closet: PrototypeClosetStore?,
+        items: [ClothingItem],
+        outfits: PrototypeOutfitStore,
+        image: @escaping (ClothingItem) -> Image,
+        uiImage: ((ClothingItem) -> UIImage?)?,
+        ownerId: String
+    ) {
+        self.model = model
+        self.closet = closet
+        self.items = items
+        _outfits = ObservedObject(wrappedValue: outfits)
+        self.image = image
+        self.uiImage = uiImage
+        self.ownerId = ownerId
+        _tryOn = State(initialValue: TryOnEditorModel(ownerId: ownerId))
+    }
 
     enum StudioTab: String, CaseIterable, Identifiable {
         case tryOn = "Try On"
@@ -25,8 +45,11 @@ struct AvatarStudioView: View {
 
     @State private var draftOutfitName = ""
     @State private var activeTab: StudioTab = .tryOn
+    @State private var showingTakePic = false
     @State private var itemDetailSheet: ItemDetailSheet?
     @State private var outfitSavedAlert = false
+    @State private var saveError: String?
+    @State private var showingFullScreen = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -61,53 +84,58 @@ struct AvatarStudioView: View {
 
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    let placements: [OutfitPlacement] =
-                        ClothingCategory.layerOrder.enumerated().compactMap { layer, category in
-                            guard let item = model.worn[category] else {
-                                return nil
-                            }
-
-                            return OutfitPlacement(
-                                itemId: item.id,
-                                centerX: 0.5,
-                                centerY: 0.5,
-                                width: 0.5,
-                                rotationDegrees: 0,
-                                layer: layer
-                            )
-                        }
-
-                    let typedName = draftOutfitName.trimmingCharacters(
-                        in: .whitespacesAndNewlines
-                    )
-
-                    let outfitName = typedName.isEmpty
-                        ? "Unnamed Outfit \(outfits.outfits.count + 1)"
-                        : typedName
-
-                    do {
-                        try outfits.save(
-                            name: outfitName,
-                            placements: placements,
-                            availableItems: items
-                        )
-
-                        draftOutfitName = ""
-                        outfitSavedAlert = true
-                    } catch {
-                        print("Could not save outfit: \(error.localizedDescription)")
-                    }
+                    showingTakePic = true
                 } label: {
-                    Label("Save Outfit", tabler: "TablerHeart")
+                    Image(systemName: "camera")
                 }
-                .disabled(model.worn.isEmpty)
+                .accessibilityLabel("Take photo of avatar")
             }
 
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showingFullScreen = true
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                }
+                .accessibilityLabel("Full screen try-on")
+            }
         }
-        .alert("Outfit Saved", isPresented: $outfitSavedAlert) {
-            Button("OK", role: .cancel) { outfitSavedAlert = false }
+        .alert(
+            "Could not update saved outfits",
+            isPresented: Binding(get: { saveError != nil }, set: { if !$0 { saveError = nil } })
+        ) {
+            Button("OK", role: .cancel) { saveError = nil }
         } message: {
-            Text("Find it under Saved Fits in Try On.")
+            Text(saveError ?? "Please try again.")
+        }
+        .sheet(isPresented: $showingTakePic) {
+            NavigationStack {
+                StudioTakePicView(model: model, image: image, uiImage: uiImage)
+            }
+        }
+        .fullScreenCover(isPresented: $showingFullScreen) {
+            FullScreenTryOnView(
+                model: model,
+                tryOn: tryOn,
+                items: items,
+                image: image,
+                uiImage: uiImage
+            )
+        }
+        .task {
+            GarmentBodyPartCoordinator.shared(for: ownerId).attach(tryOn: tryOn)
+            await tryOn.begin(from: TryOnBitmap.neutralFigure())
+            let photos = Dictionary(
+                uniqueKeysWithValues: items.compactMap { item -> (String, UIImage)? in
+                    guard let photo = uiImage?(item) else { return nil }
+                    return (item.id, photo)
+                }
+            )
+            GarmentBodyPartCoordinator.shared(for: ownerId).backfill(items: items, photos: photos)
+            syncFits()
+        }
+        .onChange(of: wornSignature) { _, _ in
+            syncFits()
         }
 
         .sheet(item: $itemDetailSheet) { sheet in
@@ -115,6 +143,7 @@ struct AvatarStudioView: View {
                 NavigationStack {
                     PrototypeItemDetailView(
                         closet: closet,
+                        ownerId: ownerId,
                         itemID: sheet.id,
                         onTryOn: { item in
                             model.worn[item.category] = item
@@ -139,26 +168,34 @@ struct AvatarStudioView: View {
         return items.filter { $0.category == trayCategory }
     }
 
+    private var wornSignature: String {
+        model.worn
+            .map { "\($0.key.rawValue):\($0.value.id)" }
+            .sorted()
+            .joined(separator: "|")
+    }
+
+    /// Keeps the generated outfit matched to the pieces selected in the studio.
+    private func syncFits() {
+        tryOn.syncWornItems(
+            worn: model.worn,
+            closet: items,
+            uiImage: { uiImage?($0) },
+            avatarSource: TryOnBitmap.neutralFigure()
+        )
+    }
+
     private var studioTryOnContent: some View {
         VStack(spacing: 6) {
-            ZStack(alignment: .trailing) {
-                AvatarView(
-                    look: model.look,
-                    worn: model.worn,
-                    image: image,
-                    uiImage: uiImage,
-                    zoom: model.zoom
-                )
-                StudioZoomSlider(zoom: $model.zoom).padding(.trailing, 8)
-            }
+            TryOnFittedFigure(model: tryOn, allowsPlacementGestures: true)
             .overlay(alignment: .bottomLeading) {
-                StudioUndoRedoButtons(
+                OutfitUndoRedoButtons(
                     canUndo: model.canUndo,
                     canRedo: model.canRedo,
                     undo: { model.undo(available: Set(items.map(\.id))) },
                     redo: { model.redo(available: Set(items.map(\.id))) }
                 )
-                .padding(8)
+                .padding(DSSpacing.sm)
             }
 
             // Currently worn quick chips
@@ -251,6 +288,14 @@ struct AvatarStudioView: View {
             if model.worn[category]?.id == item.id {
                 model.worn[category] = nil
             } else {
+                var proposed = model.worn
+                proposed[category] = item
+                if !tryOn.canApplyStudioWorn(proposed) {
+                    #if DEBUG
+                    NSLog("[TryOn] tray skipped — aligned combo not cached")
+                    #endif
+                    return
+                }
                 // Replace whatever is currently worn in this category.
                 model.worn[category] = item
             }
@@ -434,6 +479,88 @@ struct AvatarStudioView: View {
             }
             .padding(12)
         }
+        .overlay(alignment: .bottom) {
+            HStack(spacing: 16) {
+                StudioBarButton(
+                    symbol: isCurrentOutfitSaved ? "heart.fill" : "heart",
+                    tint: isCurrentOutfitSaved ? .red : .primary,
+                    label: isCurrentOutfitSaved ? "Remove from saved outfits" : "Save outfit",
+                    value: isCurrentOutfitSaved ? "Saved" : "Not saved",
+                    id: "studio.heart",
+                    action: toggleSavedOutfit
+                )
+                .disabled(model.worn.isEmpty)
+                .symbolEffect(.bounce, value: isCurrentOutfitSaved)
+
+                StudioBarButton(
+                    symbol: "camera.viewfinder",
+                    tint: .primary,
+                    label: "Screenshot",
+                    value: nil,
+                    id: "studio.screenshot",
+                    action: { showingTakePic = true }
+                )
+            }
+            .padding(.bottom, 16)
+        }
+    }
+
+    // MARK: - Heart (save outfit)
+
+    private var wornItemIds: Set<String> { Set(model.worn.values.map(\.id)) }
+
+    /// The outfit being worn is a saved outfit when one with exactly the same pieces exists.
+    private var isCurrentOutfitSaved: Bool {
+        !outfits.outfits(matching: wornItemIds).isEmpty
+    }
+
+    /// Saves the worn outfit, or removes it from the saved outfits if it is already there.
+    private func toggleSavedOutfit() {
+        guard !model.worn.isEmpty else { return }
+        do {
+            if isCurrentOutfitSaved {
+                try outfits.deleteOutfits(matching: wornItemIds)
+                return
+            }
+            let placements = ClothingCategory.layerOrder.enumerated().compactMap { layer, category in
+                model.worn[category].map { item in
+                    OutfitPlacement(
+                        itemId: item.id, centerX: 0.5, centerY: 0.5, width: 0.5, rotationDegrees: 0, layer: layer
+                    )
+                }
+            }
+            let typedName = draftOutfitName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let name = typedName.isEmpty ? "Unnamed Outfit \(outfits.outfits.count + 1)" : typedName
+            try outfits.save(name: name, placements: placements, availableItems: items)
+            draftOutfitName = ""
+        } catch {
+            saveError = error.localizedDescription
+        }
+    }
+}
+
+// MARK: - Full Body bottom bar button
+
+private struct StudioBarButton: View {
+    let symbol: String
+    let tint: Color
+    let label: String
+    let value: String?
+    let id: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(tint)
+                .frame(width: 56, height: 56)
+                .background(.thinMaterial, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(value ?? "")
+        .accessibilityIdentifier(id)
     }
 }
 
@@ -456,44 +583,6 @@ private struct SavedFitThumbnail: View {
             allowsInteraction: false
         )
         .allowsHitTesting(false)
-    }
-}
-
-// MARK: - Undo / Redo
-
-private struct StudioUndoRedoButtons: View {
-    let canUndo: Bool
-    let canRedo: Bool
-    let undo: () -> Void
-    let redo: () -> Void
-
-    var body: some View {
-        HStack(spacing: 10) {
-            button(
-                "TablerArrowBackUp", label: "Undo outfit change", id: "studio.undo",
-                enabled: canUndo, action: undo
-            )
-            button(
-                "TablerArrowForwardUp", label: "Redo outfit change", id: "studio.redo",
-                enabled: canRedo, action: redo
-            )
-        }
-    }
-
-    private func button(
-        _ symbol: String, label: String, id: String, enabled: Bool, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            DSIcon(symbol, size: 20)
-                .font(.body.weight(.semibold))
-                .frame(width: 40, height: 40)
-                .background(.thinMaterial, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(id)
     }
 }
 

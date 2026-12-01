@@ -39,7 +39,7 @@ final class SavedPostsViewModel: ObservableObject {
 
     func errorMessage(for postId: String) -> String? {
         guard let write = state.failedWrite, write.postId == postId else { return nil }
-        return write.save ? "Couldn't save. Try again." : "Couldn't remove. Try again."
+        return write.save ? "Couldn’t save. Try again." : "Couldn’t remove. Try again."
     }
 
     /// Handles a toggle report. The post on screen lets a confirmed save show its card right away.

@@ -11,14 +11,53 @@ struct ContentView: View {
         Group {
             switch session.state {
             case .checking:
-                ProgressView("Checking your session…")
+                ProgressView("Signing you in…")
 
             case .signedOut:
                 Authentication(session: session)
 
             case .signedIn(let userId):
-                AppTabs(session: session, userId: userId)
+                SignedInRoot(session: session, userId: userId)
                     .id(userId)
+            }
+        }
+    }
+}
+
+/// Shows avatar onboarding once per account on this device, then the tabs.
+private struct SignedInRoot: View {
+    @ObservedObject var session: SessionViewModel
+    let userId: String
+
+    @State private var showsOnboarding: Bool
+
+    init(session: SessionViewModel, userId: String) {
+        self.session = session
+        self.userId = userId
+        _showsOnboarding = State(initialValue: AvatarOnboardingStore.needsOnboarding(ownerId: userId))
+    }
+
+    var body: some View {
+        Group {
+            if showsOnboarding {
+                AvatarOnboardingView(
+                    ownerId: userId,
+                    creator: AvatarOnboardingStore.creator(ownerId: userId),
+                    onFinish: {
+                        withAnimation(.easeOut(duration: 0.25)) { showsOnboarding = false }
+                    }
+                )
+                .transition(.opacity)
+            } else {
+                AppTabs(session: session, userId: userId)
+                    .transition(.opacity)
+            }
+        }
+        .task(id: userId) {
+            guard showsOnboarding else { return }
+            if await TryOnCloudSync.hasCloudAvatar(ownerId: userId) {
+                AvatarOnboardingStore(ownerId: userId).markComplete()
+                showsOnboarding = false
             }
         }
     }
@@ -29,9 +68,11 @@ private struct AppTabs: View {
     let userId: String
 
     @StateObject private var closet: PrototypeClosetStore
-    @StateObject private var savedPosts: SavedPostsViewModel
     @StateObject private var postLikes: PostLikesViewModel
     @StateObject private var profile: MyProfileModel
+    @StateObject private var userProfiles: UserProfileStore
+    @StateObject private var follows: FollowViewModel
+    @StateObject private var moderation: ModerationViewModel
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -40,10 +81,15 @@ private struct AppTabs: View {
     @State private var isKeyboardVisible = false
     @State private var isCreatingPost = false
     @State private var discoverySection = 0
+    @State private var discoveryFilter = DiscoveryContentFilter.posts
     @State private var isSearchingDiscovery = false
     @State private var isShowingProfile = false
+    @State private var selectedAuthorId: String?
+    @State private var deletedPostIds: Set<String> = []
     @State private var isSearchingCloset = false
     @State private var closetSearchText = ""
+    /// Goes up with each outfit import; the closet restarts on its Outfits chip.
+    @State private var outfitImports = 0
     @State private var discoverySearchQuery: String?
     @State private var signOutError: String?
     @State private var pendingSharedImage: ReviewImage?
@@ -67,16 +113,14 @@ private struct AppTabs: View {
         _closet = StateObject(
             wrappedValue: PrototypeClosetStore(ownerId: userId)
         )
-        _savedPosts = StateObject(wrappedValue: SavedPostsViewModel(
-            ownerId: userId,
-            saves: DiscoveryPostSource.currentSavedPosts,
-            posts: DiscoveryPostSource.current
-        ))
         _postLikes = StateObject(wrappedValue: PostLikesViewModel(
             ownerId: userId,
             service: DiscoveryPostSource.currentPostLikes
         ))
         _profile = StateObject(wrappedValue: MyProfileModel(ownerId: userId, service: DiscoveryPostSource.current))
+        _userProfiles = StateObject(wrappedValue: UserProfileStore(service: DiscoveryPostSource.currentUserProfiles))
+        _follows = StateObject(wrappedValue: FollowViewModel(ownerId: userId, service: DiscoveryPostSource.currentFollows))
+        _moderation = StateObject(wrappedValue: ModerationViewModel(ownerId: userId, service: DiscoveryPostSource.currentModeration))
 
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
@@ -93,22 +137,66 @@ private struct AppTabs: View {
     }
 
     @ViewBuilder private var ootdFeed: some View {
+        let categories = closet.items.map(\.category)
+        let openProfile: (String) -> Void = { authorId in
+            if authorId == userId {
+                isShowingProfile = true
+            } else {
+                selectedAuthorId = authorId
+            }
+        }
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if DiscoveryPostSource.isDemo {
             InfiniteDiscoveryFeed.demo(
                 failSecondPage: arguments.contains("-failDiscoveryPage"),
+                authorId: userId,
                 section: $discoverySection,
-                showingCreate: $isCreatingPost, isSearching: $isSearchingDiscovery,
-                savedPosts: savedPosts, compositionSource: postCompositionSource, postLikes: postLikes
+                contentFilter: discoveryFilter,
+                showingCreate: $isCreatingPost,
+                isSearching: $isSearchingDiscovery,
+                compositionSource: postCompositionSource,
+                postLikes: postLikes,
+                userProfiles: userProfiles,
+                follows: follows,
+                moderation: moderation,
+                closetCategories: categories,
+                deletedPostIds: $deletedPostIds,
+                onOpenProfile: openProfile
             )
         } else {
-            InfiniteDiscoveryFeed.live(authorId: userId, section: $discoverySection, showingCreate: $isCreatingPost,
-                                       isSearching: $isSearchingDiscovery, savedPosts: savedPosts, compositionSource: postCompositionSource, postLikes: postLikes)
+            InfiniteDiscoveryFeed.live(
+                authorId: userId,
+                section: $discoverySection,
+                contentFilter: discoveryFilter,
+                showingCreate: $isCreatingPost,
+                isSearching: $isSearchingDiscovery,
+                compositionSource: postCompositionSource,
+                postLikes: postLikes,
+                userProfiles: userProfiles,
+                follows: follows,
+                moderation: moderation,
+                closetCategories: categories,
+                deletedPostIds: $deletedPostIds,
+                onOpenProfile: openProfile
+            )
         }
         #else
-        InfiniteDiscoveryFeed.live(authorId: userId, section: $discoverySection, showingCreate: $isCreatingPost,
-                                   isSearching: $isSearchingDiscovery, savedPosts: savedPosts, compositionSource: postCompositionSource, postLikes: postLikes)
+        InfiniteDiscoveryFeed.live(
+            authorId: userId,
+            section: $discoverySection,
+            contentFilter: discoveryFilter,
+            showingCreate: $isCreatingPost,
+            isSearching: $isSearchingDiscovery,
+            compositionSource: postCompositionSource,
+            postLikes: postLikes,
+            userProfiles: userProfiles,
+            follows: follows,
+            moderation: moderation,
+            closetCategories: categories,
+            deletedPostIds: $deletedPostIds,
+            onOpenProfile: openProfile
+        )
         #endif
     }
 
@@ -126,6 +214,7 @@ private struct AppTabs: View {
                         ownerId: userId,
                         isSearching: $isSearchingCloset,
                         searchText: $closetSearchText,
+                        startsOnOutfits: outfitImports > 0,
                         onTryOn: { item in
                             studio.worn[item.category] = item
                             selectedTab = 3
@@ -140,6 +229,8 @@ private struct AppTabs: View {
                         }
                     )
                 }
+                // A new identity also pops any pushed closet screen.
+                .id(outfitImports)
                 .toolbar(.hidden, for: .tabBar)
                 .tag(0)
 
@@ -149,7 +240,8 @@ private struct AppTabs: View {
                     VStack(spacing: 0) {
                         DiscoveryHeader(
                             section: $discoverySection,
-                            profileInitial: profileInitial(session.accountName),
+                            filter: $discoveryFilter,
+                            profileInitial: profileInitial(userProfiles.profile(for: userId)?.displayName ?? session.accountName),
                             onProfile: { isShowingProfile = true },
                             onCreatePost: {
                                 discoverySection = 1
@@ -171,7 +263,23 @@ private struct AppTabs: View {
                             pieceCount: closet.items.count,
                             outfitCount: outfits.outfits.count,
                             model: profile,
-                            onSignOut: signOut
+                            onSignOut: signOut,
+                            ownerId: userId,
+                            userProfiles: userProfiles,
+                            follows: follows,
+                            onDeletePost: { post in
+                                try await DiscoveryPostSource.current.deletePost(id: post.id)
+                                deletedPostIds.insert(post.id)
+                            }
+                        )
+                    }
+                    .navigationDestination(item: $selectedAuthorId) { authorId in
+                        AuthorProfileView(
+                            authorId: authorId,
+                            currentUserId: userId,
+                            userProfiles: userProfiles,
+                            follows: follows,
+                            moderation: moderation
                         )
                     }
                 }
@@ -189,7 +297,12 @@ private struct AppTabs: View {
                             deferredSharedId = nil
                             deferredSharedLinkId = nil
                             presentNextShare()
-                        } : nil
+                        } : nil,
+                        onReviewImage: { image in
+                            guard pendingSharedImage == nil, pendingSharedLink == nil else { return }
+                            presentedSharedId = image.id
+                            pendingSharedImage = image
+                        }
                     )
                 }
                 .toolbar(.hidden, for: .tabBar)
@@ -214,7 +327,9 @@ private struct AppTabs: View {
             }
             // Hidden while typing, like the system tab bar.
             // The camera is full screen: its close button returns to the previous tab.
-            if !isKeyboardVisible && selectedTab != 2 {
+            // The avatar tab keeps it: its only keyboard is the picker sheet's, which covers the bar,
+            // and removing it would resize the avatar behind the sheet.
+            if (!isKeyboardVisible || selectedTab == 3) && selectedTab != 2 {
                 DSTabBar(
                     items: [
                         .init(tag: 0, title: "Closet", icon: "TablerHanger2", accessibilityIdentifier: "tab.closet"),
@@ -230,9 +345,18 @@ private struct AppTabs: View {
             // Covers the whole screen, header and tab bar included, like the Figma open state.
             if isSearchingDiscovery {
                 DiscoverySearchOverlay(
+                    userProfiles: userProfiles,
                     onSearch: { query in
                         isSearchingDiscovery = false
                         discoverySearchQuery = query
+                    },
+                    onOpenProfile: { authorId in
+                        isSearchingDiscovery = false
+                        if authorId == userId {
+                            isShowingProfile = true
+                        } else {
+                            selectedAuthorId = authorId
+                        }
                     },
                     onClose: { isSearchingDiscovery = false }
                 )
@@ -256,8 +380,23 @@ private struct AppTabs: View {
         .animation(.easeOut(duration: 0.2), value: isSearchingDiscovery)
         .animation(.easeOut(duration: 0.2), value: isSearchingCloset)
         #if DEBUG
-        .task { DemoClosetSeeder.seedIfNeeded(closet: closet, outfits: outfits) }
+        .task {
+            if ProcessInfo.processInfo.arguments.contains("-seedClosetFixture") {
+                try? ClosetFixture.seed(into: closet)
+            }
+            DemoClosetSeeder.seedIfNeeded(closet: closet, outfits: outfits)
+        }
         #endif
+        .task {
+            await userProfiles.ensureOwnProfile(userId: userId, accountName: session.accountName)
+            await follows.loadFollowing()
+            await moderation.loadBlockedUsers()
+        }
+        .task(id: userId) {
+            AlignedOutfitCloudCache.resetSessionHydrateGate(ownerId: userId)
+            await ClosetCloudSync.restoreClosetFromCloudIfNeeded(closet: closet, ownerId: userId)
+            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2(ownerId: userId, reason: "sign-in")
+        }
         .onChange(of: selectedTab) { old, new in
             if new == 2 && old != 2 { tabBeforeCamera = old }
         }
@@ -271,7 +410,7 @@ private struct AppTabs: View {
         // MARK: - Sign Out Error
 
         .alert(
-            "Could not sign out",
+            "Couldn’t sign out",
             isPresented: Binding(
                 get: { signOutError != nil },
                 set: {
@@ -311,7 +450,7 @@ private struct AppTabs: View {
 
         // MARK: - Shared Image Review
 
-        .sheet(
+        .fullScreenCover(
             item: $pendingSharedImage,
             onDismiss: {
                 if let presentedSharedId {
@@ -327,10 +466,7 @@ private struct AppTabs: View {
                 ownerId: userId,
                 closet: closet,
                 recognizer: sharedRecognitionService,
-                onLater: {
-                    deferredSharedId = image.id
-                    pendingSharedImage = nil
-                },
+                matcher: productMatcher,
                 onDiscard: {
                     SharedImageInbox.remove(id: image.id)
                     presentedSharedId = nil
@@ -342,6 +478,11 @@ private struct AppTabs: View {
                     presentedSharedId = nil
                     deferredSharedId = nil
                     pendingSharedImage = nil
+                },
+                onSavedOutfit: {
+                    closetSearchText = ""
+                    outfitImports += 1
+                    selectedTab = 0
                 }
             )
         }
@@ -388,6 +529,17 @@ private struct AppTabs: View {
                 catch { sharedImageError = error.localizedDescription }
             }
 
+            // Reviews a photo from this Mac, for simulator checks with real images.
+            if let marker = arguments.firstIndex(of: "-importPhoto"),
+               arguments.indices.contains(marker + 1) {
+                do {
+                    let data = try Data(contentsOf: URL(fileURLWithPath: arguments[marker + 1]))
+                    _ = try SharedImageInbox.enqueue(imageData: data, ownerId: userId, source: "Debug photo")
+                } catch {
+                    sharedImageError = error.localizedDescription
+                }
+            }
+
             if let marker = arguments.firstIndex(
                 of: "-seedShareFixture"
             ),
@@ -427,6 +579,18 @@ private struct AppTabs: View {
         return OnDeviceImportRecognitionService()
     }
 
+
+    private var productMatcher: any ProductMatching {
+        #if DEBUG
+        // Fixture-backed import tests isolate review behavior from catalog matches unless they opt in.
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-mockSignedIn") && !arguments.contains("-demoMatches") {
+            return NoProductMatches()
+        }
+        #endif
+        if let indexed = CatalogIndexMatcher.configured { return indexed }
+        return CatalogVisualMatcher.shared
+    }
 
     private func signOut() {
         do {

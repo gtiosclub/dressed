@@ -1,0 +1,133 @@
+import { initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
+import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { defineSecret, defineString } from "firebase-functions/params";
+import pLimit from "p-limit";
+import { combinationsIncluding } from "./combinations.js";
+import { renderOne, loadCloset, loadAvatarProfile, downloadImageBytes, runComboPrefetch } from "./prefetchCore.js";
+
+initializeApp();
+
+const openAIKey = defineSecret("OPENAI_API_KEY");
+const parallelLimit = defineString("OUTFIT_PARALLEL_LIMIT", { default: "8" });
+const maxCombos = defineString("OUTFIT_MAX_COMBOS", { default: "0" });
+const defaultParallel = defineString("OUTFIT_DEFAULT_PARALLEL", { default: "4" });
+const defaultMaxCombos = defineString("OUTFIT_DEFAULT_MAX_COMBOS", { default: "4" });
+
+export const prefetchDefaultOutfits = onCall(
+  {
+    secrets: [openAIKey],
+    timeoutSeconds: 540,
+    memory: "1GiB",
+  },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) {
+      throw new HttpsError("unauthenticated", "Sign in required");
+    }
+    const apiKey = openAIKey.value();
+    if (!apiKey?.trim()) {
+      throw new HttpsError("failed-precondition", "OPENAI_API_KEY secret missing");
+    }
+
+    const data = request.data ?? {};
+    const combos = data.combos;
+    if (!Array.isArray(combos)) {
+      throw new HttpsError("invalid-argument", "combos must be an array of garment-id arrays");
+    }
+
+    const db = getFirestore();
+    const bucket = getStorage().bucket();
+    const parallel = Math.max(1, parseInt(defaultParallel.value(), 10) || 4);
+    const capRaw = parseInt(defaultMaxCombos.value(), 10);
+    const cap = Number.isFinite(capRaw) ? capRaw : 0;
+
+    try {
+      const stats = await runComboPrefetch({
+        uid,
+        combos,
+        db,
+        bucket,
+        apiKey,
+        parallelLimit: parallel,
+        maxCombos: cap,
+      });
+      return { ok: true, ...stats };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes("tryOn profile")) {
+        throw new HttpsError("failed-precondition", message);
+      }
+      if (message.includes("HTTP") || message.includes("fetching image")) {
+        throw new HttpsError("failed-precondition", "avatar or garment image unavailable");
+      }
+      throw new HttpsError("internal", message);
+    }
+  }
+);
+
+export const prefetchOutfitsOnClosetItemCreated = onDocumentCreated(
+  {
+    document: "users/{uid}/items/{itemId}",
+    secrets: [openAIKey],
+    timeoutSeconds: 540,
+    memory: "1GiB",
+  },
+  async (event) => {
+    const uid = event.params.uid;
+    const itemId = event.params.itemId;
+    const apiKey = openAIKey.value();
+    if (!apiKey?.trim()) {
+      console.error("OPENAI_API_KEY secret missing");
+      return;
+    }
+
+    const db = getFirestore();
+    const bucket = getStorage().bucket();
+    const closet = await loadCloset(db, uid);
+    const profile = await loadAvatarProfile(db, uid);
+    if (!profile?.canonicalStoragePath || profile.avatarVersion == null) {
+      console.warn("No tryOn profile for", uid, "— skip prefetch");
+      return;
+    }
+
+    const avatarBuf = await downloadImageBytes(bucket, profile.canonicalStoragePath);
+    const avatarVersion = profile.avatarVersion;
+    const avatarId = profile.avatarId;
+    const limit = Math.max(1, parseInt(parallelLimit.value(), 10) || 8);
+    const cap = parseInt(maxCombos.value(), 10) || 0;
+
+    const combos = combinationsIncluding(closet, itemId, cap);
+    console.log(`Prefetch ${combos.length} outfit combos for item ${itemId} (parallel ${limit})`);
+
+    const gate = pLimit(limit);
+    const results = await Promise.all(
+      combos.map((ids) =>
+        gate(async () => {
+          try {
+            return await renderOne({
+              uid,
+              garmentIds: ids,
+              closet,
+              avatarBuf,
+              avatarVersion,
+              avatarId,
+              apiKey,
+              db,
+              bucket,
+            });
+          } catch (err) {
+            console.error("Combo failed", ids.join(","), err);
+            return { error: err.message };
+          }
+        })
+      )
+    );
+
+    const rendered = results.filter((r) => r?.key && !r.skipped).length;
+    const skipped = results.filter((r) => r?.skipped).length;
+    console.log(`Prefetch done: rendered=${rendered} skipped=${skipped} errors=${results.filter((r) => r?.error).length}`);
+  }
+);

@@ -13,10 +13,15 @@ enum PrototypeOutfitError: LocalizedError {
         case .emptyName: "Give this outfit a name."
         case .emptyOutfit: "Select at least one piece."
         case .missingPiece: "A selected piece is no longer in your closet."
-        case .unavailableStorage: "Saved outfits could not be loaded. Try again."
+        case .unavailableStorage: "Couldn’t load saved outfits. Try again."
         case .duplicateCategory: "Choose only one piece per clothing category."
         }
     }
+}
+
+extension Outfit {
+    /// Ids of the closet items in this outfit. Two outfits with the same set are the same outfit.
+    var itemIds: Set<String> { Set(placements.map(\.itemId)) }
 }
 
 @MainActor
@@ -50,7 +55,7 @@ final class PrototypeOutfitStore: ObservableObject {
                 .sorted { $0.createdAt > $1.createdAt }
             error = nil
         } catch {
-            self.error = "Could not load saved outfits: \(error.localizedDescription)"
+            self.error = "Couldn’t load saved outfits: \(error.localizedDescription)"
         }
     }
 
@@ -96,5 +101,60 @@ final class PrototypeOutfitStore: ObservableObject {
         try JSONEncoder().encode(updated).write(to: file, options: .atomic)
         outfits = updated
         return outfit
+    }
+
+    /// Adds one closet piece to a saved outfit. Existing placements are kept, including
+    /// ones whose piece has since left the closet.
+    func addPiece(_ item: ClothingItem, toOutfit id: String, availableItems: [ClothingItem]) throws {
+        reload()
+        guard error == nil, let index = outfits.firstIndex(where: { $0.id == id }) else {
+            throw PrototypeOutfitError.unavailableStorage
+        }
+        guard item.ownerId == ownerId, availableItems.contains(where: { $0.id == item.id }) else {
+            throw PrototypeOutfitError.missingPiece
+        }
+        var updated = outfits
+        let used = updated[index].itemIds
+        guard !availableItems.contains(where: { used.contains($0.id) && $0.category == item.category }) else {
+            throw PrototypeOutfitError.duplicateCategory
+        }
+        let count = updated[index].placements.count
+        updated[index].placements.append(OutfitPlacement(
+            itemId: item.id,
+            centerX: 0.3 + Double(count % 3) * 0.2,
+            centerY: 0.3 + Double(count / 3) * 0.2,
+            width: 0.38,
+            rotationDegrees: 0,
+            layer: (updated[index].placements.map(\.layer).max() ?? -1) + 1
+        ))
+        updated[index].updatedAt = Date()
+        try JSONEncoder().encode(updated).write(to: file, options: .atomic)
+        outfits = updated
+    }
+
+    /// Saved outfits made of exactly these closet items, whatever their names or order.
+    func outfits(matching itemIds: Set<String>) -> [Outfit] {
+        guard !itemIds.isEmpty else { return [] }
+        return outfits.filter { $0.itemIds == itemIds }
+    }
+
+    /// Removes one saved outfit. An id that isn't saved is not an error.
+    func delete(id: String) throws {
+        try delete { $0.id == id }
+    }
+
+    /// Removes every saved outfit made of exactly these closet items, including duplicates.
+    func deleteOutfits(matching itemIds: Set<String>) throws {
+        guard !itemIds.isEmpty else { return }
+        try delete { $0.itemIds == itemIds }
+    }
+
+    private func delete(where shouldDelete: (Outfit) -> Bool) throws {
+        reload()
+        guard error == nil else { throw PrototypeOutfitError.unavailableStorage }
+        let remaining = outfits.filter { !shouldDelete($0) }
+        guard remaining.count != outfits.count else { return }
+        try JSONEncoder().encode(remaining).write(to: file, options: .atomic)
+        outfits = remaining
     }
 }

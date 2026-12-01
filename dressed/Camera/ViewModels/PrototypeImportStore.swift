@@ -24,7 +24,7 @@ nonisolated enum PrototypeImportError: LocalizedError {
         case .emptyName: "Enter a name before saving."
         case .invalidIdentifier: "This import has an invalid identifier. Choose the image again."
         case .missingItem: "This piece is no longer in your closet."
-        case .couldNotRemovePhoto: "Could not remove the private photo. Please try again."
+        case .couldNotRemovePhoto: "Couldn’t remove the private photo. Please try again."
         }
     }
 }
@@ -36,6 +36,8 @@ final class PrototypeClosetStore: ObservableObject {
 
     private let ownerId: String
     private let directory: URL
+    /// Decoded piece photos, so scrolling does not read and decode the same file on every redraw.
+    private let imageCache = NSCache<NSString, UIImage>()
 
     init(ownerId: String) {
         self.ownerId = ownerId
@@ -58,15 +60,23 @@ final class PrototypeClosetStore: ObservableObject {
                 .filter { $0.ownerId == ownerId }
                 .sorted { $0.createdAt > $1.createdAt }
             error = nil
+            #if !RECOGNITION_LAB
+            scheduleBodyPartBackfill()
+            #endif
         } catch {
-            self.error = "Could not load your saved pieces: \(error.localizedDescription)"
+            self.error = "Couldn’t load your saved pieces: \(error.localizedDescription)"
         }
     }
 
     func image(for item: ClothingItem) -> UIImage? {
         guard item.ownerId == ownerId,
               item.imagePath == "images/\(item.id).jpg" || item.imagePath == "images/\(item.id).png" else { return nil }
-        return UIImage(contentsOfFile: directory.appendingPathComponent(item.imagePath).path)
+        if let cached = imageCache.object(forKey: item.imagePath as NSString) { return cached }
+        let path = directory.appendingPathComponent(item.imagePath).path
+        guard let loaded = UIImage(contentsOfFile: path) else { return nil }
+        let image = loaded.preparingForDisplay() ?? loaded
+        imageCache.setObject(image, forKey: item.imagePath as NSString)
+        return image
     }
 
     func item(id: String) -> ClothingItem? {
@@ -74,6 +84,29 @@ final class PrototypeClosetStore: ObservableObject {
     }
 
     func belongs(to userID: String) -> Bool { ownerId == userID }
+
+    /// Union cloud Firestore items into local closet; cloud row wins on id clash. Writes JPEG/PNG under `images/`.
+    func mergeRestoredCloudItems(_ cloud: [ClothingItem], imageBytes: [String: Data]) throws {
+        var merged = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let imageDirectory = directory.appendingPathComponent("images", isDirectory: true)
+        try FileManager.default.createDirectory(at: imageDirectory, withIntermediateDirectories: true)
+        for var item in cloud where item.ownerId == ownerId {
+            if let data = imageBytes[item.id], !data.isEmpty {
+                let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
+                let rel = "images/\(item.id).\(isPNG ? "png" : "jpg")"
+                try data.write(to: directory.appendingPathComponent(rel), options: .atomic)
+                item.imagePath = rel
+                if let ui = UIImage(data: data) {
+                    imageCache.setObject(ui.preparingForDisplay() ?? ui, forKey: rel as NSString)
+                }
+            }
+            merged[item.id] = item
+        }
+        let sorted = merged.values.sorted { $0.createdAt > $1.createdAt }
+        try persist(sorted)
+        items = sorted
+        error = nil
+    }
 
     func save(imageData: Data, draftId: String, name: String, category: ClothingCategory) throws {
         guard error == nil else { throw PrototypeImportError.unavailableStorage }
@@ -107,11 +140,21 @@ final class PrototypeClosetStore: ObservableObject {
         let previousImage = fileManager.fileExists(atPath: imageURL.path)
             ? try Data(contentsOf: imageURL) : nil
         try encoded.write(to: imageURL, options: .atomic)
+        imageCache.removeObject(forKey: imagePath as NSString)
         do {
             try persist(updated)
             items = updated
             error = nil
+            #if !RECOGNITION_LAB
+            if let savedImage = UIImage(data: encoded) {
+                GarmentBodyPartCoordinator.shared(for: ownerId).itemSaved(record, image: savedImage)
+                Task {
+                    await ClosetCloudSync.syncSavedItem(record, imageData: encoded)
+                }
+            }
+            #endif
         } catch {
+            imageCache.removeObject(forKey: imagePath as NSString)
             if let previousImage {
                 try previousImage.write(to: imageURL, options: .atomic)
             } else {
@@ -154,6 +197,7 @@ final class PrototypeClosetStore: ObservableObject {
             throw error
         }
         items = updated
+        imageCache.removeObject(forKey: item.imagePath as NSString)
         #if !RECOGNITION_LAB
         GarmentPresetStore.remove(for: id)
         #endif
@@ -173,6 +217,14 @@ final class PrototypeClosetStore: ObservableObject {
         try encoded.write(to: directory.appendingPathComponent("items.json"), options: .atomic)
     }
 
+    #if !RECOGNITION_LAB
+    private func scheduleBodyPartBackfill() {
+        GarmentBodyPartCoordinator.shared(for: ownerId).backfillFromCloset(items: items) { item in
+            self.image(for: item)
+        }
+    }
+    #endif
+
     private func cleanupPendingPhotoDeletes() throws {
         let imageDirectory = directory.appendingPathComponent("images", isDirectory: true)
         guard FileManager.default.fileExists(atPath: imageDirectory.path) else { return }
@@ -190,9 +242,10 @@ struct SharedImageEnvelope: Codable {
 }
 
 enum SharedImageInbox {
-    nonisolated static let groupId = "group.gtiosclub.dressed"
-    private static let ownerKey = "activeOwnerId"
+    nonisolated static let groupId = AppGroupContainer.groupId
     private static let draftLifetime: TimeInterval = 24 * 60 * 60
+
+    private static var storageRoot: URL? { AppGroupContainer.storageRoot }
 
     enum Next {
         case image(ReviewImage)
@@ -201,11 +254,11 @@ enum SharedImageInbox {
     }
 
     static func setActiveOwner(_ ownerId: String?) {
-        UserDefaults(suiteName: groupId)?.set(ownerId, forKey: ownerKey)
+        AppGroupContainer.setActiveOwner(ownerId)
     }
 
     static func next(for ownerId: String) -> Next {
-        guard let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupId) else {
+        guard let root = storageRoot else {
             return .none
         }
         let inbox = root.appendingPathComponent("Inbox", isDirectory: true)
@@ -244,9 +297,38 @@ enum SharedImageInbox {
         return .none
     }
 
+    /// Queues a camera capture or single uploaded photo so it goes through the same
+    /// piece review, Later and Discard handling as an image shared from another app.
+    static func enqueue(imageData: Data, ownerId: String, source: String) throws -> ReviewImage {
+        guard !ownerId.isEmpty, let image = UIImage(data: imageData),
+              let root = storageRoot else {
+            throw PrototypeImportError.unavailableStorage
+        }
+        // Normalize orientation and format: the review stores JPEG and crops in display coordinates.
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let upright = UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.draw(in: CGRect(origin: .zero, size: image.size))
+        }
+        guard let jpeg = upright.jpegData(compressionQuality: 0.9) else { throw PrototypeImportError.invalidImage }
+        let inbox = root.appendingPathComponent("Inbox", isDirectory: true)
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let id = UUID().uuidString
+        let imageURL = inbox.appendingPathComponent("\(id).jpg")
+        try jpeg.write(to: imageURL, options: .atomic)
+        do {
+            try JSONEncoder().encode(SharedImageEnvelope(id: id, ownerId: ownerId, createdAt: Date()))
+                .write(to: inbox.appendingPathComponent("\(id).json"), options: .atomic)
+        } catch {
+            try? FileManager.default.removeItem(at: imageURL)
+            throw error
+        }
+        return ReviewImage(id: id, data: jpeg, source: source, isShared: true)
+    }
+
     static func remove(id: String) {
         guard UUID(uuidString: id) != nil else { return }
-        guard let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupId) else {
+        guard let root = storageRoot else {
             return
         }
         let inbox = root.appendingPathComponent("Inbox", isDirectory: true)
@@ -267,8 +349,7 @@ enum SharedImageInbox {
     #if DEBUG
     static func seedFixture(id: String, ownerId: String, withCandidates: Bool,
                             interruptedManual: Bool = false) throws {
-        guard UUID(uuidString: id) != nil,
-              let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupId) else {
+        guard UUID(uuidString: id) != nil, let root = storageRoot else {
             throw SharedImportDraftError.unavailable
         }
         let inbox = root.appendingPathComponent("Inbox", isDirectory: true)
@@ -339,7 +420,7 @@ enum SharedImageInbox {
     static func seedDemoPhoto(ownerId: String) throws {
         let id = "00000000-0000-4000-8000-00000000DE70"
         remove(id: id)
-        guard let root = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupId) else {
+        guard let root = storageRoot else {
             throw SharedImportDraftError.unavailable
         }
         let inbox = root.appendingPathComponent("Inbox", isDirectory: true)

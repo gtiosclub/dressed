@@ -65,22 +65,38 @@ struct CatalogProductRowLayout<Artwork: View, Details: View>: View {
     }
 }
 
+/// A product's studio cutout, fitted like a closet piece. Products never show retailer photos;
+/// while a cutout loads the tile stays plain.
 struct CatalogProductImage: View {
     let product: CatalogProduct
+    /// Longest side to decode, in pixels; tiles need far less than the full cutout.
+    var maxPixel = 600
+    @State private var image: UIImage?
 
     var body: some View {
-        AsyncImage(url: product.imageURL, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
-            if case .success(let image) = phase {
-                image.resizable().scaledToFill().transition(.opacity)
-            } else {
-                GarmentArtwork(category: product.category)
-                    .padding(DSSpacing.md)
+        ZStack {
+            if let image {
+                Image(uiImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFit()
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DSColor.tile)
-        .clipShape(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))
         .accessibilityHidden(true)
+        .task(id: product.id) { await load() }
+    }
+
+    private func load() async {
+        guard let url = product.displayImageURL else { image = nil; return }
+        if url.isFileURL {
+            if let cached = CatalogCutoutCache.cached(url, maxPixel: maxPixel) { image = cached; return }
+            let loaded = await CatalogCutoutCache.load(url, maxPixel: maxPixel)
+            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+        } else if let (data, _) = try? await URLSession.shared.data(from: url), let loaded = UIImage(data: data) {
+            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
+        }
     }
 }
 

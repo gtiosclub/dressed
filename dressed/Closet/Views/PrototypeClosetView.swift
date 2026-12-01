@@ -24,10 +24,11 @@ struct PrototypeClosetView: View {
     @StateObject private var productLinks: ProductLinkStore
     @Binding var isSearching: Bool
     @Binding var searchText: String
-    @State private var filter: Filter = .all
+    @State private var filter: Filter
     @State private var showingOutfitEditor = false
     let onTryOn: (ClothingItem) -> Void
     let onTryOutfit: (Outfit) -> Void
+    private let ownerId: String
 
     private let columns = [GridItem(.flexible(), spacing: DSSpacing.md), GridItem(.flexible(), spacing: DSSpacing.md)]
     private let filters: [Filter] = [.outfits, .all, .wishlist] + ClothingCategory.allCases.map(Filter.category)
@@ -38,6 +39,7 @@ struct PrototypeClosetView: View {
         ownerId: String,
         isSearching: Binding<Bool> = .constant(false),
         searchText: Binding<String> = .constant(""),
+        startsOnOutfits: Bool = false,
         onTryOn: @escaping (ClothingItem) -> Void,
         onTryOutfit: @escaping (Outfit) -> Void
     ) {
@@ -45,8 +47,10 @@ struct PrototypeClosetView: View {
         _outfits = ObservedObject(wrappedValue: outfits)
         _isSearching = isSearching
         _searchText = searchText
+        _filter = State(initialValue: startsOnOutfits ? .outfits : .all)
         self.onTryOn = onTryOn
         self.onTryOutfit = onTryOutfit
+        self.ownerId = ownerId
         _productLinks = StateObject(wrappedValue: ProductLinkStore(ownerId: ownerId))
     }
 
@@ -111,16 +115,29 @@ struct PrototypeClosetView: View {
             }
             .padding(.horizontal, DSSpacing.lg)
             .padding(.top, DSSpacing.md)
-            .padding(.bottom, DSSpacing.md + DSSpacing.sm)
+            .padding(.bottom, DSSpacing.md)
+        }
+        // Solid bar up to the top of the screen, so the grid scrolls underneath without showing through.
+        .background(DSColor.background)
+        // Soft edge, so the glow fades into the bar. It fits inside the grid's top padding.
+        .overlay(alignment: .bottom) {
+            LinearGradient(colors: [DSColor.background, DSColor.background.opacity(0)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: DSSpacing.lg)
+                .offset(y: DSSpacing.lg)
+                .allowsHitTesting(false)
         }
     }
 
     private var floatingBar: some View {
         HStack(spacing: DSSpacing.sm) {
-            DSFloatingSearchButton(title: trimmedSearch.isEmpty ? "Search Your Closet" : trimmedSearch) {
+            DSFloatingSearchButton(
+                title: trimmedSearch.isEmpty ? "Search Your Closet" : trimmedSearch,
+                onClear: trimmedSearch.isEmpty ? nil : { searchText = "" },
+                identifier: "closet.searchButton"
+            ) {
                 isSearching = true
             }
-            .accessibilityIdentifier("closet.searchButton")
             if filter == .outfits {
                 DSFloatingActionButton(accessibilityLabel: "New Outfit") { showingOutfitEditor = true }
                     .disabled(closet.items.isEmpty || closet.error != nil)
@@ -137,7 +154,7 @@ struct PrototypeClosetView: View {
     @ViewBuilder
     private var wishlistContent: some View {
         if let error = productLinks.error {
-            DSEmptyState(icon: "TablerAlertTriangle", title: "Could not load Wishlist", message: error)
+            DSEmptyState(icon: "TablerAlertTriangle", title: "Couldn’t load Wishlist", message: error)
         } else if productLinks.links.isEmpty {
             DSEmptyState(icon: "TablerHeart", title: "No saved links",
                          message: "Paste a product link in Camera or share one to Dressed.")
@@ -169,7 +186,7 @@ struct PrototypeClosetView: View {
     private var piecesContent: some View {
         Group {
             if let error = closet.error {
-                DSEmptyState(icon: "TablerAlertTriangle", title: "Could not load closet", message: error,
+                DSEmptyState(icon: "TablerAlertTriangle", title: "Couldn’t load closet", message: error,
                              actionTitle: "Try Again") { closet.reload() }
             } else if closet.items.isEmpty {
                 DSEmptyState(icon: "TablerHanger2", title: "Your closet is empty",
@@ -197,20 +214,27 @@ struct PrototypeClosetView: View {
                         }
                     }
                     .padding(.horizontal, DSSpacing.lg)
+                    // Room for the newest tile's glow, which the chip bar would otherwise cut off.
+                    .padding(.top, DSSpacing.lg)
                     .padding(.bottom, bottomInset)
                 }
                 .scrollClipDisabled()
             }
         }
         .navigationDestination(for: String.self) { id in
-            PrototypeItemDetailView(closet: closet, itemID: id, onTryOn: onTryOn)
+            PrototypeItemDetailView(
+                closet: closet,
+                ownerId: ownerId,
+                itemID: id,
+                onTryOn: onTryOn
+            )
         }
     }
 
     @ViewBuilder
     private var outfitsContent: some View {
         if let error = outfits.error {
-            DSEmptyState(icon: "TablerAlertTriangle", title: "Could not load outfits", message: error,
+            DSEmptyState(icon: "TablerAlertTriangle", title: "Couldn’t load outfits", message: error,
                          actionTitle: "Try Again") { outfits.reload() }
         } else if outfits.outfits.isEmpty {
             DSEmptyState(icon: "TablerCopy", title: "No outfits yet",
@@ -229,7 +253,7 @@ struct PrototypeClosetView: View {
                     ForEach(visibleOutfits) { outfit in
                         let pieces = outfit.placements.compactMap { closet.item(id: $0.itemId) }
                         NavigationLink {
-                            PrototypeOutfitDetailView(outfit: outfit, closet: closet,
+                            PrototypeOutfitDetailView(outfit: outfit, closet: closet, outfits: outfits,
                                                       onTryOutfit: onTryOutfit, onTryOn: onTryOn)
                         } label: {
                             DSOutfitCollage(count: min(4, pieces.count),
@@ -246,6 +270,8 @@ struct PrototypeClosetView: View {
                     }
                 }
                 .padding(.horizontal, DSSpacing.lg)
+                // Room for the newest tile's glow, which the chip bar would otherwise cut off.
+                .padding(.top, DSSpacing.lg)
                 .padding(.bottom, bottomInset)
             }
             .scrollClipDisabled()
@@ -264,6 +290,7 @@ struct PrototypeClosetView: View {
 
 struct PrototypeItemDetailView: View {
     @ObservedObject var closet: PrototypeClosetStore
+    let ownerId: String
     let itemID: String
     let onTryOn: (ClothingItem) -> Void
 
@@ -273,6 +300,8 @@ struct PrototypeItemDetailView: View {
     @State private var category: ClothingCategory = .other
     @State private var confirmsDeletion = false
     @State private var actionError: String?
+    @State private var addedLabelTapCount = 0
+    @State private var showsLocalCacheInspector = false
 
     private var item: ClothingItem? { closet.item(id: itemID) }
 
@@ -294,7 +323,7 @@ struct PrototypeItemDetailView: View {
                         }
                     }
 
-                    Section("Piece Details") {
+                    Section {
                         if isEditing {
                             TextField("Name", text: $name)
                             Picker("Category", selection: $category) {
@@ -306,6 +335,15 @@ struct PrototypeItemDetailView: View {
                             LabeledContent("Name", value: item.name)
                             LabeledContent("Category", value: item.category.rawValue.capitalized)
                             LabeledContent("Added", value: item.createdAt.formatted(date: .abbreviated, time: .omitted))
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    guard !isEditing else { return }
+                                    addedLabelTapCount += 1
+                                    if addedLabelTapCount >= 12 {
+                                        addedLabelTapCount = 0
+                                        showsLocalCacheInspector = true
+                                    }
+                                }
                         }
                     }
 
@@ -317,7 +355,7 @@ struct PrototypeItemDetailView: View {
                         }
                     } else {
                         Section {
-                            Button("Edit Item Details") {
+                            Button("Edit Piece") {
                                 name = item.name
                                 category = item.category
                                 isEditing = true
@@ -332,6 +370,10 @@ struct PrototypeItemDetailView: View {
                         }
                     }
                 }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .listRowBackground(DSColor.background)
+                .background(DSColor.background)
                 .confirmationDialog("Delete this piece?", isPresented: $confirmsDeletion) {
                     Button("Delete Piece", role: .destructive, action: deletePiece)
                 } message: {
@@ -340,11 +382,20 @@ struct PrototypeItemDetailView: View {
             } else {
                 ContentUnavailableView("Piece unavailable", tabler: "TablerHanger2",
                                        description: Text("It may have been deleted."))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(DSColor.background.ignoresSafeArea())
             }
         }
-        .navigationTitle(isEditing ? "Edit Item Details" : "Piece Details")
+        .background(DSColor.background.ignoresSafeArea())
+        .preferredColorScheme(.light)
+        .navigationTitle(isEditing ? "Edit Piece" : "Piece Details")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Could not update piece", isPresented: Binding(
+        .toolbarBackground(DSColor.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .sheet(isPresented: $showsLocalCacheInspector) {
+            LocalAlignedOutfitCacheView(ownerId: ownerId)
+        }
+        .alert("Couldn’t update piece", isPresented: Binding(
             get: { actionError != nil },
             set: { if !$0 { actionError = nil } }
         )) {

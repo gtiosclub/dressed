@@ -5,13 +5,14 @@ struct DSLabeledField: View {
     let label: String
     let prompt: String
     @Binding var text: String
+    var isSecure = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(label)
                 .font(DSFont.fieldLabel)
                 .foregroundStyle(DSColor.textPrimary)
-            TextField("", text: $text, prompt: Text(prompt).foregroundStyle(DSColor.textMuted))
+            field
                 .font(DSFont.body)
                 .tint(DSColor.textPrimary)
         }
@@ -25,6 +26,15 @@ struct DSLabeledField: View {
                         .stroke(DSColor.textPrimary, lineWidth: 1)
                 )
         )
+    }
+
+    @ViewBuilder private var field: some View {
+        let placeholder = Text(prompt).foregroundStyle(DSColor.textMuted)
+        if isSecure {
+            SecureField("", text: $text, prompt: placeholder)
+        } else {
+            TextField("", text: $text, prompt: placeholder)
+        }
     }
 }
 

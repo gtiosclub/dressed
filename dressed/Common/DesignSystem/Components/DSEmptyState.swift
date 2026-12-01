@@ -59,6 +59,6 @@ struct DSEmptyState: View {
 }
 
 #Preview("With action") {
-    DSEmptyState(icon: "TablerAlertTriangle", title: "Could not load closet",
+    DSEmptyState(icon: "TablerAlertTriangle", title: "Couldn’t load closet",
                  message: "Something went wrong.", actionTitle: "Try Again") {}
 }

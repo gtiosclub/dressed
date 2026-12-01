@@ -31,6 +31,14 @@ Check the resulting app with `codesign -dv --verbose=2 /private/tmp/dressed-sign
 
 The iOS 27 simulator Photos library has three product photos for import checks: a [blue Uniqlo merino sweater](https://www.uniqlo.com/us/en/products/E469395-000/00), a [Uniqlo wide straight jeans outfit shot](https://www.uniqlo.com/us/en/products/E470542-000/01), and a [Nike Air Force 1 Low shoe](https://www.nike.com/t/air-force-1-low-mens-shoes-XVPIszaq). They are simulator-only test media; the images are not part of the repository. The outfit shot is useful for checking review of multiple visible garments.
 
+## ImgBB key for closet cloud sync (Debug only)
+
+After a closet save, `ClosetCloudSync` uploads the JPEG to [ImgBB](https://api.imgbb.com/) and writes the returned HTTPS URL into Firestore `imagePath` (local files still use `images/{id}.jpg` under Application Support). Do not commit an API key: create a free key at [imgbb.com](https://api.imgbb.com/), then add `IMGBB_API_KEY` next to `OPENAI_API_KEY` in your **private** Run scheme environment (Product → Scheme → Manage Schemes → duplicate `dressed`, untick **Shared**). Without the key, cloud sync is skipped and the Xcode console logs `[ClosetCloudSync] skipped … IMGBB_API_KEY not set`. **Security:** ImgBB URLs are typically world-readable; this is not the same as Firebase Storage owner rules. Aligned-outfit prefetch runs **on device** via `AlignedOutfitPrefetchCoordinator` (L1 PNG under `tryon/outfits/`; optional Firebase upload when signed in).
+
+## OpenAI key for avatar and try-on (Debug only)
+
+Avatar onboarding and closet try-on call the OpenAI Images API directly from Debug builds. Do not put the key in source, a plist or the shared scheme. Duplicate the `dressed` scheme (Product > Scheme > Manage Schemes), untick **Shared** so it is saved under the ignored `xcuserdata/`, then add `OPENAI_API_KEY` under Run > Arguments > Environment Variables. The variable exists only when Xcode launches the app; opening the app from the home screen runs without a key. Release builds never have a key. Without one, onboarding shows "isn't turned on in this build yet" and the Avatar tab shows its empty state. Use `-mockAvatarCreator` to check the onboarding UI without a key. Each launch allows 40 paid image requests (`TryOnRequestBudget`); set `OPENAI_MAX_REQUESTS` in the same scheme to change it, and watch the Xcode console for `[TryOn] OpenAI image request n of 40`. Only test with your own photo or a consented test photo.
+
 ## On-device recognition and speed test
 
 Camera and shared-image review start on-device recognition when a new image opens,
@@ -40,11 +48,23 @@ for the isolated diagnostic. See [the #208 demo guide](recognition-speed-demo.md
 for Release comparisons, exported timings, regression tests and remaining phone checks.
 
 The Python fixture service and Google response adapters remain separate developer
-tools; starting that service no longer changes the app's recognition results.
+tools. Only its `--apple-vision` mode, described below, feeds the app (Debug
+simulator builds); the Google and fixture modes do not change imports.
 See [the recognition prototype guide](../backend/recognition/README.md) for those
 legacy experiments. Historical observations below are dated explicitly.
 
-For a shared image, return to Dressed after finishing the iOS share sheet. The extension cannot force the app to open; Dressed presents the queued review when it becomes active. Recognition begins automatically. The app tries Apple's foreground-instance mask on each suggested crop, then a local edge flood fill for plain product-photo backgrounds. A mask can include skin, miss fabric or retain a shadow, so inspect it before selecting. **Add Piece Manually** opens the region editor. Choose **Draw Outline**, trace with a finger or tap several points and **Close Outline**, then **Use Outline** to replace an inaccurate cutout. A transparent cutout saves as PNG; a rectangle keeps JPEG. Both build configurations use only on-device suggestions.
+**Pieces in the simulator:** the simulator cannot run Apple's body-pose model, so a worn outfit comes back as one whole-photo piece. To split it into Top, Bottom and Shoes, run the same Apple Vision step on your Mac while testing (local only, no cloud calls). A Debug simulator build uses it automatically for new imports; physical devices run the model themselves.
+
+```sh
+python3 backend/recognition/local_service.py --apple-vision
+# Optional garment outlines: add --clothes-model <ClothesParser.mlpackage> (backend/recognition/README.md)
+```
+
+The same bridge compares catalog images for product matches, which the simulator also cannot do itself. Without it, review shows no matches.
+
+Upload takes one photo or a product link. Closing a photo review discards it immediately; a review interrupted by quitting the app resumes on the next launch.
+
+For a shared image, return to Dressed after finishing the iOS share sheet. The extension cannot force the app to open; Dressed presents the queued review when it becomes active. Recognition begins automatically and frames each detected piece on the photo. The photo is only a search query: for each piece review offers the three closest **catalog cutouts** (visual similarity plus colour), "None of these? Find it yourself." opens catalog search, and **Skip** leaves the piece out. Nothing from the person's photo is saved; an accepted piece is stored in the closet as the product's studio cutout (PNG), named and categorised from the product and labelled "Similar to …", never as an exact match. **Find More** on the summary adds another catalog piece by search. The catalog ships in the app as `dressed/Resources/CatalogPack.bundle`, built by [`backend/catalog/cutouts`](../backend/catalog/cutouts/README.md). Matching on the simulator needs the Mac bridge above (`/embed`); devices embed on-device.
 
 On October 16, a real public shoe photo selected from Photos on the iOS 27 simulator opened review and automatically produced one unselected candidate. The background fallback made a 1620×785 transparent PNG; its alpha ranged from 0 to 1 and the shoe was visibly isolated. The simulator's on-device classifier returned an Espresso context error, so the candidate kept the generic name **Piece**. This verifies one plain-background cutout, not general garment segmentation or category accuracy.
 
@@ -54,7 +74,7 @@ On October 16, a real public shoe photo selected from Photos on the iOS 27 simul
 
 1. Connect the iPhone to the Mac, unlock it, tap **Trust** if prompted, and enable **Developer Mode** in iPhone Settings if Xcode asks. Confirm it appears as a *physical* device with `xcrun devicectl list devices`.
 2. In Xcode, open **Xcode → Settings… → Apple Accounts**. Sign in again if the account shows **Authentication Expired**. Complete the password and two-factor prompts yourself. Open `dressed.xcodeproj` and select the connected iPhone as the run destination.
-3. Under **Signing & Capabilities**, keep **Automatically manage signing**. For the checked-in app IDs and Share Extension, use an Apple team that owns `gtiosclub.dressed`, `gtiosclub.dressed.share`, and the `group.gtiosclub.dressed` App Group. The checked-in team ID `WDRKBQFYRJ` came from the project's initial Xcode configuration; it is not necessarily the current app owner's Apple team. Ask the owner of those Apple identifiers for signing access only if you want to install that exact configuration.
+3. Under **Signing & Capabilities**, keep **Automatically manage signing**. Use an Apple team that owns the selected app and Share Extension identifiers and the checked-in `group.gtiosclub.dressed` App Group. The checked-in team IDs came from the project's Xcode configuration; they are not necessarily the current app owner's Apple team. Ask the owner of an identifier for signing access only if you want to install that exact configuration.
 4. Build and run from Xcode once. For a command-line build after signing works, substitute the phone's device ID:
 
    ```sh
@@ -98,7 +118,7 @@ xcrun simctl create 'Dressed Data E2E' \
 SIMULATOR_ID=<UDID printed above> tests/run-data-feature-ui-tests.sh
 ```
 
-The runner verifies the simulator name, erases that device, seeds two synthetic photos, and runs eight focused XCUITests covering photo picker handoff, multi-photo review, Share to Dressed review and persistence, and product-link Wishlist save/relaunch. It prints an `.xcresult` path and a `screenshots` directory with exported review screenshots. The test session uses `-mockSignedIn` to isolate import behavior; run the normal signed-in app separately for Firebase authentication. The synthetic photos prove picker and review wiring, not recognition accuracy. The reader service is not started by this runner, so the product-link test covers manual fallback.
+The runner verifies the simulator name, erases that device, seeds two synthetic photos, and runs seven focused XCUITests covering photo picker handoff, Share to Dressed review and persistence, and product-link Wishlist save/relaunch. It prints an `.xcresult` path and a `screenshots` directory with exported review screenshots. The test session uses `-mockSignedIn` to isolate import behavior; run the normal signed-in app separately for Firebase authentication. The synthetic photos prove picker and review wiring, not recognition accuracy. The reader service is not started by this runner, so the product-link test covers manual fallback.
 
 ## Hot reload loop
 
@@ -109,6 +129,37 @@ The runner verifies the simulator name, erases that device, seeds two synthetic 
 5. Do a full rebuild for new or removed files, imports, type/property/signature changes, package or build setting changes, assets, Info.plist, extension or entitlement changes, and any edit that fails injection. Keep Xcode's compilation cache disabled for injection; this project does not explicitly enable it.
 
 `@ObserveInjection` and `.enableInjection()` come from [Inject](https://github.com/krzysztofzablocki/Inject). The app target links [InjectionNext](https://github.com/johnno1962/InjectionNext) and Inject through Swift Package Manager. `EMIT_FRONTEND_COMMAND_LINES=YES` and `-Xlinker -interposable` are set only in the app's Debug configuration. The scheme environment variable applies to Run. Release builds do not get those Debug build settings, and the packages guard injection behavior outside Debug.
+
+## Firebase, App Check, and App Group
+
+### Console noise on first launch
+
+**App Group (`group.gtiosclub.dressed`).** The prototype import inbox and Share Extension use a shared App Group. Calling `UserDefaults(suiteName:)` without a provisioned container logs `CFPrefsPlistSource` errors. The app now opens group defaults only when `FileManager.containerURL(forSecurityApplicationGroupIdentifier:)` succeeds, and falls back to an app-local Application Support inbox when the entitlement is missing (unsigned simulator, Personal Team without the group). In-app camera and photo-picker imports still queue locally; **Share to Dressed** requires both targets signed with a team that owns the App Group.
+
+**Firebase App Check.** The app links `FirebaseAppCheck`, so a provider factory must be set before `FirebaseApp.configure()` or the SDK can fall back to DeviceCheck token exchange. `FirebaseBootstrap` (`dressed/Common/Firebase/FirebaseBootstrap.swift`) configures in `DressedAppDelegate.application(_:willFinishLaunchingWithOptions:)` and `DressedApp.init()`:
+
+| Build | Behavior |
+| --- | --- |
+| **Debug** (default) | `LocalOnlyAppCheckProviderFactory` — in-memory token, no DeviceCheck or App Check API calls |
+| **Debug** + Run argument `-enableAppCheck` | `AppCheckDebugProviderFactory` before `FirebaseApp.configure()` — use when testing enforcement |
+| **Debug / Release** + `-skipAppCheck` | Same local-only provider as default Debug |
+| **Release** | `AppAttestProviderFactory` before `FirebaseApp.configure()` |
+
+**Production / maintainers (once per Firebase project `out-fitted`):**
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/library/firebaseappcheck.googleapis.com?project=out-fitted), enable **Firebase App Check API**.
+2. In Firebase Console → App Check, register the iOS app and configure enforcement per product when ready.
+3. For simulator or `-enableAppCheck` runs, copy the **App Check debug token** from Xcode logs into Firebase Console → App Check → Manage debug tokens.
+
+Students do not need step 1–3 for routine local Auth and closet work unless they opt into `-enableAppCheck`.
+
+**GoogleUtilities App Delegate swizzler.** `DressedAppDelegate` runs `FirebaseBootstrap.configureIfNeeded()` in `willFinishLaunching`. `FirebaseAppDelegateProxyEnabled` is `NO` in `config/DevelopmentInfo.plist` and Debug/Release build settings to avoid the swizzler warning.
+
+**Safe to ignore in local dev:** InjectionNext / PointerUI / gesture-gate messages during hot reload; `nw_endpoint` TCP errors that follow a one-time Firebase failure after dismissing App Check setup.
+
+### App Group for Share Extension on a device
+
+Register `group.gtiosclub.dressed` under the Apple Developer account for **both** `gtiosclub.dressed` and the Share Extension bundle ID, with matching entitlements in signed builds. Open Dressed and sign in once so `activeOwnerId` is written to group storage before sharing from another app.
 
 ## Troubleshooting
 

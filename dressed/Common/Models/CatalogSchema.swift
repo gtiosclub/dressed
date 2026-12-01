@@ -17,6 +17,11 @@ struct CatalogProduct: Codable, Identifiable {
     let status: String
     let lastCheckedAt: String
     var retailProduct: RetailProduct? = nil
+    /// The product alone on a transparent background, when ingest made one.
+    var cutoutImageURL: URL? = nil
+
+    /// Only studio cutouts are ever shown; a product without one is not displayed.
+    var displayImageURL: URL? { cutoutImageURL }
 }
 
 struct CatalogSearchResponse: Decodable {

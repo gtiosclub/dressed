@@ -7,10 +7,7 @@ struct DiscoveryRetailPhotoTile: View {
 
     var body: some View {
         NavigationLink { DiscoveryIdeaDetailView(product: product) } label: {
-            Color.clear
-                .aspectRatio(1, contentMode: .fit)
-                .overlay { CatalogProductImage(product: product) }
-                .clipShape(RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous))
+            DSTile { CatalogProductImage(product: product) }
         }
         .buttonStyle(.dsPress(0.98))
         .accessibilityLabel("\(product.title), \(product.sourceName)")
@@ -23,10 +20,21 @@ enum DiscoveryRetailPhotos {
     static func featured(_ products: [CatalogProduct]) -> [CatalogProduct] {
         var retailers: Set<String> = []
         return ClothingCategory.allCases.compactMap { category in
-            let matches = products.filter { $0.category == category && $0.imageURL != nil }
+            let matches = products.filter { $0.category == category && $0.displayImageURL != nil }
             let selected = matches.first { !retailers.contains($0.sourceId) } ?? matches.first
             if let selected { retailers.insert(selected.sourceId) }
             return selected
+        }
+    }
+
+    /// Every product with a photo, taking one per category in turn so the grid stays varied.
+    static func browse(_ products: [CatalogProduct]) -> [CatalogProduct] {
+        let groups = ClothingCategory.allCases.map { category in
+            products.filter { $0.category == category && $0.displayImageURL != nil }
+        }
+        let longest = groups.map(\.count).max() ?? 0
+        return (0..<longest).flatMap { index in
+            groups.compactMap { $0.indices.contains(index) ? $0[index] : nil }
         }
     }
 }

@@ -49,7 +49,7 @@ struct PrototypeCatalogView: View {
                         } description: {
                             Text(message)
                         } actions: {
-                            Button("Retry") { reload() }
+                            Button("Try Again") { reload() }
                         }
                         .frame(maxWidth: .infinity, minHeight: 260)
                     }
@@ -72,7 +72,7 @@ struct PrototypeCatalogView: View {
     private func productRow(_ product: CatalogProduct) -> some View {
         Link(destination: product.productURL) {
             HStack(alignment: .top, spacing: 12) {
-                AsyncImage(url: product.imageURL) { image in
+                AsyncImage(url: product.displayImageURL) { image in
                     image.resizable().scaledToFill()
                 } placeholder: {
                     DSIcon("TablerTag", size: 24)

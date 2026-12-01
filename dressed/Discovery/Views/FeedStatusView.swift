@@ -35,7 +35,7 @@ struct FeedStatusView: View {
 
             case .error(let message):
                 DSEmptyState(icon: "TablerAlertTriangle", title: "Couldn’t load posts", message: message,
-                             actionTitle: "Retry", action: onRetry)
+                             actionTitle: "Try Again", action: onRetry)
                     .accessibilityIdentifier("feedStatus.errorMessage")
             }
         }
@@ -55,7 +55,7 @@ struct FeedStatusView: View {
 }
 
 #Preview("Error") {
-    FeedStatusView(status: .error(message: "Could not load posts")) {
+    FeedStatusView(status: .error(message: "Couldn’t load posts")) {
         print("Retry tapped")
     }
 }

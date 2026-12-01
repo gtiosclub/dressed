@@ -46,6 +46,10 @@ struct DesignSystemGallery: View {
                     }
                 }
 
+                section("Person row") {
+                    DSPersonRow(displayName: "Jane", handle: "@jane") {}
+                }
+
                 section("Tiles") {
                     LazyVGrid(columns: [GridItem(spacing: DSSpacing.md), GridItem()], spacing: DSSpacing.md) {
                         ForEach(["PreviewShirtGingham", "PreviewTeeBlueGraphic", "PreviewTeeNavy", "PreviewTeeBlack"],
@@ -144,7 +148,7 @@ struct DesignSystemGallery: View {
 
                 section("Icons") {
                     HStack(spacing: DSSpacing.md) {
-                        ForEach(["TablerSearch", "TablerHeart", "TablerMessageCircle", "TablerBuildingStore",
+                        ForEach(["TablerSearch", "TablerHeart", "TablerMessageCircle", "TablerShoppingBagQuestion",
                                  "TablerShirt", "TablerFilter", "TablerAlertTriangle"], id: \.self) { name in
                             DSIcon(name)
                         }

@@ -1,3 +1,45 @@
+## Avatar onboarding (November 28, 2026, branch `viz-avatar-onboarding`)
+
+After sign-in, each account sees `AvatarOnboardingView` once on each device (`dressed/Onboarding`):
+welcome, full-body photo guide (camera via `CameraCaptureView` or the photo library), review,
+generation, then a pixel-mosaic reveal adapted from Eric's `eric-avatar-exp` branch. Generation
+reuses `TryOnPipeline.prepareAvatar`, which saves the stylized avatar as the owner's current
+try-on avatar, so the Avatar tab dresses that avatar instead of `TryOnBitmap.neutralFigure()`.
+The photo stays in memory and is not saved or uploaded to Firebase. It is sent to OpenAI, and
+the guide screen says so. Skipping or finishing marks onboarding done (`UserDefaults`, per
+owner). The Avatar tab adds a change-photo button and a "No avatar yet" empty state that open
+the same flow. Debug flags: `-showAvatarOnboarding`, `-skipAvatarOnboarding` and
+`-mockAvatarCreator` (returns the neutral figure, with no API call). `-mockSignedIn` skips it.
+The app no longer generates an avatar from the neutral figure on its own (`ProfileView`,
+`GarmentBodyPartCoordinator` and `syncWornItems` wait for the owner's avatar), so a background
+job cannot overwrite the photo avatar and no credits are spent before the photo. The avatar
+prompt now asks the model to keep the person recognizable. Paid image requests are capped per
+launch (`TryOnRequestBudget`), and try-on job errors appear in a dismissible banner. No Figma
+frame exists. The production key path (server-side proxy) and a "remove avatar" action are TBD.
+Not yet built or run on a simulator.
+
+## Try-on outfit composites (November 28, 2026)
+
+**Recommended path (implemented on client):** lazy **aligned outfit** rendering — one
+OpenAI images call per worn combination when the user wears pieces or opens Full Screen Try
+On (`TryOnVersions.alignedOutfitProcessing`, `refreshAlignedOutfitComposite`). Inputs are
+the canonical avatar plus up to three worn-source references (originals, body-part cache, or
+fitted assets). Output is saved on the draft as `compositeImagePath`; cache invalidation is
+sorted visible worn garment IDs plus avatar version. Body-part PNGs remain optional **input
+references** only; `TryOnVersions.bodyPartTileCompositingEnabled` is **false**, so slot
+stacking and skin-slot baking are not the primary display path.
+
+**Later (template, not deployed):** a Firebase Callable or Storage trigger
+`onClosetItemWritten` may queue regeneration for that item against the current closet,
+capped (e.g. 20 outfits), storing metadata under
+`users/{uid}/outfitComposites/{hash}`. See [backend/functions/README.md](../backend/functions/README.md)
+and [garment-body-part.md](../backend/schemas/garment-body-part.md). Full combinatorial
+generation on every upload is explicitly **not** done on the client.
+
+Per-item **body-region** layers still cache locally/Firestore for reuse as references.
+See [garment-body-part.md](../backend/schemas/garment-body-part.md). Firestore/Storage
+rule changes are in-repo and not deployed unless published separately.
+
 ## Post photo and outfit publication (November 19, 2026)
 
 The current New post composer now requires an explicitly selected Photos image and
@@ -215,8 +257,14 @@ segmented picker with a profile button, a **For You / Friends** switch and a cre
 button. The November 17 correction makes For You the ranked outfit grid and Friends the
 chronological outfit cards within `InfiniteDiscoveryFeed`.
 The profile button moved from a floating button into the header, and OOTD's create button
-moved from the feed into the header. Search is a floating "Search Styles" button above the
-tab bar; tapping it opens the existing style search and suggestions. Behavior, data sources
+moved from the feed into the header. Search is a floating "Search Styles & People" button
+above the tab bar on both sections; tapping it opens the style search and suggestions, plus
+People results matched by username prefix (`UserProfileFunctions.search(usernamePrefix:limit:)`,
+a single-field Firestore range query on `users.username` that the existing signed-in list
+rule already allows). Tapping the selected For You segment opens an All / Posts / Products
+filter for the grid; the segment nudges once per launch to hint at it. Debug builds fill an
+empty Friends rail with ten local sample posts (`FriendsSampleFixtures`) that never reach
+the backend. Behavior, data sources
 and accessibility identifiers are unchanged apart from the labels and the new
 `discovery.searchButton`.
 
@@ -469,7 +517,7 @@ not a closet-save flow. See [recognition performance guide](recognition-speed-de
 cancellation behavior and physical-device verification limits.
 Each suggestion starts unselected. The user can adjust a rectangular region
 or trace a polygon around a garment. Each suggested region attempts a
-transparent cutout with Apple's foreground-instance mask, then a local edge
+transparent cutout with Apple's foreground-instance mask (historical; since November 29, 2026 the saved closet image is the matched catalog cutout, see docs/cutout-catalog-plan.md), then a local edge
 flood fill for plain product-photo backgrounds; a hand-drawn outline
 overrides that attempt. Both cutouts save as PNG when selected and confirmed.
 They can edit names and categories, add a missed piece manually, and save
@@ -528,7 +576,7 @@ The original baseline below describes the project before #50:
 As of commit `5c10212`:
 
 - `dressed.xcodeproj` is at the repository root. Swift and assets live in `dressed/`.
-- `dressed/DressedApp.swift` configures Firebase once at launch.
+- `dressed/DressedApp.swift` calls `FirebaseBootstrap.configureIfNeeded()` once at launch (App Check providers only when enabled; see `docs/IOS_DEVELOPMENT.md`).
 - `dressed/ContentView.swift` displays `Authentication` from `dressed/firebase/AuthPage.swift`.
 - Email/password sign-in and account creation exist; success prints to the console. There is no authenticated tab shell yet.
 - Firebase packages include Core, Auth, Storage, Firestore, Database, AI and AILogic. Linking a package does not mean its service is provisioned or used.

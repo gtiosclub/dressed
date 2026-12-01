@@ -24,6 +24,8 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     @Published private(set) var canRedo = false
     private var history = UndoHistory(initial: OutfitSnapshot())
     private var isRestoring = false
+    /// Nested `withoutWornHistory` calls commit once at the outermost scope (one user gesture).
+    private var wornHistorySuppressed = 0
 
     // nil for previews, which should not read or write anyone's saved avatar.
     private let ownerId: String?
@@ -34,9 +36,25 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     }
 
     private func recordWornChange() {
-        guard !isRestoring else { return }
+        guard !isRestoring, wornHistorySuppressed == 0 else { return }
         history.commit(OutfitSnapshot(worn))
         refreshHistoryFlags()
+        if let ownerId {
+            StudioWornStore.save(worn, ownerId: ownerId)
+        }
+    }
+
+    /// Applies several `worn` mutations as one undo step (zone clear + wear).
+    func withoutWornHistory(_ work: () -> Void) {
+        wornHistorySuppressed += 1
+        defer {
+            wornHistorySuppressed -= 1
+            if wornHistorySuppressed == 0, !isRestoring {
+                history.commit(OutfitSnapshot(worn))
+                refreshHistoryFlags()
+            }
+        }
+        work()
     }
 
     private func refreshHistoryFlags() {
@@ -110,9 +128,42 @@ nonisolated final class OutfitStudioModel: ObservableObject {
             worn = outfit.worn
         }
     }
+
+    /// Restores saved studio picks, then try-on draft slots, then closet defaults — once per launch when empty.
+    func restoreWornIfEmpty(
+        from items: [ClothingItem],
+        tryOnDraftWorn: [ClothingCategory: ClothingItem]? = nil
+    ) {
+        guard worn.isEmpty else { return }
+        var seeded: [ClothingCategory: ClothingItem] = [:]
+
+        if let ownerId {
+            seeded = StudioWornStore.load(ownerId: ownerId, closet: items)
+        }
+        if seeded.isEmpty, let tryOnDraftWorn, !tryOnDraftWorn.isEmpty {
+            seeded = tryOnDraftWorn
+        }
+        if seeded.isEmpty {
+            seeded = OutfitDefaults.defaultWorn(from: items)
+        }
+        guard !seeded.isEmpty else { return }
+        isRestoring = true
+        worn = seeded
+        isRestoring = false
+        history = UndoHistory(initial: OutfitSnapshot(seeded))
+        refreshHistoryFlags()
+        if let ownerId {
+            StudioWornStore.save(worn, ownerId: ownerId)
+        }
+    }
+
+    /// Applies a closet-based starter outfit once, with that outfit as the undo baseline.
+    func seedDefaultOutfitIfEmpty(from items: [ClothingItem]) {
+        restoreWornIfEmpty(from: items)
+    }
 }
 
-// MARK: - Avatar Studio
+// MARK: - Avatar tab (full-screen try-on)
 
 struct ProfileView: View {
     let username: String
@@ -126,6 +177,8 @@ struct ProfileView: View {
     let onSignOut: () -> Void
 
     let uiImage: ((ClothingItem) -> UIImage?)?
+
+    @State private var tryOn: TryOnEditorModel
 
     init(
         username: String,
@@ -148,19 +201,26 @@ struct ProfileView: View {
         self.onSignOut = onSignOut
         self.image = image
         self.uiImage = uiImage
+        _tryOn = State(initialValue: TryOnEditorModel(ownerId: username))
+    }
+
+    private var wornSignature: String {
+        model.worn
+            .map { "\($0.key.rawValue):\($0.value.id)" }
+            .sorted()
+            .joined(separator: "|")
     }
 
     var body: some View {
-        NavigationStack {
-            AvatarStudioView(
-                model: model,
-                closet: closet,
-                items: items,
-                outfits: outfits,
-                image: image,
-                uiImage: uiImage
-            )
-        }
+        FullScreenTryOnView(
+            model: model,
+            tryOn: tryOn,
+            items: items,
+            image: image,
+            uiImage: uiImage,
+            outfits: outfits,
+            isTabRoot: true
+        )
         .alert(
             "Avatar not saved",
             isPresented: Binding(
@@ -172,6 +232,49 @@ struct ProfileView: View {
         } message: {
             Text(model.lookSaveError ?? "Please try again.")
         }
+        .onAppear {
+            model.restoreWornIfEmpty(
+                from: items,
+                tryOnDraftWorn: tryOn.studioWornItems(from: items)
+            )
+            syncFits()
+        }
+        .task {
+            GarmentBodyPartCoordinator.shared(for: username).attach(tryOn: tryOn)
+            await tryOn.reload()
+            model.restoreWornIfEmpty(
+                from: items,
+                tryOnDraftWorn: tryOn.studioWornItems(from: items)
+            )
+            syncFits()
+            let photos = Dictionary(
+                uniqueKeysWithValues: items.compactMap { item -> (String, UIImage)? in
+                    guard let photo = uiImage?(item) else { return nil }
+                    return (item.id, photo)
+                }
+            )
+            GarmentBodyPartCoordinator.shared(for: username).backfill(items: items, photos: photos)
+            let hydrated = await AlignedOutfitCloudCache.reinstallHydrateFromL2OncePerSession(
+                ownerId: username,
+                reason: "avatar-profile"
+            )
+            if hydrated > 0 {
+                await tryOn.reload()
+                syncFits()
+            }
+        }
+        .onChange(of: wornSignature) { _, _ in
+            syncFits()
+        }
+    }
+
+    private func syncFits() {
+        tryOn.syncWornItems(
+            worn: model.worn,
+            closet: items,
+            uiImage: { uiImage?($0) },
+            avatarSource: TryOnBitmap.neutralFigure()
+        )
     }
 }
 

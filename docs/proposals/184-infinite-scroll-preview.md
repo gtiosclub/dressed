@@ -12,7 +12,7 @@ Discovery opens directly to **For You** and **Friends**. For You has a two-colum
 | Failed load | Show Retry after a request fails. Keep any loaded posts and retry the same failed operation. Pause automatic paging until the error clears. |
 | Refresh | Pull down to request the first page. Replace posts and reset the cursor on success. Keep the previous posts and cursor if refresh fails. |
 | Removed post | Apply explicit removal IDs and merge overlapping pages by stable ID. Sort newest first, with ID as the date tie-breaker. |
-| End of feed | Show “You're all caught up” when the source has no next page. |
+| End of feed | No end-of-feed message. Show “No outfits yet” only when there are no posts. Friends swipes sideways only, with no pull to refresh. |
 
 ## Handoff for published posts
 

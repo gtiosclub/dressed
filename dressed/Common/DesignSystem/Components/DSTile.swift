@@ -3,6 +3,7 @@ import SwiftUI
 // Square grid tile. `.item` insets a cutout on grey (closet); `.photo` fills edge to edge (For You).
 // `isHighlighted` is the purple outline and glow on the newest closet piece (915:526).
 // `isChecked` (non-nil) adds the select circle from Create Outfit (1273:173); nil hides it.
+// `isPicked` is the worn piece in the try-on picker: purple outline and purple check.
 struct DSTile<Content: View>: View {
     enum Style {
         case item
@@ -12,6 +13,7 @@ struct DSTile<Content: View>: View {
     var style: Style = .item
     var isHighlighted = false
     var isChecked: Bool?
+    var isPicked = false
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -33,8 +35,17 @@ struct DSTile<Content: View>: View {
                         .stroke(DSColor.brand, lineWidth: 1)
                 }
             }
+            .overlay {
+                if isPicked {
+                    RoundedRectangle(cornerRadius: DSRadius.lg, style: .continuous)
+                        .strokeBorder(DSColor.brand, lineWidth: 2)
+                }
+            }
             .overlay(alignment: .topLeading) {
-                if let isChecked {
+                if isPicked {
+                    DSSelectionMark(isChecked: true, tint: DSColor.brand)
+                        .padding(14)
+                } else if let isChecked {
                     DSSelectionMark(isChecked: isChecked)
                         .padding(14)
                 }
