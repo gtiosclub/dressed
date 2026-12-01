@@ -368,3 +368,84 @@ extension XCUIElement {
         tap()
     }
 }
+
+final class OutfitDetailsStabilityUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = true }
+
+    private func snap(_ app: XCUIApplication, _ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    func testOutfitDetailsFromPreviewIsStable() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+        let post = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'infinite.post.'")).firstMatch
+        XCTAssertTrue(post.waitForExistence(timeout: 15))
+        post.tap()
+        let shops = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'infinite.items.'"))
+        XCTAssertTrue(shops.firstMatch.waitForExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 1)
+        snap(app, "preview-before")
+        shops.allElementsBoundByIndex.first { $0.isHittable }?.tap()
+        let done = app.buttons["Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        for i in 0..<6 {
+            snap(app, "preview-details-\(i)")
+            Thread.sleep(forTimeInterval: 0.4)
+            XCTAssertTrue(done.exists, "details sheet should stay up")
+        }
+        done.tap()
+        XCTAssertTrue(app.buttons["discovery.preview.close"].waitForExistence(timeout: 5))
+        snap(app, "preview-after")
+    }
+
+    func testOutfitDetailRowsAndFloatingTryOn() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-seedDemoCloset"]
+        app.launch()
+        if app.buttons["Later"].waitForExistence(timeout: 2) { app.buttons["Later"].tap() }
+        let outfitsChip = app.buttons["Outfits"]
+        XCTAssertTrue(outfitsChip.waitForExistence(timeout: 10))
+        outfitsChip.tap()
+        let outfit = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'closet.outfit.'")).firstMatch
+        XCTAssertTrue(outfit.waitForExistence(timeout: 10))
+        outfit.tap()
+        let tryOn = app.buttons["outfit.tryOnOutfit"]
+        XCTAssertTrue(tryOn.waitForExistence(timeout: 5))
+        XCTAssertTrue(tryOn.isHittable)
+        snap(app, "outfit-detail")
+        let more = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'More options for'")).firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        XCTAssertTrue(app.buttons["Try On"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Delete"].exists)
+        snap(app, "outfit-row-menu")
+    }
+
+    func testOutfitDetailsFromFriendsIsStable() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+        let friends = app.buttons["Friends"]
+        XCTAssertTrue(friends.waitForExistence(timeout: 15))
+        friends.tap()
+        let shops = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'infinite.items.'"))
+        XCTAssertTrue(shops.firstMatch.waitForExistence(timeout: 10))
+        var shop: XCUIElement?
+        for _ in 0..<10 where shop == nil {
+            Thread.sleep(forTimeInterval: 0.5)
+            shop = shops.allElementsBoundByIndex.first { $0.isHittable }
+        }
+        XCTAssertNotNil(shop)
+        shop?.tap()
+        for i in 0..<10 {
+            snap(app, "friends-details-\(i)")
+            Thread.sleep(forTimeInterval: 0.4)
+        }
+    }
+}
