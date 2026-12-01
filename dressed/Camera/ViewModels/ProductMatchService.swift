@@ -84,10 +84,12 @@ struct MacBridgePieceEmbedding: PieceEmbedding {
 final class CatalogIndexMatcher: ProductMatching {
     private let index: CatalogIndex
     private let embedding: any PieceEmbedding
+    private let catalog: (any CatalogSearching)?
 
-    init(index: CatalogIndex, embedding: any PieceEmbedding) {
+    init(index: CatalogIndex, embedding: any PieceEmbedding, catalog: (any CatalogSearching)? = nil) {
         self.index = index
         self.embedding = embedding
+        self.catalog = catalog
     }
 
     /// Matches against the bundled catalog pack (BundledCatalog), when the app has one.
@@ -98,18 +100,42 @@ final class CatalogIndexMatcher: ProductMatching {
         #else
         let embedding: any PieceEmbedding = OnDevicePieceEmbedding()
         #endif
-        return CatalogIndexMatcher(index: index, embedding: embedding)
+        return CatalogIndexMatcher(index: index, embedding: embedding, catalog: DiscoveryCatalogSource.current)
     }()
 
     func matches(for crop: Data, category: ClothingCategory) async throws -> [ProductMatch] {
         let query = try await embedding.vector(for: crop)
         try Task.checkCancellation()
         let color = await Task.detached(priority: .userInitiated) { GarmentColor.lab(from: crop) }.value
-        return index.nearest(to: query, category: category, color: color).map(Self.match)
+        guard let catalog else { return index.nearest(to: query, category: category, color: color).map(Self.match) }
+        let active = try await catalog.search(query: "", category: nil).products
+        let byID = Dictionary(active.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // The vector pack is only a cache. Removed cloud records must never be suggested.
+        return Array(index.nearest(to: query, category: category, color: color, limit: index.entries.count)
+            .compactMap { entry -> ProductMatch? in
+                guard let product = byID[entry.product.id], product.cutoutImageURL == entry.cutout else { return nil }
+                return ProductMatch(product: product, image: UIImage(contentsOfFile: entry.cutout.path))
+            }.prefix(3))
     }
 
     func search(_ query: String) async throws -> [ProductMatch] {
-        index.search(query).map(Self.match)
+        guard let catalog else { return index.search(query).map(Self.match) }
+        let products = try await catalog.search(query: query, category: nil).products
+        var results: [ProductMatch] = []
+        for product in products.prefix(24) {
+            try Task.checkCancellation()
+            guard let url = product.cutoutImageURL else { continue }
+            let image: UIImage?
+            if url.isFileURL {
+                image = UIImage(contentsOfFile: url.path)
+            } else {
+                let (data, response) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15))
+                image = (response as? HTTPURLResponse)?.statusCode == 200 && data.count <= 8 * 1024 * 1024
+                    ? UIImage(data: data) : nil
+            }
+            if let image { results.append(ProductMatch(product: product, image: image)) }
+        }
+        return results
     }
 
     private static func match(_ entry: CatalogIndex.Entry) -> ProductMatch {

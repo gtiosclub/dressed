@@ -183,3 +183,24 @@ Quit InjectionNext and run `defaults delete com.johnholdsworth.InjectionNext mcp
 - The app also built and launched on the iOS 27.0 iPhone 17 Pro simulator (`FD33AE58-4F68-4424-9D01-5BC234410D90`). Real test-account sign-in succeeded there, and an agent screenshot showed the My Closet screen. This is the newest runtime installed with Xcode 27.0 on this Mac; Apple's latest public iOS patch release at the time was [27.0.1](https://support.apple.com/en-us/100100).
 
 On October 18, an app installed from a `CODE_SIGNING_ALLOWED=NO` build reproduced Firebase Auth's `SecItemCopyMatching (-34018)` startup error on that simulator. The unsigned output identified itself as `dressed` and had no usable signing identity. Rebuilding without that override produced the expected `gtiosclub.dressed` identifier; after installation, Firebase restored the existing test session and the startup Keychain error was absent. This checks session restoration, not a fresh credential submission or a physical-device build.
+
+## Account and catalog checks (December 1)
+
+Normal Debug and Release accounts start empty. Do not use `-skipDemoCloset` to
+claim this works: no opt-out flag should be needed. Demo clothing now requires
+`-mockSignedIn -seedDemoCloset`, and fictional Friends posts require
+`-mockSignedIn -seedFriendsFixture`. Existing `-seedClosetFixture` UI tests still
+work in mocked sessions even when `-skipDemoCloset` is present.
+
+Normal catalog browsing uses Firestore and reads all pages; the bundle is only
+a cutout/vector cache. Use the normal Firebase sign-in to verify it.
+
+December 1 verification: the original empty-account regression failed with 10
+clothing items and 2 outfits before the seeding guard changed. The corrected
+account-default, Firestore-catalog, catalog-matching and post-publication suites
+pass 22 tests. Firebase emulator access checks pass 22 tests, including pagination
+past 200 records, guest denial and author impersonation denial. The app builds and
+launches on the iOS simulator without mock launch flags. A fresh-account signup
+walkthrough has not been completed; unit tests are not a substitute for that UI check.
+SwiftLint is unavailable in this environment. Existing actor-isolation warnings
+remain outside this change.

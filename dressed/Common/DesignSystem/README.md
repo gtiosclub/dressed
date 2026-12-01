@@ -128,7 +128,7 @@ Tabler image set's `Contents.json`.
 
 ## Demo closet
 
-Debug builds fill an empty closet with the cutouts below and two outfits (`DemoClosetSeeder`). Pass `-skipDemoCloset` to start empty; the UI tests do.
+New accounts start empty in Debug and Release. `DemoClosetSeeder` only runs with `-mockSignedIn -seedDemoCloset`; `-skipDemoCloset` still disables that explicit demo. Preview assets are not account data.
 
 ## Preview images
 

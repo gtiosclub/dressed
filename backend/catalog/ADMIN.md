@@ -83,8 +83,9 @@ No hosting account, domain, TLS proxy or unattended paid worker is provisioned h
 ## Firestore and cutout integration boundary
 
 Current main has a separate [studio cutout pipeline](cutouts/README.md) and
-`cutouts/publish_firestore.py`. That script can replace the complete catalog and
-write demo posts; it is intentionally **not** invoked by this admin.
+`cutouts/publish_firestore.py`. That script now upserts catalog records only and leaves all posts untouched;
+it is intentionally **not** invoked by this admin. Normal app catalog reads use
+Firestore; this admin still reviews the separate import staging queue.
 A follow-up should add versioned original/mask/cutout assets, quality results,
 bounded OpenAI review jobs, and a separately authorized publication operation with
 a dry-run diff and receipt. Keep catalog approval, cutout readiness and cloud

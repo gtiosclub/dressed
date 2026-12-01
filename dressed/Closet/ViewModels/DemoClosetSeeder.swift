@@ -2,7 +2,7 @@
 import UIKit
 
 /// Debug-only demo data: fills an empty closet with the Figma product cutouts from
-/// `PreviewAssets` and saves a few outfits. Runs by default in Debug builds; pass `-skipDemoCloset` (UI tests do) to start empty.
+/// `PreviewAssets` and saves a few outfits. Requires `-seedDemoCloset` and a mocked session. Normal Debug/Release accounts start empty.
 @MainActor
 enum DemoClosetSeeder {
     private struct Piece {
@@ -30,7 +30,7 @@ enum DemoClosetSeeder {
     ]
 
     static func seedIfNeeded(closet: PrototypeClosetStore, outfits store: PrototypeOutfitStore) {
-        guard !ProcessInfo.processInfo.arguments.contains("-skipDemoCloset"), closet.items.isEmpty else { return }
+        guard DemoDataPolicy.allows("-seedDemoCloset"), closet.belongs(to: "preview_user"), closet.items.isEmpty else { return }
         for piece in pieces.reversed() {
             guard let data = UIImage(named: piece.asset)?.pngData() else { continue }
             try? closet.save(imageData: data, draftId: piece.id, name: piece.name, category: piece.category)
