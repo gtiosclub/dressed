@@ -70,6 +70,11 @@ class ImportStore:
                     bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL);
                 CREATE TABLE IF NOT EXISTS schedules (
                     id TEXT PRIMARY KEY, due REAL NOT NULL, lease_token TEXT, last_error TEXT);
+                CREATE TABLE IF NOT EXISTS cloud_catalog_urls (url TEXT PRIMARY KEY, product_id TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS search_runs (
+                    id INTEGER PRIMARY KEY, schedule_id TEXT NOT NULL, query TEXT NOT NULL,
+                    retailer_id TEXT, started REAL NOT NULL, new_count INTEGER NOT NULL,
+                    known_count INTEGER NOT NULL, attempts INTEGER NOT NULL, error TEXT);
                 CREATE TABLE IF NOT EXISTS provider_responses (
                     id INTEGER PRIMARY KEY, kind TEXT NOT NULL, input TEXT NOT NULL,
                     response TEXT NOT NULL, observed REAL NOT NULL);
@@ -318,3 +323,31 @@ class ImportStore:
     def schedule_finish(self, key, token, error):
         with self.db() as db:
             db.execute('UPDATE schedules SET last_error=? WHERE id=? AND lease_token=?', (error, key, token))
+
+    def cached_response(self, kind, value, max_age=604800):
+        with self.db() as db:
+            row = db.execute('SELECT response FROM provider_responses WHERE kind=? AND input=? AND observed>? ORDER BY observed DESC LIMIT 1',
+                             (kind, value, self.clock() - max_age)).fetchone()
+            return json.loads(row[0]) if row else None
+
+    def record_search_run(self, key, token, query, retailer_id, new_count, known_count, attempts, error, interval):
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            current = db.execute('SELECT lease_token FROM schedules WHERE id=?', (key,)).fetchone()
+            if not current or current[0] != token:
+                return
+            previous = db.execute('SELECT new_count,error FROM search_runs WHERE schedule_id=? ORDER BY id DESC LIMIT 3', (key,)).fetchall()
+            dry_runs = 1
+            for row in previous:
+                if row['new_count'] or row['error']:
+                    break
+                dry_runs += 1
+            delay = min(interval * (2 ** dry_runs), max(interval, 28 * 86400)) if not new_count and not error else interval
+            db.execute('UPDATE schedules SET due=?,last_error=? WHERE id=?', (self.clock() + delay, error, key))
+            db.execute('INSERT INTO search_runs(schedule_id,query,retailer_id,started,new_count,known_count,attempts,error) VALUES (?,?,?,?,?,?,?,?)',
+                       (key, query, retailer_id, self.clock(), new_count, known_count, attempts, error))
+
+    def cloud_product_for_url(self, url):
+        with self.db() as db:
+            row = db.execute('SELECT product_id FROM cloud_catalog_urls WHERE url=?', (canonical_url(url),)).fetchone()
+            return row[0] if row else None

@@ -326,7 +326,20 @@ service cloud.firestore {
     match /catalogProducts/{productId} {
       allow get: if request.auth != null;
       allow list: if request.auth != null && request.query.limit != null && request.query.limit <= 200;
-      allow create, update, delete: if false;
+      // Dedicated machine identity; the hosted admin never receives project-wide Firestore IAM access.
+      allow create, update: if request.auth != null
+        && request.auth.uid == '3LxV8qDZAJaiKPWymXy6bH3lPx53'
+        && request.resource.data.keys().hasAll(['id', 'category', 'retailer', 'productURL', 'title', 'source', 'status', 'retailProduct', 'cutoutImageURL'])
+        && request.resource.data.keys().hasOnly(['id', 'category', 'retailer', 'productURL', 'title', 'imageURL', 'source', 'status', 'retailProduct', 'cutoutImageURL'])
+        && request.resource.data.id == productId
+        && request.resource.data.status == 'active'
+        && request.resource.data.category in ['tops', 'pants', 'skirts', 'dresses', 'shoes', 'outerwear', 'accessories', 'other']
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 300
+        && request.resource.data.retailer is string
+        && request.resource.data.retailProduct is map
+        && request.resource.data.productURL.matches('https://.+')
+        && request.resource.data.cutoutImageURL.matches('https://.+/catalog-media/[a-f0-9-]+[.]png');
+      allow delete: if false;
     }
 
     // Includes the existing uppercase legacy collections and unapproved models.

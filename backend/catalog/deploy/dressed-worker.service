@@ -1,0 +1,19 @@
+[Unit]
+Description=Dressed bounded catalog discovery and cutout preparation
+After=network-online.target
+[Service]
+Type=oneshot
+User=dressed
+Group=dressed
+WorkingDirectory=/opt/dressed/catalog
+EnvironmentFile=/etc/dressed/admin.env
+Environment=OMP_NUM_THREADS=1 NUMBA_NUM_THREADS=1 U2NET_HOME=/var/lib/dressed/models HOME=/var/lib/dressed
+ExecStart=/opt/dressed/venv/bin/python hosted_worker.py
+TimeoutStartSec=900
+MemoryMax=1500M
+CPUQuota=80%
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/dressed

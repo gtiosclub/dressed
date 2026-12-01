@@ -1,0 +1,94 @@
+{
+  "allowedHosts": [
+    "www.pacsun.com",
+    "pacsun.com",
+    "www.hollisterco.com",
+    "hollisterco.com"
+  ],
+  "intervalSeconds": 604800,
+  "monthlyRequestLimit": 100,
+  "maxRequestsPerTick": 3,
+  "detailsPerQuery": 2,
+  "retailers": {
+    "pacsun": {
+      "name": "PacSun",
+      "merchantHosts": [
+        "www.pacsun.com",
+        "pacsun.com"
+      ],
+      "searchSourceNames": [
+        "PacSun"
+      ]
+    },
+    "hollister": {
+      "name": "Hollister",
+      "merchantHosts": [
+        "www.hollisterco.com",
+        "hollisterco.com"
+      ],
+      "searchSourceNames": [
+        "Hollister",
+        "Hollister Co - Official"
+      ]
+    }
+  },
+  "queries": [
+    {
+      "query": "Pacsun baggy jeans",
+      "retailerId": "pacsun"
+    },
+    {
+      "query": "Pacsun graphic tee",
+      "retailerId": "pacsun"
+    },
+    {
+      "query": "Pacsun hoodie",
+      "retailerId": "pacsun"
+    },
+    {
+      "query": "Hollister straight jeans",
+      "retailerId": "hollister"
+    },
+    {
+      "query": "Hollister cardigan",
+      "retailerId": "hollister"
+    },
+    {
+      "query": "Hollister jacket",
+      "retailerId": "hollister"
+    },
+    {
+      "query": "Pacsun new arrivals knit sweater",
+      "retailerId": "pacsun"
+    },
+    {
+      "query": "Pacsun new arrivals cargo pants",
+      "retailerId": "pacsun"
+    },
+    {
+      "query": "Pacsun oversized flannel shirt",
+      "retailerId": "pacsun"
+    },
+    {
+      "query": "Hollister new arrivals polo shirt",
+      "retailerId": "hollister"
+    },
+    {
+      "query": "Hollister new arrivals wide leg pants",
+      "retailerId": "hollister"
+    },
+    {
+      "query": "Hollister quarter zip sweatshirt",
+      "retailerId": "hollister"
+    }
+  ],
+  "scheduledSearchesEnabled": true,
+  "maxQueriesPerTick": 1,
+  "imageHosts": [
+    "images.pacsun.com",
+    "www.pacsun.com",
+    "img.hollisterco.com",
+    "www.hollisterco.com",
+    "cdn.shopify.com"
+  ]
+}

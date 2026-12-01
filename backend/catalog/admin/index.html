@@ -1,10 +1,71 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg"><title>Dressed · Import studio</title><link rel="stylesheet" href="/admin.css"><script src="/admin.js" defer></script></head>
-<body><header><a class="brand" href="/">dressed<span>Import studio</span></a><div class="connection">Local review catalog <span class="dot"></span> Firestore disconnected</div><button id="logout" hidden>Lock studio</button></header>
-<main><section id="login"><h1>A closer look<br>before the catalog.</h1><p>Review product details and source images before approving an import.</p><form id="login-form"><label>Operator token<input id="token" type="password" required autocomplete="off" placeholder="Enter your operator token"></label><button class="primary">Unlock studio</button></form><p class="muted">Your token stays in memory and is cleared when you lock or reload this page.</p></section>
-<p id="notice" role="status" aria-live="polite"></p>
-<div id="workspace" hidden><div class="heading"><div><h1>Product imports</h1><p>Discover. Inspect. Approve.</p></div><button id="refresh">Refresh queue</button></div><div id="summary" class="summary"></div>
-<div class="tabs"><button id="queue-tab" class="active" aria-pressed="true">Review queue</button><button id="intake-tab" aria-pressed="false">Link intake</button></div>
-<section id="queue"><div class="filters"><label>Search<input id="search" type="search" placeholder="Product or retailer" maxlength="300"></label><label>Status<select id="state"><option value="needs_review">Needs review</option><option value="approved">Approved locally</option><option value="removed">Removed</option><option value="all">All products</option></select></label></div><div class="studio"><aside><div id="count" class="muted"></div><div id="list"></div><div class="paging"><button id="previous">Previous</button><button id="next">Next</button></div></aside><article id="detail"><div class="empty"><h2>Select a product</h2><p>Its images, source evidence and review controls will appear here.</p></div></article></div></section>
-<section id="intake" hidden><div class="intake-grid"><div><h2>Import a product link</h2><p>Queue a public retailer URL for the acquisition worker. The worker must be running with an approved source configuration.</p><form id="submit-link"><label>Product URL<input id="url" type="url" placeholder="https://retailer.com/product" required></label><label class="check"><input id="contribution" type="checkbox" required> Add this link to the shared review queue</label><button class="primary">Queue import</button></form></div><div><h2>Recent submissions</h2><div id="submissions"></div></div></div></section>
-<footer><strong>Next stages</strong><span>Cutouts: not connected</span><span>AI review: not connected</span><span>Publication: local approval only</span></footer></div></main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="/app-icon.png">
+  <title>Dressed · Imports</title>
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/" aria-label="Dressed imports"><img src="/app-icon.png" alt="" width="36" height="36"><span>Dressed</span></a>
+    <button id="logout" class="quiet" hidden>Lock</button>
+  </header>
+  <main>
+    <section id="login">
+      <img class="login-mark" src="/app-icon.png" alt="Dressed" width="64" height="64">
+      <h1>Welcome back</h1>
+      <p>Sign in to your import studio.</p>
+      <form id="account-login-form" hidden>
+        <label>Email<input id="email" type="email" autocomplete="username" required placeholder="you@example.com"></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary">Sign in</button>
+      </form>
+      <form id="login-form">
+        <label>Operator token<input id="token" type="password" required autocomplete="off" placeholder="Your operator token"></label>
+        <button class="primary">Unlock imports</button>
+      </form>
+      <p class="muted">Admin access is separate from Dressed app accounts.</p>
+    </section>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <div id="workspace" hidden>
+      <div class="heading"><div><h1>Imports</h1><p>A few good pieces. Ready for review.</p></div><button id="refresh" class="quiet">Refresh</button></div>
+      <div class="workspace-nav">
+        <nav class="tabs" aria-label="Import views">
+          <button id="queue-tab" class="active" aria-pressed="true">Review</button>
+          <button id="intake-tab" aria-pressed="false">Add link</button>
+          <button id="activity-tab" aria-pressed="false">Activity</button>
+        </nav>
+        <span class="connection">Review only · Not published to the app</span>
+      </div>
+      <section id="queue" aria-label="Review queue">
+        <div class="filters">
+          <label class="search-label"><span class="sr-only">Search products</span><input id="search" type="search" placeholder="Search products or retailers" maxlength="300"></label>
+          <label><span class="sr-only">Review status</span><select id="state"><option value="needs_review">Needs review</option><option value="approved">Ready for cutouts</option><option value="removed">Removed</option><option value="all">All products</option></select></label>
+        </div>
+        <div class="studio">
+          <aside aria-label="Products"><div id="count" class="muted"></div><div id="list"></div><div class="paging"><button id="previous">Previous</button><button id="next">Next</button></div></aside>
+          <div class="detail-pane"><button id="back-to-queue" class="quiet">Back to products</button><article id="detail"><div class="empty"><h2>A closer look</h2><p>Choose a piece to review its photos and details.</p></div></article></div>
+        </div>
+      </section>
+      <section id="intake" hidden>
+        <div class="intake-grid">
+          <div><h2>Found something?</h2><p>Add a retailer’s product link. It will join the review queue after the import worker processes it.</p><form id="submit-link"><label>Product link<input id="url" type="url" placeholder="https://retailer.com/product" required></label><label class="check"><input id="contribution" type="checkbox" required> Add to the shared review queue</label><button class="primary">Queue import</button></form></div>
+          <div><h2>Recent links</h2><div id="submissions"></div></div>
+        </div>
+      </section>
+      <section id="activity" hidden>
+        <h2>Behind the queue</h2>
+        <div id="summary" class="summary"></div>
+        <div class="activity-grid">
+          <div><h3>Scheduled searches</h3><p id="schedule-status"></p><div id="schedule-errors"></div><div id="search-runs"></div><p class="muted">Due times are saved between restarts. A running acquisition worker is required; opening this page does not run a search.</p></div>
+          <div><h3>What happens to repeats?</h3><p>Known product links reuse the same review record. Tracking parameters are removed; product variants stay distinct. Approved products keep their reviewed details.</p><p>Never-run queries go first. Searches that find no new products wait longer before repeating, up to four weeks. Recent product-detail responses are reused.</p></div>
+        </div>
+        <details class="pipeline-note"><summary>What’s connected</summary><p id="pipeline-status">Checking connected services…</p></details>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

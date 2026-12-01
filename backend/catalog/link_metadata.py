@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, parse_qsl, urlencode, urlunsplit
 
 from shopping_experiment import public_url, text
 from discovery_store import DEFAULT_ROOT, DiscoveryRun, write_json
@@ -131,6 +131,25 @@ def extract_metadata(html, source_url):
     if len(found) > 1:
         warnings.append("multiple_products_require_selection")
     selected = found[0] if len(found) == 1 else {}
+    # PacSun exposes its gallery inside `variants`, with SKU-specific offer URLs.
+    # Ignore only its market parameters; preserve all variant-selection parameters.
+    if urlsplit(url).hostname == 'www.pacsun.com' and isinstance(selected.get('variants'), list):
+        def variant_key(value):
+            parts = urlsplit(value)
+            query = urlencode(sorted((k, v) for k, v in parse_qsl(parts.query) if k not in ('glCountry', 'glCurrency')))
+            return urlunsplit(parts._replace(query=query, fragment=''))
+        matches = []
+        for variant in selected['variants'][:100]:
+            if not isinstance(variant, dict):
+                continue
+            offer = variant.get('offers', {})
+            target = variant.get('url') or (offer.get('url') if isinstance(offer, dict) else None)
+            if isinstance(target, str) and variant_key(urljoin(url, target)) == variant_key(url):
+                matches.append(variant)
+        if len(matches) == 1:
+            selected = {**selected, **matches[0]}
+        else:
+            warnings.append('variant_selection_required')
     fields, evidence = {}, {}
 
     def put(key, value, origin):
