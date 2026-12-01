@@ -1,0 +1,7 @@
+{
+  "allowedHosts": [],
+  "intervalSeconds": 86400,
+  "monthlyRequestLimit": 100,
+  "detailsPerQuery": 2,
+  "queries": ["burgundy loafers", "brown cropped jacket", "wide leg jeans"]
+}

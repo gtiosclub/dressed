@@ -9,6 +9,7 @@ import json
 import os
 import time
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit, urlunsplit
@@ -135,6 +136,18 @@ def offer(raw, title, source, method):
     redirect = google_result_url(raw_url, redirect=True) if not url else None
     if not url and not redirect:
         return None
+    amount = None
+    if not raw.get('monthly_payment_duration') and not raw.get('installments_description'):
+        value = raw.get('extracted_price')
+        if not isinstance(value, bool) and isinstance(value, (str, int, float)):
+            try:
+                parsed = Decimal(str(value))
+                if parsed.is_finite() and parsed >= 0:
+                    amount = str(parsed)
+            except InvalidOperation:
+                pass
+    currency = raw.get('currency')
+    currency = currency.upper() if isinstance(currency, str) and len(currency) == 3 and currency.isascii() and currency.isalpha() else None
     return {
         "id": hashlib.sha256((url or redirect).encode()).hexdigest()[:24],
         "title": text(raw.get("title")) or title,
@@ -142,6 +155,8 @@ def offer(raw, title, source, method):
         "productURL": url,
         "redirectURL": redirect,
         "priceText": text(raw.get("price")),
+        "amount": amount,
+        "currency": currency,
         "availability": "unknown",
         "evidence": method,
         "destinationVerified": False,
@@ -149,7 +164,7 @@ def offer(raw, title, source, method):
     }
 
 
-def normalize_search(response, resolve=None, max_details=0, limit=10):
+def normalize_search(response, resolve=None, max_details=0, limit=10, preferred_sources=None):
     if not isinstance(response, dict) or response.get("error"):
         raise ProviderError("provider_response_error")
     rows = response.get("shopping_results")
@@ -159,6 +174,12 @@ def normalize_search(response, resolve=None, max_details=0, limit=10):
         rows = []
     if not isinstance(rows, list):
         raise ProviderError("missing_shopping_results")
+    preferred = {s.strip().casefold() for s in (preferred_sources or [])}
+    def preferred_row(row):
+        return isinstance(row, dict) and (text(row.get('source')) or '').casefold() in preferred
+    if preferred:
+        # Labels prioritize spend only; callers must still verify the destination hostname.
+        rows = sorted(rows[:100], key=lambda row: not preferred_row(row))
     candidates, seen, detail_count = [], set(), 0
     for raw in rows[:limit]:
         if not isinstance(raw, dict) or not text(raw.get("title")):
@@ -182,14 +203,18 @@ def normalize_search(response, resolve=None, max_details=0, limit=10):
         if direct:
             candidate["offers" if direct["productURL"] else "pendingOffers"].append(direct)
         token = text(raw.get("immersive_product_page_token"), 20000)
-        if not candidate["offers"] and token and resolve and detail_count < max_details:
+        if not candidate["offers"] and token and resolve and detail_count < max_details and (not preferred or preferred_row(raw)):
             detail_count += 1
             try:
                 detail = resolve(token)
                 product = detail.get("product_results", {}) if isinstance(detail, dict) else None
                 if isinstance(product, dict):
                     candidate["brand"] = text(product.get("brand"))
-                    candidate["description"] = text(product.get("description"), 10000)
+                    about = product.get('about_the_product')
+                    about = about if isinstance(about, dict) else {}
+                    candidate["description"] = text(product.get("description"), 10000) or text(about.get('description'), 10000)
+                    if detail.get('_dressedObservedAt'):
+                        candidate['observedAt'] = detail['_dressedObservedAt']
                     thumbnails = product.get("thumbnails", [])
                     if isinstance(thumbnails, list):
                         candidate["imageURLs"] = list(dict.fromkeys(

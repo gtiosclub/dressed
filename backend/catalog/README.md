@@ -1,5 +1,10 @@
 # Local retailer catalog prototype
 
+For the new shared user-link intake and scheduled SerpApi pipeline, see
+[Shared product import system](IMPORTS.md). It adds authenticated local endpoints,
+durable review/processing, persisted polling budgets, and searchable reviewed
+records. It has not been deployed or connected to the native contribution UI.
+
 For the accepted hybrid approach and implementation sequence, see
 [retailer import implementation](../../docs/retailer-import-implementation.md).
 

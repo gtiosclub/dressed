@@ -1,0 +1,19 @@
+{
+  "allowedHosts": [],
+  "intervalSeconds": 604800,
+  "monthlyRequestLimit": 100,
+  "maxRequestsPerTick": 18,
+  "detailsPerQuery": 2,
+  "retailers": {
+    "pacsun": {"name": "PacSun", "merchantHosts": ["www.pacsun.com", "pacsun.com"], "searchSourceNames": ["PacSun"]},
+    "hollister": {"name": "Hollister", "merchantHosts": ["www.hollisterco.com", "hollisterco.com"], "searchSourceNames": ["Hollister", "Hollister Co - Official"]}
+  },
+  "queries": [
+    {"query": "Pacsun baggy jeans", "retailerId": "pacsun"},
+    {"query": "Pacsun graphic tee", "retailerId": "pacsun"},
+    {"query": "Pacsun hoodie", "retailerId": "pacsun"},
+    {"query": "Hollister straight jeans", "retailerId": "hollister"},
+    {"query": "Hollister cardigan", "retailerId": "hollister"},
+    {"query": "Hollister jacket", "retailerId": "hollister"}
+  ]
+}
