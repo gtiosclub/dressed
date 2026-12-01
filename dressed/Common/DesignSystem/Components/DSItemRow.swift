@@ -1,40 +1,67 @@
 import SwiftUI
 
 // Piece row under an outfit: outfit detail (1280:421) and import review (1253:449).
-// 64 pt grey row, white bordered thumbnail on the left, optional trailing content on the right
-// (usually `DSMoreMenu`).
+// Light card with an inset white thumbnail, a title with an optional muted subtitle
+// (such as the category), and optional trailing content (usually `DSMoreMenu`).
 struct DSItemRow<Thumbnail: View, Trailing: View>: View {
+    static var height: CGFloat { 72 }
+
     let title: String
+    var subtitle: String?
     @ViewBuilder let trailing: () -> Trailing
     @ViewBuilder let thumbnail: () -> Thumbnail
 
+    init(title: String, subtitle: String? = nil,
+         @ViewBuilder trailing: @escaping () -> Trailing,
+         @ViewBuilder thumbnail: @escaping () -> Thumbnail) {
+        self.title = title
+        self.subtitle = subtitle
+        self.trailing = trailing
+        self.thumbnail = thumbnail
+    }
+
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: DSSpacing.md) {
             thumbnail()
-                .padding(DSSpacing.sm)
-                .frame(width: 64, height: 64)
-                .background(DSColor.background)
-                .overlay(
-                    UnevenRoundedRectangle(topLeadingRadius: DSRadius.sm, bottomLeadingRadius: DSRadius.sm)
-                        .stroke(DSColor.thumbnail, lineWidth: 2)
+                .padding(DSSpacing.xs + DSSpacing.xxs)
+                .frame(width: Self.height - 2 * DSSpacing.sm, height: Self.height - 2 * DSSpacing.sm)
+                .background(
+                    RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous)
+                        .fill(DSColor.background)
                 )
-            Text(title)
-                .font(DSFont.body)
-                .foregroundStyle(DSColor.textPrimary)
-                .lineLimit(1)
-                .padding(.leading, DSSpacing.lg)
-            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: DSSpacing.xxs) {
+                Text(title)
+                    .font(DSFont.bodyEmphasis)
+                    .foregroundStyle(DSColor.textStrong)
+                    .lineLimit(1)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(DSFont.search)
+                        .foregroundStyle(DSColor.textMuted)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             trailing()
         }
-        .frame(height: 64)
-        .background(DSColor.thumbnail)
-        .clipShape(RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
+        .padding(.leading, DSSpacing.sm)
+        .padding(.trailing, Trailing.self == EmptyView.self ? DSSpacing.lg : DSSpacing.xs)
+        .frame(height: Self.height)
+        .background(
+            RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                .fill(DSColor.raised)
+                .overlay(
+                    RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                        .stroke(DSColor.divider, lineWidth: 1)
+                )
+        )
+        .accessibilityElement(children: .contain)
     }
 }
 
 extension DSItemRow where Trailing == EmptyView {
-    init(title: String, @ViewBuilder thumbnail: @escaping () -> Thumbnail) {
-        self.init(title: title, trailing: { EmptyView() }, thumbnail: thumbnail)
+    init(title: String, subtitle: String? = nil, @ViewBuilder thumbnail: @escaping () -> Thumbnail) {
+        self.init(title: title, subtitle: subtitle, trailing: { EmptyView() }, thumbnail: thumbnail)
     }
 }
 
@@ -56,8 +83,11 @@ struct DSMoreMenu<Content: View>: View {
 #Preview {
     VStack(spacing: DSSpacing.xs) {
         ForEach(["PreviewSweaterBrown", "PreviewJeans", "PreviewNecklace"], id: \.self) { name in
-            DSItemRow(title: "Lorem Ipsum", trailing: {
-                DSMoreMenu(accessibilityLabel: "More options") { Button("Try On") {} }
+            DSItemRow(title: "Lorem Ipsum", subtitle: "Tops", trailing: {
+                DSMoreMenu(accessibilityLabel: "More options") {
+                    Button("Try On") {}
+                    Button("Delete", role: .destructive) {}
+                }
             }) { Image(name).resizable().scaledToFit() }
         }
         DSItemRow(title: "No actions") { Image("PreviewTeeNavy").resizable().scaledToFit() }
