@@ -86,7 +86,7 @@ struct AvatarStudioView: View {
                 Button {
                     showingTakePic = true
                 } label: {
-                    Image(systemName: "camera")
+                    DSIcon("TablerCamera", size: 22)
                 }
                 .accessibilityLabel("Take photo of avatar")
             }
@@ -95,7 +95,7 @@ struct AvatarStudioView: View {
                 Button {
                     showingFullScreen = true
                 } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    DSIcon("TablerArrowsDiagonal", size: 22)
                 }
                 .accessibilityLabel("Full screen try-on")
             }
@@ -474,7 +474,7 @@ struct AvatarStudioView: View {
         .overlay(alignment: .bottom) {
             HStack(spacing: 16) {
                 StudioBarButton(
-                    symbol: isCurrentOutfitSaved ? "heart.fill" : "heart",
+                    symbol: isCurrentOutfitSaved ? "TablerHeartFilled" : "TablerHeart",
                     tint: isCurrentOutfitSaved ? .red : .primary,
                     label: isCurrentOutfitSaved ? "Remove from saved outfits" : "Save outfit",
                     value: isCurrentOutfitSaved ? "Saved" : "Not saved",
@@ -485,7 +485,7 @@ struct AvatarStudioView: View {
                 .symbolEffect(.bounce, value: isCurrentOutfitSaved)
 
                 StudioBarButton(
-                    symbol: "camera.viewfinder",
+                    symbol: "TablerScan",
                     tint: .primary,
                     label: "Screenshot",
                     value: nil,
@@ -543,8 +543,7 @@ private struct StudioBarButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.title3.weight(.semibold))
+            DSIcon(symbol, size: 24)
                 .foregroundStyle(tint)
                 .frame(width: 56, height: 56)
                 .background(.thinMaterial, in: Circle())
