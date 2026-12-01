@@ -63,6 +63,25 @@ class AdminTests(unittest.TestCase):
         self.assertEqual(len(self.detail()['events']), 1)
         self.assertEqual(self.request('/admin/api/overview')['body']['capabilities']['firebasePublication'], False)
 
+    def test_approved_metadata_only_change_invalidates_other_review(self):
+        path = '/admin/api/candidates/' + self.cid + '/approve'
+        self.assertEqual(self.request(path, self.approval())['status'], 200)
+        payload = self.approval()
+        payload['retailer'] = 'Corrected retailer'
+        self.assertEqual(self.request(path, payload)['status'], 200)
+        payload['retailer'] = 'Stale retailer'
+        self.assertEqual(self.request(path, payload)['status'], 409)
+        self.assertEqual(self.store.search()['products'][0]['retailer'], 'Corrected retailer')
+
+    def test_audit_failure_rolls_back_approval(self):
+        with self.store.db() as db:
+            db.execute("CREATE TRIGGER fail_audit BEFORE INSERT ON admin_events BEGIN SELECT RAISE(ABORT, 'test'); END")
+        result = self.request('/admin/api/candidates/' + self.cid + '/approve', self.approval())
+        self.assertEqual(result['status'], 503)
+        self.assertEqual(self.store.search()['total'], 0)
+        self.assertEqual(self.detail()['state'], 'needs_review')
+        self.assertEqual(self.store.index_jobs(), [])
+
     def test_failed_attestations_and_unknown_images_do_not_mutate(self):
         for field, value in [('sourceVerified', False), ('imageUseApproved', False), ('imageURL', 'https://other.example/fake.jpg'), ('category', 'invalid')]:
             payload = self.approval(); payload[field] = value

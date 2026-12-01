@@ -224,7 +224,8 @@ class ImportStore:
                       'status': 'active', 'retailProduct': product}
             raw = json.dumps(record, allow_nan=False)
             db.execute("INSERT INTO catalog VALUES(?,?,'active') ON CONFLICT(id) DO UPDATE SET record=excluded.record,state='active'", (cid, raw))
-            db.execute("UPDATE candidates SET state='approved',product=? WHERE id=?", (json.dumps(product), cid))
+            db.execute("UPDATE candidates SET state='approved',product=?,updated=? WHERE id=?",
+                       (json.dumps(product), max(self.clock(), row['updated'] + 0.000001), cid))
             db.execute("UPDATE submissions SET state='approved',error=NULL WHERE candidate_id=?", (cid,))
             db.execute("INSERT INTO index_jobs VALUES(?,?,'upsert','pending') ON CONFLICT(product_id) DO UPDATE SET version=excluded.version,action='upsert',state='pending'",
                        (cid, identity(raw)))
@@ -239,7 +240,7 @@ class ImportStore:
 
     @staticmethod
     def revision(row):
-        return identity(row['state'] + row['product'])
+        return identity(row['state'] + row['product'] + str(row['updated']))
 
     def check_revision(self, row, expected):
         if expected is not None and expected != self.revision(row):
@@ -257,7 +258,8 @@ class ImportStore:
                 raise ValueError('candidate not found')
             self.check_revision(row, expected_revision)
             db.execute("UPDATE catalog SET state='removed' WHERE id=?", (cid,))
-            db.execute("UPDATE candidates SET state='removed' WHERE id=?", (cid,))
+            db.execute("UPDATE candidates SET state='removed',updated=? WHERE id=?",
+                       (max(self.clock(), row['updated'] + 0.000001), cid))
             db.execute("UPDATE submissions SET state='removed' WHERE candidate_id=?", (cid,))
             db.execute("INSERT INTO index_jobs VALUES(?,?,'delete','pending') ON CONFLICT(product_id) DO UPDATE SET version=excluded.version,action='delete',state='pending'",
                        (cid, uuid.uuid4().hex))

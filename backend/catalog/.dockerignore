@@ -1,0 +1,5 @@
+*
+!*.py
+!requirements-admin.txt
+!admin/
+!admin/**

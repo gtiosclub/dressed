@@ -256,3 +256,7 @@ The dataset is MIT licensed, but reuse of the product images and of edited copie
 November 27, 2026 run: 907 products (tops 249, dresses 250, pants 216, accessories 79, outerwear 57, skirts 38, shoes 18). Skirts, shoes and outerwear are limited by this single source (35 shoes also had no usable outline), far below the 150-300 per category in the plan. 206 cutouts came from product-only photos and 701 from model photos; some have holes where hair or arms covered the garment, and some are fragments or fabric close-ups.
 
 `evaluate_catalog_pack.py` reported 70% top-3 and 62% top-1 over 50 queries (pants 36% top-3), excluding the retailer's square copies. **Do not treat this as passing the matching gate.** This source's galleries are largely crops and variants of one photograph, so many queries are nearly the indexed image. Accuracy on a person's own photo is unmeasured and likely lower. A valid test needs separately photographed products. In simulator spot checks, tee, jeans, sneaker and blouse matches were plausible; a headscarf matched earrings and sunglasses because the catalog has no similar item.
+
+## Import admin
+
+[Import studio](ADMIN.md) provides an operator-authenticated web review queue over the shared import database, with local approvals, removal, intake retries and audit history. It is separate from Firestore publication and the studio cutout worker.

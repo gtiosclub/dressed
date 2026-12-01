@@ -17,7 +17,7 @@ async function loadOverview() {
   overview = await api('overview');
   $('#summary').replaceChildren();
   const usage = overview.usage.find(u => u.bucket === overview.currentMonth)?.attempts || 0;
-  for (const [label, value] of [['Awaiting review', overview.states.needs_review || 0], ['Approved locally', overview.states.approved || 0], ['Search attempts this month', usage], ['Data mode', overview.mode]]) {
+  for (const [label, value] of [['Awaiting review', overview.states.needs_review || 0], ['Approved locally', overview.states.approved || 0], ['Search attempts this month (UTC)', usage], ['Data mode', overview.mode]]) {
     const n = el('div', null, 'metric'); n.append(el('strong', String(value)), el('span', label)); $('#summary').append(n);
   }
 }
@@ -26,7 +26,7 @@ async function loadQueue() {
   const data = await api(`candidates?state=${encodeURIComponent($('#state').value)}&q=${encodeURIComponent($('#search').value)}&offset=${offset}`);
   if (version !== queueVersion || !token) return;
   nextOffset = data.nextOffset;
-  $('#count').textContent = `${data.total} products${data.total ? ` · ${offset + 1}–${offset + data.items.length}` : ''}`;
+  $('#count').textContent = `${data.total} ${data.total === 1 ? 'product' : 'products'}${data.total ? ` · ${offset + 1}–${offset + data.items.length}` : ''}`;
   $('#previous').disabled = offset === 0; $('#next').disabled = nextOffset === null;
   $('#list').replaceChildren();
   for (const item of data.items) {
@@ -42,6 +42,8 @@ function input(label, id, value = '', type = 'text') {
 function checkbox(label, id) { const l = el('label', null, 'check'); const c = el('input'); c.type = 'checkbox'; c.id = id; c.required = true; l.append(c, document.createTextNode(label)); return l; }
 async function loadDetail(id) {
   const version = ++detailVersion;
+  selected = null;
+  $('#detail').replaceChildren(el('p', 'Loading product…', 'muted'));
   const record = await api('candidates/' + id);
   if (version !== detailVersion || !token) return;
   selected = record; renderDetail(record);
@@ -56,7 +58,17 @@ function renderDetail(record) {
   const placeholder = el('option', 'Select an image to inspect'); placeholder.value = ''; images.append(placeholder);
   (p.photos || []).forEach((image, i) => { if (safeURL(image.url)) { const o = el('option', `Image ${i + 1}`); o.value = image.url; images.append(o); } });
   imageLabel.append(images); left.append(imageLabel);
-  const paint = () => { photo.replaceChildren(); if (!images.value) { photo.append(el('p', 'Choose a source image to preview it.')); return; } const img = el('img'); img.alt = p.title || 'Product source'; img.referrerPolicy = 'no-referrer'; img.src = images.value; img.onerror = () => photo.replaceChildren(el('p', 'Image unavailable. Open the source page or choose another image.')); photo.append(img); };
+  const paint = () => {
+    photo.replaceChildren();
+    if (!images.value) { photo.append(el('p', 'Choose a source image to preview it.')); return; }
+    const img = el('img'), loading = el('p', 'Loading source image…');
+    img.alt = p.title || 'Product source'; img.referrerPolicy = 'no-referrer'; img.hidden = true;
+    const failed = () => { if (photo.contains(img)) photo.replaceChildren(el('p', 'Image unavailable. Open the source page or choose another image.')); };
+    const timeout = setTimeout(failed, 12000);
+    img.onload = () => { clearTimeout(timeout); if (photo.contains(img)) { loading.remove(); img.hidden = false; } };
+    img.onerror = () => { clearTimeout(timeout); failed(); };
+    photo.append(loading, img); img.src = images.value;
+  };
   images.onchange = () => { paint(); const c = $('#image-confirm'); if (c) c.checked = false; }; paint();
   const source = el('a', 'Open retailer product page'); source.href = safeURL(record.url) || '#'; source.target = '_blank'; source.rel = 'noopener noreferrer'; form.append(source);
   form.append(input('Product name', 'review-title', p.title || ''), input('Retailer', 'review-retailer', host(record.url)));
