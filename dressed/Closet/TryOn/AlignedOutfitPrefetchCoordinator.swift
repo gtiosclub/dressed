@@ -19,10 +19,19 @@ final class AlignedOutfitPrefetchCoordinator {
     return TryOnAPIKey.isConfigured && !apiKey.isEmpty
   }
 
+  /// Environment variables come from the Xcode Run scheme, so a launch from the home screen has neither.
+  private static let renderingUnavailableReason =
+    "FIREBASE_BLAZE_PREFETCH is not 1 and OPENAI_API_KEY is empty. Both come from the Xcode Run scheme "
+    + "and are missing when the app is opened from the home screen instead of run from Xcode."
+
+  private static let generationFailedMessage = "Outfit couldn’t be generated. Check connection or OpenAI credits."
+
   private let ownerId: String
   private let service: AlignedOutfitPrefetchService
   private let tracker: AlignedOutfitGenerationTracker
   private var cacheTasks: [String: Task<Void, Never>] = [:]
+  /// Why the last render of a combo produced no image, keyed by combo; logged by `generate`.
+  private var failureReasons: [String: String] = [:]
 
   private init(ownerId: String) {
     self.ownerId = ownerId
@@ -107,8 +116,40 @@ final class AlignedOutfitPrefetchCoordinator {
 
       if await self.isSatisfiedInL1(garmentIds: sorted) {
         AlignedOutfitCacheRequest.postReady(ownerId: self.ownerId, garmentIds: sorted)
+      } else {
+        DebugLog.log(
+          "[TryOn] requestCache finished without an image ids=\(sorted.joined(separator: ",")). "
+            + "Reason: \(self.failureReasons[key] ?? "no error was reported")"
+        )
       }
     }
+  }
+
+  /// A newly saved outfit is rendered right away so Try On finds it in the cache.
+  static func renderSavedOutfit(_ outfit: Outfit, closet: PrototypeClosetStore) {
+    var worn: [ClothingCategory: ClothingItem] = [:]
+    for placement in outfit.placements {
+      guard let item = closet.item(id: placement.itemId) else { continue }
+      worn[item.category] = item
+    }
+    let garmentIds = TryOnEditorModel.alignedCacheGarmentIds(from: worn)
+    guard garmentIds.count >= 2 else {
+      DebugLog.log("[TryOn] saved outfit \(outfit.id) not rendered: needs at least 2 wearable pieces, has \(garmentIds.count)")
+      return
+    }
+    guard canRunRendering else {
+      DebugLog.log("[TryOn] saved outfit \(outfit.id) not rendered. Reason: \(renderingUnavailableReason)")
+      return
+    }
+    DebugLog.log("[TryOn] saved outfit \(outfit.id) render requested ids=\(garmentIds.joined(separator: ","))")
+    shared(for: outfit.ownerId).requestCache(
+      garmentIds: garmentIds,
+      closet: closet.items,
+      resolvePhoto: { id in
+        guard let item = closet.item(id: id) else { return nil }
+        return closet.image(for: item)
+      }
+    )
   }
 
   func prefetchGarmentCombo(
@@ -154,14 +195,22 @@ final class AlignedOutfitPrefetchCoordinator {
     base: AlignedOutfitSwapBase? = nil
   ) async -> String? {
     guard Self.canRunRendering else {
-      return "Outfit generation isn’t available on this build."
+      DebugLog.log("[TryOn] Outfit generation isn’t available on this build. Reason: \(Self.renderingUnavailableReason)")
+      return Self.generationFailedMessage
     }
     let sorted = Array(Set(garmentIds)).sorted()
     guard sorted.count >= 2 else { return nil }
     if await isSatisfiedInL1(garmentIds: sorted) { return nil }
+    let key = AlignedOutfitGenerationTracker.comboKey(sorted)
+    failureReasons[key] = nil
     await prefetchGarmentComboAndWait(garmentIds: sorted, closet: closet, resolvePhoto: resolvePhoto, base: base)
+    let reason = failureReasons.removeValue(forKey: key)
     if await isSatisfiedInL1(garmentIds: sorted) { return nil }
-    return "Outfit couldn’t be generated. Check connection or OpenAI credits."
+    DebugLog.log(
+      "[TryOn] Outfit generation failed ids=\(sorted.joined(separator: ",")). "
+        + "Reason: \(reason ?? "no image was cached and no error was reported")"
+    )
+    return Self.generationFailedMessage
   }
 
   func prefetchVisibleWornIfNeeded(
@@ -189,13 +238,13 @@ final class AlignedOutfitPrefetchCoordinator {
     resolvePhoto: ((String) -> UIImage?)?,
     base: AlignedOutfitSwapBase?
   ) async {
+    let key = AlignedOutfitGenerationTracker.comboKey(sorted)
     let deviceKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
     let hasDeviceKey = TryOnAPIKey.isConfigured && !deviceKey.isEmpty
     if PrefetchDefaultOutfitsFunctions.isEnabled {
       guard let avatar = await TryOnCloudSync.resolveAvatarForCache(ownerId: self.ownerId) else {
-        #if DEBUG
-        NSLog("[TryOn] requestCache aborted — no avatar version")
-        #endif
+        failureReasons[key] = "No avatar was found for this account."
+        DebugLog.log("[TryOn] requestCache aborted — no avatar version")
         return
       }
       var missing = await AlignedOutfitCloudCache.filterCombosNeedingServerRender(
@@ -217,7 +266,7 @@ final class AlignedOutfitPrefetchCoordinator {
 
       // The server only renders whole outfits; a piece swap edits the on-screen image on device instead.
       if base != nil, hasDeviceKey {
-        await service.prefetch(
+        failureReasons[key] = await service.prefetch(
           garmentIds: sorted,
           closet: closet,
           photo: makePhotoResolver(closet: closet, primaryItem: nil, primaryImage: nil, resolvePhoto: resolvePhoto),
@@ -251,18 +300,27 @@ final class AlignedOutfitPrefetchCoordinator {
       ) != nil {
         return
       }
+      let serverReason = stats.errorMessages.isEmpty
+        ? "The server rendered \(stats.rendered) outfit(s) but none reached this phone."
+        : "Server: " + stats.errorMessages.joined(separator: " | ")
+      failureReasons[key] = serverReason
       if stats.rendered > 0, !Self.serverOpenAIAuthFailed(stats) { return }
-      await fallbackDevicePrefetch(
+      if let deviceReason = await fallbackDevicePrefetch(
         sorted: sorted,
         closet: closet,
         resolvePhoto: resolvePhoto,
         stats: stats
-      )
+      ) {
+        failureReasons[key] = "\(serverReason) Device fallback: \(deviceReason)"
+      }
       return
     }
 
-    guard hasDeviceKey else { return }
-    await self.service.prefetch(
+    guard hasDeviceKey else {
+      failureReasons[key] = "OPENAI_API_KEY is empty and FIREBASE_BLAZE_PREFETCH is off."
+      return
+    }
+    failureReasons[key] = await self.service.prefetch(
       garmentIds: sorted,
       closet: closet,
       photo: makePhotoResolver(
@@ -291,15 +349,15 @@ final class AlignedOutfitPrefetchCoordinator {
     closet: [ClothingItem],
     resolvePhoto: ((String) -> UIImage?)?,
     stats: PrefetchDefaultOutfitsFunctions.PrefetchStats
-  ) async {
+  ) async -> String? {
     let billingBlocked = stats.errorMessages.contains {
       let lower = $0.lowercased()
       return lower.contains("credit") || lower.contains("billing")
     }
-    if billingBlocked, !Self.serverOpenAIAuthFailed(stats) { return }
+    if billingBlocked, !Self.serverOpenAIAuthFailed(stats) { return "skipped because the server reported a billing error" }
     let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return }
-    await service.prefetch(
+    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return "skipped because OPENAI_API_KEY is empty" }
+    return await service.prefetch(
       garmentIds: sorted,
       closet: closet,
       photo: makePhotoResolver(

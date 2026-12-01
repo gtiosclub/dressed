@@ -196,43 +196,31 @@ enum TryOnPrompts {
         worn: [(slot: TryOnBodySlot, category: ClothingCategory, label: String)],
         avatarVersion: Int
     ) -> String {
-        let garmentLine = worn.isEmpty
-            ? "No separate garments."
-            : worn.map { "• \($0.slot.displayName): \($0.label) (\($0.category.rawValue))" }.joined(separator: "\n")
+        let imageLines = worn.enumerated().map { index, piece in
+            "Image \(index + 2): \(piece.slot.displayName) — \(piece.label) (\(piece.category.rawValue))."
+        }
         return """
-        TASK
-        Create one realistic front-facing full-body figure wearing every listed garment at once on the same person.
+        Dress the person in image 1 in the garments shown in the other images. Replace only the clothing.
 
-        AVATAR (image 1)
-        Use the canonical avatar as the identity anchor: preserve face, hair, skin tone, body shape, proportions, and pose. \
-        Change clothing only — do not alter facial features, hairstyle, skin, or body. Avatar version \(avatarVersion). \
-        Do not replace the person or change the pose.
-        The figure must face the camera squarely (front view); no turned hips, no over-the-shoulder, no profile.
+        IMAGES
+        Image 1: the person. Identity, body and pose reference (avatar version \(avatarVersion)).
+        \(imageLines.joined(separator: "\n"))
+        Use each garment image only for the piece named for it. Ignore any person, background, props or other \
+        clothing visible in that image.
 
-        WORN GARMENTS
-        Additional images are cutouts or photos of a person wearing each exact piece (backgrounds may be transparent), \
-        one reference image per listed slot in list order after image 1. Each garment must match its own reference \
-        image — same color, pattern, cut, logos, construction, fit, and natural drape on this avatar body. \
-        Do not redesign, recolor, restyle, or swap a garment. Changing one slot (e.g. shoes) must not alter any other \
-        piece; keep every unchanged garment identical to its reference. \
-        Wear all slots together — top, bottom, shoes, and headwear when listed.
-        \(garmentLine)
+        GARMENTS
+        Copy each garment exactly from its own image: same color and shade, wash, pattern, print, logos, texture, \
+        cut, length and fit. Color matters most: blue denim stays the same blue denim, never gray, black or faded; \
+        a white shirt stays white. Do not recolor, redesign, restyle, merge or swap garments between images. \
+        Wear every listed piece together, fitted naturally to this body with realistic drape.
 
-        CONTINUITY (when avatar already shows an outfit)
-        Do not change anything about garment pieces that stay the same as on the canonical avatar — same colors, folds, \
-        wrinkles, hem lines, and fit. Only update the slot(s) you are replacing from the reference images; leave every \
-        unchanged slot visually identical to its own reference image (and to image 1 where it already matches), \
-        including fine wrinkles and fabric detail.
+        PRESERVE
+        Do not change the face, facial features, expression, skin tone, hair, body shape, proportions or pose of the \
+        person in image 1. Front view facing the camera, neutral standing pose, arms relaxed, empty hands.
 
         OUTPUT
-        One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, \
-        transparent background, single neutral standing pose facing front. No text, no garment-only layers, \
-        no letterboxing or empty bands.
-
-        DO NOT
-        Return flat overlays, cropped regions, missing face, or cleared white rectangles above or below the torso.
-        Do not draw props from the source photos (phones, bags, cups, accessories not listed as worn garments, pets, etc.). \
-        Empty hands unless a listed garment requires otherwise.
+        One 1024 wide by 1536 tall PNG of the complete figure: face visible, both feet on the canvas, transparent \
+        background. No text, watermarks, props, bags or accessories that are not listed. No cropped or empty bands.
         """
     }
 
@@ -244,35 +232,42 @@ enum TryOnPrompts {
         avatarImageIndex: Int?
     ) -> String {
         let changedLines = changed.enumerated().map { index, piece in
-            "• \(piece.slot.displayName): put on \(piece.label) (\(piece.category.rawValue)) from image \(index + 2)"
+            "Change the \(piece.slot.displayName.lowercased()) to \(piece.label) (\(piece.category.rawValue)) from image \(index + 2)."
         }
         let removedLines = removed.map { slot in
             if let avatarImageIndex {
-                return "• \(slot.displayName): take it off and show what the bare avatar in image \(avatarImageIndex) wears there"
+                return "Take off the \(slot.displayName.lowercased()) and show what the bare avatar in image \(avatarImageIndex) has there."
             }
-            return "• \(slot.displayName): take it off"
+            return "Take off the \(slot.displayName.lowercased())."
+        }
+        let imageLines = changed.enumerated().map { index, piece in
+            "Image \(index + 2): \(piece.slot.displayName) — \(piece.label) (\(piece.category.rawValue))."
         }
         let keptLine = kept.isEmpty
-            ? "Everything else in image 1."
-            : kept.map { "\($0.slot.displayName) (\($0.label))" }.joined(separator: ", ")
+            ? "every other garment"
+            : kept.map { "the \($0.slot.displayName.lowercased()) (\($0.label))" }.joined(separator: ", ")
         return """
-        TASK
-        Edit image 1, a dressed full-body figure. Change only these clothing slots:
+        Edit image 1, a dressed full-body figure. Change only what is listed here:
         \((changedLines + removedLines).joined(separator: "\n"))
 
-        KEEP EXACTLY AS IN IMAGE 1
-        \(keptLine). Same colors, fabric, folds, wrinkles, hems, fit, and position. Also keep the face, hair, skin, \
-        body shape, pose, framing, scale, and canvas position identical. Do not restyle, recolor, or redraw anything \
-        outside the slots being changed.
+        IMAGES
+        Image 1: the current outfit. This is the image to edit.
+        \(imageLines.joined(separator: "\n"))
+        Use each garment image only for the piece named for it; ignore any person, background or other clothing in it.
 
-        NEW PIECES
-        Each new piece must match its reference image: colors, patterns, logos, construction, and silhouette, \
-        fitted naturally to this body. Where a new piece meets a kept piece (tucked hem, waistband, cuffs over shoes), \
-        blend the boundary naturally without changing the kept piece.
+        NEW PIECE
+        Copy it exactly from its image: same color and shade, wash, pattern, logos, texture, cut and length. \
+        Color matters most: blue denim stays the same blue denim, never gray, black or faded. \
+        Fit it naturally to this body. Where it meets a kept piece (waistband, tucked hem, cuffs over shoes), \
+        blend the edge without changing the kept piece.
+
+        PRESERVE EXACTLY AS IN IMAGE 1
+        \(keptLine): same color, fabric, folds, wrinkles, hems, fit and position. Also the face, hair, skin, body shape, \
+        pose, framing, scale and canvas position. Do not redraw, recolor or restyle anything outside the change.
 
         OUTPUT
-        One 1024 wide by 1536 tall PNG of the same figure, transparent background, facing front, face visible, \
-        both feet on canvas. No text, props, or extra accessories.
+        One 1024 wide by 1536 tall PNG of the same figure: transparent background, facing front, face visible, \
+        both feet on the canvas. No text, props or extra accessories.
         """
     }
 

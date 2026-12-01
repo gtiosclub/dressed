@@ -102,7 +102,7 @@ struct TryOnImageClient: Sendable {
             body.append(value.data(using: .utf8)!)
             body.append("\r\n".data(using: .utf8)!)
         }
-        field("model", TryOnVersions.provider)
+        field("model", TryOnVersions.imageModel)
         field("prompt", prompt)
         field("size", "1024x1536")
         field("background", "transparent")

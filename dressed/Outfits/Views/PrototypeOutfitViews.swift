@@ -158,31 +158,11 @@ struct PrototypeOutfitEditorView: View {
                 availableItems: closet.items
             )
             createdCount += 1
-            cacheSavedOutfitCombo(saved)
+            AlignedOutfitPrefetchCoordinator.renderSavedOutfit(saved, closet: closet)
             dismiss()
         } catch {
             saveError = error.localizedDescription
         }
-    }
-
-  /// Demo: new saved outfits trigger one on-demand aligned cache render.
-    private func cacheSavedOutfitCombo(_ outfit: Outfit) {
-        var worn: [ClothingCategory: ClothingItem] = [:]
-        for placement in outfit.placements {
-            guard let item = closet.item(id: placement.itemId) else { continue }
-            worn[item.category] = item
-        }
-        let garmentIds = TryOnEditorModel.alignedCacheGarmentIds(from: worn)
-        guard garmentIds.count >= 2 else { return }
-        guard let ownerId = closet.items.first?.ownerId else { return }
-        AlignedOutfitPrefetchCoordinator.shared(for: ownerId).requestCache(
-            garmentIds: garmentIds,
-            closet: closet.items,
-            resolvePhoto: { id in
-                guard let item = closet.items.first(where: { $0.id == id }) else { return nil }
-                return closet.image(for: item)
-            }
-        )
     }
 }
 

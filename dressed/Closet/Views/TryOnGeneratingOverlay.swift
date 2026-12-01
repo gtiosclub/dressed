@@ -2,8 +2,10 @@ import SwiftUI
 
 /// Covers the avatar while an outfit renders, in the order the user sees it:
 /// 1. wardrobe: closet pieces spin past in rows and settle on the chosen look,
-/// 2. pairing: the avatar shows as coarse pixels linked by drifting nodes until the render is ready,
-/// 3. reveal: once `result` is set, the new image sharpens out of the pixels.
+/// 2. merge: the chosen pieces drift together and blur into a pixelated figure
+///    (the finished outfit when `result` is already known, otherwise the current avatar),
+/// 3. pairing: if the render is still running, the figure stays as coarse pixels linked by drifting nodes,
+/// 4. reveal: once `result` is set and the merge is over, the new image sharpens out of the pixels.
 /// Reduce Motion shows the chosen pieces and a caption only. It never takes touches.
 struct TryOnGeneratingOverlay: View {
     /// Closet pieces to spin through. Empty skips straight to pairing, as when creating the avatar.
@@ -26,7 +28,16 @@ struct TryOnGeneratingOverlay: View {
     @State private var resultPixels: [UIImage] = []
 
     static let wardrobeDuration: Double = 4.8
-    private static let revealDuration: Double = 1.3
+    static let mergeDuration: Double = 1.6
+    /// The reveal never starts before this, so the spin and merge always play in full.
+    static let introDuration: Double = wardrobeDuration + mergeDuration
+    static let revealDuration: Double = 1.3
+    /// How long the sharp result stays before the overlay is removed.
+    static let holdDuration: Double = 0.8
+    /// Start to finish for an outfit whose render is already cached (about 8.5 s).
+    static let cachedPlaybackDuration: Double = introDuration + revealDuration + holdDuration
+    /// Where the merging pieces gather, as a fraction of the screen height.
+    private static let mergeCenter: CGFloat = 0.49
     /// Pixel columns, coarse to fine.
     private static let blockLevels = [24, 36, 52, 80, 128]
     private static let statuses = ["Pairing the pieces", "Fitting to your shape", "Finishing the details"]
@@ -36,8 +47,13 @@ struct TryOnGeneratingOverlay: View {
     var body: some View {
         TimelineView(.animation(paused: reduceMotion)) { timeline in
             let elapsed = timeline.date.timeIntervalSince(start)
-            let reveal = revealStart.map { min(timeline.date.timeIntervalSince($0) / Self.revealDuration, 1) }
+            let reveal = revealStart.flatMap { revealAt -> Double? in
+                let since = timeline.date.timeIntervalSince(revealAt)
+                return since >= 0 ? min(since / Self.revealDuration, 1) : nil
+            }
             let wardrobeLeft = showsWardrobe ? Self.wardrobeDuration - elapsed : 0
+            let mergeElapsed = elapsed - Self.wardrobeDuration
+            let merging = showsWardrobe && wardrobeLeft <= 0 && mergeElapsed < Self.mergeDuration
 
             GeometryReader { geo in
                 ZStack {
@@ -48,11 +64,13 @@ struct TryOnGeneratingOverlay: View {
                         revealFigure(progress: reveal, size: figureSize(geo.size))
                     } else if wardrobeLeft > 0 {
                         wardrobe(elapsed: elapsed, size: geo.size)
-                            .opacity(min(wardrobeLeft / 0.4, 1))
+                    } else if merging {
+                        merge(progress: mergeElapsed / Self.mergeDuration, size: geo.size)
                     } else {
-                        let since = elapsed - (showsWardrobe ? Self.wardrobeDuration : 0)
+                        let since = elapsed - (showsWardrobe ? Self.introDuration : 0)
+                        // After a merge the pixelated figure is already showing, so it does not fade in again.
                         pairing(elapsed: since, size: geo.size)
-                            .opacity(min(since / 0.5, 1))
+                            .opacity(showsWardrobe ? 1 : min(since / 0.5, 1))
                     }
                 }
                 .frame(width: geo.size.width, height: geo.size.height)
@@ -60,7 +78,7 @@ struct TryOnGeneratingOverlay: View {
                 .overlay(alignment: .bottom) {
                     if reveal != nil {
                         footer("Your look is ready", showsPieces: true)
-                    } else if reduceMotion || wardrobeLeft > 0 {
+                    } else if reduceMotion || wardrobeLeft > 0 || merging {
                         footer(title ?? (elapsed < 2.2 ? "Looking through your wardrobe…" : "Putting your look together…"))
                     } else if let title {
                         footer(title)
@@ -78,9 +96,13 @@ struct TryOnGeneratingOverlay: View {
             pixels = Self.pixelated(figure)
             AccessibilityNotification.Announcement(title ?? "Generating your look").post()
         }
+        .onChange(of: figure) { _, new in
+            pixels = Self.pixelated(new)
+        }
         .onChange(of: result) { _, new in
             resultPixels = Self.pixelated(new)
-            revealStart = new == nil ? nil : Date()
+            let earliest = start.addingTimeInterval(showsWardrobe ? Self.introDuration : 0)
+            revealStart = new == nil ? nil : max(Date(), earliest)
             if new != nil { AccessibilityNotification.Announcement("Your look is ready").post() }
         }
     }
@@ -199,6 +221,49 @@ struct TryOnGeneratingOverlay: View {
                     )
             }
         }
+    }
+
+    // MARK: - Merge
+
+    /// The settled pieces drift together, shrink and blur away as the coarse figure fades in under them.
+    private func merge(progress: Double, size: CGSize) -> some View {
+        let eased = progress * progress * (3 - 2 * progress)
+        let source = resultPixels.isEmpty ? pixels : resultPixels
+        return ZStack {
+            if let coarsest = source.first {
+                figureImage(coarsest, size: figureSize(size))
+                    .opacity(eased)
+            }
+            // The figure can be wider than the screen; the pieces get their own screen-sized layer,
+            // so their positions line up with the wardrobe rows they come from.
+            ZStack {
+                ForEach(Self.lanes.indices, id: \.self) { index in
+                    let lane = Self.lanes[index]
+                    if let piece = chosenPiece(in: lane) {
+                        image(piece)
+                            .resizable()
+                            .scaledToFit()
+                            .blendMode(.multiply)
+                            .frame(width: size.width * 0.4, height: size.height * lane.height)
+                            .scaleEffect(1 - 0.3 * eased)
+                            .blur(radius: 10 * eased)
+                            .opacity(1 - eased)
+                            .position(
+                                x: size.width / 2,
+                                y: size.height * (lane.center + (Self.mergeCenter - lane.center) * eased * 0.7)
+                            )
+                    }
+                }
+            }
+            .frame(width: size.width, height: size.height)
+        }
+    }
+
+    /// The piece a wardrobe row settles on, matching `row`.
+    private func chosenPiece(in lane: Lane) -> ClothingItem? {
+        closet
+            .filter { lane.categories.contains($0.category) }
+            .first { piece in look.contains { $0.id == piece.id } }
     }
 
     // MARK: - Pairing

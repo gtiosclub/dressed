@@ -5,18 +5,27 @@ import { slotForItem } from "./combinations.js";
 
 export { ALIGNED_OUTFIT_PV } from "./openai.js";
 
-/** Blaze iOS upload: person cutout PNG preferred over flat JPEG closet photo. */
+/**
+ * The item's own unaltered photo. `reference-cutout.png` is only a fallback: person segmentation leaves
+ * product photos (no person) fully transparent, and a blank reference makes OpenAI invent the garment.
+ */
 export async function referenceImageBytes(bucket, uid, item) {
-  const cutoutPath = `users/${uid}/items/${item.id}/reference-cutout.png`;
+  const path = item.imagePath;
+  if (path) {
+    try {
+      const buf = await downloadImageBytes(bucket, path);
+      if (buf?.length) return buf;
+    } catch (err) {
+      console.warn("Item photo unavailable, trying cutout", item.id, err?.message ?? err);
+    }
+  }
   try {
-    const [buf] = await bucket.file(cutoutPath).download();
+    const [buf] = await bucket.file(`users/${uid}/items/${item.id}/reference-cutout.png`).download();
     if (buf?.length) return buf;
   } catch {
-    // optional — fall back to imagePath
+    // no cutout either
   }
-  const path = item.imagePath;
-  if (!path) return null;
-  return downloadImageBytes(bucket, path);
+  return null;
 }
 
 export async function downloadImageBytes(bucket, pathOrUrl) {
@@ -97,23 +106,23 @@ export async function renderOne({ uid, garmentIds, closet, avatarBuf, avatarVers
     throw new Error(`closet missing Firestore items: ${missingIds.join(",")}`);
   }
   const items = sorted.map((id) => closet.find((c) => c.id === id)).filter(Boolean);
-  const wornPieces = items.map((item) => ({
-    slot: slotForItem(item),
-    label: item.name,
-    category: item.category,
-  }));
-  const prompt = alignedOutfitPrompt(wornPieces, avatarVersion);
-
+  // Only pieces whose image was attached are listed, so each image number names the right piece.
   const images = [avatarBuf];
+  const wornPieces = [];
   for (const item of items) {
+    if (images.length >= 5) break;
     const ref = await referenceImageBytes(bucket, uid, item);
     if (!ref) continue;
     images.push(ref);
-    if (images.length >= 4) break;
+    wornPieces.push({ slot: slotForItem(item), label: item.name || item.category, category: item.category });
+  }
+  if (wornPieces.length < items.length) {
+    console.warn("Outfit render missing piece images", uid, sorted.join(","), `${wornPieces.length}/${items.length}`);
   }
   if (images.length < 2) {
     throw new Error(`garment reference images missing for ${sorted.join(",")}`);
   }
+  const prompt = alignedOutfitPrompt(wornPieces, avatarVersion);
 
   const png = await generateAlignedOutfit(apiKey, prompt, images, uid);
   const storagePath = `users/${uid}/outfits/${key}.png`;
@@ -218,7 +227,7 @@ export async function runComboPrefetch({ uid, combos, db, bucket, apiKey, parall
           });
         } catch (err) {
           console.error("Combo failed", ids.join(","), err);
-          return { error: err.message };
+          return { error: `[${ids.join(",")}] ${err?.message ?? String(err)}` };
         }
       })
     )

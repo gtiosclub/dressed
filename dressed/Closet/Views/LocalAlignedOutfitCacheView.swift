@@ -13,6 +13,9 @@ struct LocalAlignedOutfitCacheView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [AlignedOutfitCacheFile] = []
     @State private var root: URL?
+    @State private var confirmsClear = false
+    @State private var isClearing = false
+    @State private var clearResult: String?
 
     var body: some View {
         NavigationStack {
@@ -38,13 +41,53 @@ struct LocalAlignedOutfitCacheView: View {
             .navigationTitle("L1 Outfits")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    if isClearing {
+                        ProgressView()
+                    } else {
+                        Button("Clear", role: .destructive) { confirmsClear = true }
+                            .accessibilityIdentifier("outfitCache.clear")
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
                 }
             }
             .background(DSColor.background)
+            .confirmationDialog(
+                "Clear outfit cache?",
+                isPresented: $confirmsClear,
+                titleVisibility: .visible
+            ) {
+                Button("Clear Phone and Firebase", role: .destructive) {
+                    Task { await clearCache() }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Every saved outfit image is deleted from this phone and from Firebase. Outfits you try on later are generated again.")
+            }
+            .alert("Outfit cache", isPresented: Binding(
+                get: { clearResult != nil },
+                set: { if !$0 { clearResult = nil } }
+            )) {
+                Button("OK", role: .cancel) { clearResult = nil }
+            } message: {
+                Text(clearResult ?? "")
+            }
         }
         .task { await reload() }
+    }
+
+    private func clearCache() async {
+        isClearing = true
+        defer { isClearing = false }
+        do {
+            let removed = try await AlignedOutfitCloudCache.clearAll(ownerId: ownerId)
+            clearResult = "Removed \(removed.local) image(s) from this phone and \(removed.remote) from Firebase."
+        } catch {
+            clearResult = error.localizedDescription
+        }
+        await reload()
     }
 
     @ViewBuilder
