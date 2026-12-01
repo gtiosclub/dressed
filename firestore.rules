@@ -259,9 +259,21 @@ service cloud.firestore {
       allow delete: if owns(uid);
     }
 
+    function validStudioWorn(uid, docId) {
+      let row = request.resource.data;
+      return docId == 'worn'
+        && row.keys().hasAll(['schemaVersion', 'ownerId', 'itemIdsByCategory', 'updatedAt'])
+        && row.keys().hasOnly(['schemaVersion', 'ownerId', 'itemIdsByCategory', 'updatedAt'])
+        && row.schemaVersion == 1
+        && row.ownerId == uid
+        && row.itemIdsByCategory is map
+        && row.itemIdsByCategory.keys().hasOnly(['tops', 'pants', 'skirts', 'dresses', 'shoes', 'outerwear', 'accessories', 'other'])
+        && row.updatedAt is timestamp;
+    }
+
     match /users/{uid}/tryOn/{docId} {
       allow get, list: if owns(uid);
-      allow create, update: if owns(uid) && docId == 'profile';
+      allow create, update: if owns(uid) && (docId == 'profile' || validStudioWorn(uid, docId));
       allow delete: if false;
     }
 

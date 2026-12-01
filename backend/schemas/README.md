@@ -8,6 +8,7 @@ These are contract templates, not deployed collections, security rules, services
 | --- | --- | --- | --- |
 | UserProfile | users/{uid} | social | Signed-in community; owner writes |
 | OutfitComposite (try-on cache) | users/{uid}/outfitComposites/{cacheKey} | viz | Owner only; see [outfit-composite.md](outfit-composite.md) |
+| StudioWorn (current avatar outfit) | users/{uid}/tryOn/worn | viz | Owner only; deployed rule, last write wins by client `updatedAt` |
 | ClothingItem | users/{uid}/items/{id} | data | Owner only |
 | ImportDraft | App Group/local draft store | data | Auth-bound, expires, never published |
 | Outfit | users/{uid}/outfits/{id} | viz | Owner only; data implements persistence |

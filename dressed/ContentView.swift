@@ -100,6 +100,9 @@ private struct AppTabs: View {
     @State private var closetSearchText = ""
     /// Goes up with each outfit import; the closet restarts on its Outfits chip.
     @State private var outfitImports = 0
+    /// Set when an import is saved; applied once the review cover has closed, because a tab
+    /// change made while the full-screen cover is still up doesn't stick.
+    @State private var closetReturnAfterImport: ClosetReturn?
     @State private var discoverySearchQuery: String?
     @State private var signOutError: String?
     @State private var pendingSharedImage: ReviewImage?
@@ -404,6 +407,9 @@ private struct AppTabs: View {
         }
         .task(id: userId) {
             AlignedOutfitCloudCache.resetSessionHydrateGate(ownerId: userId)
+            studio.beginRemoteWornRestore()
+            defer { studio.finishRemoteWornRestore(closet: closet.items) }
+            studio.receiveRemoteWorn(await StudioWornCloudSync.fetch(ownerId: userId))
             await ClosetCloudSync.restoreClosetFromCloudIfNeeded(closet: closet, ownerId: userId)
             _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2(ownerId: userId, reason: "sign-in")
         }
@@ -463,6 +469,12 @@ private struct AppTabs: View {
         .fullScreenCover(
             item: $pendingSharedImage,
             onDismiss: {
+                if let destination = closetReturnAfterImport {
+                    closetReturnAfterImport = nil
+                    closetSearchText = ""
+                    if destination == .outfits { outfitImports += 1 }
+                    selectedTab = 0
+                }
                 if let presentedSharedId {
                     deferredSharedId = presentedSharedId
                     self.presentedSharedId = nil
@@ -487,12 +499,11 @@ private struct AppTabs: View {
                     SharedImageInbox.remove(id: image.id)
                     presentedSharedId = nil
                     deferredSharedId = nil
+                    if closetReturnAfterImport == nil { closetReturnAfterImport = .pieces }
                     pendingSharedImage = nil
                 },
                 onSavedOutfit: {
-                    closetSearchText = ""
-                    outfitImports += 1
-                    selectedTab = 0
+                    closetReturnAfterImport = .outfits
                 }
             )
         }
@@ -660,6 +671,11 @@ private struct AppTabs: View {
             }
         }
     }
+}
+
+/// Which closet view a saved import lands on.
+private enum ClosetReturn {
+    case pieces, outfits
 }
 
 // MARK: - Previews

@@ -43,6 +43,15 @@ Uploads write the Storage PNG before the Firestore record, so a ready record alw
 image; the `outfitCacheIndex` key list is best effort. Renders drawn on other avatars are
 backed up but not downloaded. Not yet verified on a simulator or device.
 
+**Worn outfit sync (December 1, 2026):** the avatar's current outfit (`StudioWornRecord`:
+closet item id per category plus `updatedAt`) is written to `users/{uid}/tryOn/worn`
+about two seconds after each of the owner's own picks (`StudioWornCloudSync`). At sign-in
+the app reads it, waits for the closet restore and L1 hydrate, then applies it when it is
+newer than this device's pick (last write wins on device clocks), so the cached render
+shows without a new OpenAI call. Starter outfits are never pushed and wait for that read.
+Items missing from the closet are dropped. The owner-only rule is deployed and passes
+emulator tests. Not yet verified on a simulator or device.
+
 Per-item **body-region** layers still cache locally/Firestore for reuse as references.
 See [garment-body-part.md](../backend/schemas/garment-body-part.md). Firestore/Storage
 rule changes are in-repo and not deployed unless published separately.

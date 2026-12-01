@@ -18,7 +18,7 @@ export function alignedOutfitPrompt(wornPieces, avatarVersion) {
   return `Dress the person in image 1 in the garments shown in the other images. Replace only the clothing.
 
 IMAGES
-Image 1: the person. Identity, body and pose reference (avatar version ${avatarVersion}).
+Image 1: the person. Identity, body and pose reference (avatar version ${avatarVersion}). The clothes worn in image 1 are placeholders: replace every one of them, and keep no color or piece from them.
 ${imageLines}
 Use each garment image only for the piece named for it. Ignore any person, background, props or other clothing visible in that image.
 

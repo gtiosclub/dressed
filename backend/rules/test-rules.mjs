@@ -464,6 +464,29 @@ try {
     assert.equal(snapshot.docs.length, 20);
   });
 
+  await test('the worn avatar outfit is owner-only and shape-checked', async () => {
+    const path = 'users/alice/tryOn/worn';
+    const worn = {
+      schemaVersion: 1, ownerId: 'alice',
+      itemIdsByCategory: { tops: 'item_001', pants: 'item_002' },
+      updatedAt: new Date('2026-12-01T19:00:00Z'),
+    };
+    await assertSucceeds(setDoc(doc(alice.firestore(), path), worn));
+    await assertSucceeds(setDoc(doc(alice.firestore(), path), { ...worn, itemIdsByCategory: {} }));
+    await assertSucceeds(getDoc(doc(alice.firestore(), path)));
+    await assertFails(getDoc(doc(bob.firestore(), path)));
+    await assertFails(getDoc(doc(guest.firestore(), path)));
+    await assertFails(setDoc(doc(bob.firestore(), path), { ...worn, ownerId: 'bob' }));
+    await assertFails(setDoc(doc(guest.firestore(), path), worn));
+    await assertFails(setDoc(doc(alice.firestore(), 'users/alice/tryOn/other'), worn));
+    await assertFails(setDoc(doc(alice.firestore(), path), { ...worn, ownerId: 'bob' }));
+    await assertFails(setDoc(doc(alice.firestore(), path), { ...worn, itemIdsByCategory: { hats: 'x' } }));
+    await assertFails(setDoc(doc(alice.firestore(), path), { ...worn, extra: true }));
+    await assertFails(setDoc(doc(alice.firestore(), path), { ...worn, updatedAt: 'now' }));
+    await assertFails(deleteDoc(doc(alice.firestore(), path)));
+    await assertSucceeds(setDoc(doc(alice.firestore(), 'users/alice/tryOn/profile'), { avatarVersion: 1 }, { merge: true }));
+  });
+
   await test('recent posts query fails for an unauthenticated user', async () => {
     await env.clearFirestore();
 

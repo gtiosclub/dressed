@@ -502,6 +502,7 @@ final class TryOnEditorModel {
                     model.showActivity(text, generation: generation)
                 }
                 model.avatar = created
+                model.syncAvatarToCloud(created)
                 model.draft = nil
                 model.ensureDraft()
                 model.textureEpoch += 1

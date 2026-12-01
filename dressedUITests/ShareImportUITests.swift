@@ -209,6 +209,9 @@ final class ShareImportUITests: XCTestCase {
         confirm.tap()
         let dismissed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: confirm)
         XCTAssertEqual(XCTWaiter.wait(for: [dismissed], timeout: 10), .completed)
+        // A saved import lands in the closet, not back on the full-screen camera.
+        XCTAssertTrue(app.buttons["tab.closet"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["camera.close"].exists)
     }
 
     /// `-demoMatches` ranks the Debug demo catalog: each piece offers three similar products.

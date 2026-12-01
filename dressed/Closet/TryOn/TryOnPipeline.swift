@@ -602,72 +602,7 @@ actor TryOnPipeline {
         guard TryOnBitmap.stats(of: keyed)?.opaqueFraction ?? 0 > 0.08 else {
             throw TryOnImageError.provider("The outfit image came back nearly empty.")
         }
-        // OpenAI masks are guidance only, so pixels outside the changed slots come from the base.
-        return keepBaseOutside(slots: regions, base: base, edited: keyed, landmarks: avatar.fittingMap.landmarks)
-            ?? keyed
-    }
-
-    /// `edited` inside the slots' regions (feathered edges), `base` everywhere else.
-    private func keepBaseOutside(
-        slots: [TryOnBodySlot],
-        base: CGImage,
-        edited: CGImage,
-        landmarks: TryOnLandmarks
-    ) -> CGImage? {
-        guard !slots.isEmpty,
-              let basePixels = TryOnBitmap.rgba(from: base),
-              let editedPixels = TryOnBitmap.rgba(from: resized(edited, width: base.width, height: base.height))
-        else { return nil }
-        let width = basePixels.width
-        let height = basePixels.height
-        let pad = 0.03
-        let feather = max(1.0, Double(height) * 0.012)
-        var weights = [Double](repeating: 0, count: width * height)
-        for slot in Set(slots) {
-            let frame = slot.figureFrame(landmarks: landmarks)
-            let minX = (frame.x - pad) * Double(width)
-            let maxX = (frame.x + frame.width + pad) * Double(width)
-            let minY = (frame.y - pad) * Double(height)
-            let maxY = (frame.y + frame.height + pad) * Double(height)
-            let startX = max(0, Int(minX)), endX = min(width, Int(maxX.rounded(.up)))
-            let startY = max(0, Int(minY)), endY = min(height, Int(maxY.rounded(.up)))
-            guard startX < endX, startY < endY else { continue }
-            for y in startY..<endY {
-                let dy = min(Double(y) - minY, maxY - Double(y))
-                for x in startX..<endX {
-                    let inside = min(dy, min(Double(x) - minX, maxX - Double(x)))
-                    let weight = min(1, max(0, inside / feather))
-                    let index = y * width + x
-                    if weight > weights[index] { weights[index] = weight }
-                }
-            }
-        }
-        var bytes = basePixels.bytes
-        for index in 0..<(width * height) where weights[index] > 0 {
-            let weight = weights[index]
-            for channel in 0..<4 {
-                let offset = index * 4 + channel
-                let mixed = Double(editedPixels.bytes[offset]) * weight + Double(bytes[offset]) * (1 - weight)
-                bytes[offset] = UInt8(min(255, max(0, mixed.rounded())))
-            }
-        }
-        return TryOnBitmap.cgImage(width: width, height: height, bytes: bytes)
-    }
-
-    private func resized(_ image: CGImage, width: Int, height: Int) -> CGImage {
-        guard image.width != width || image.height != height,
-              let context = CGContext(
-                  data: nil,
-                  width: width,
-                  height: height,
-                  bitsPerComponent: 8,
-                  bytesPerRow: width * 4,
-                  space: CGColorSpaceCreateDeviceRGB(),
-                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-              ) else { return image }
-        context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return context.makeImage() ?? image
+        return keyed
     }
 
     /// Opaque everywhere except the body regions that are allowed to change.

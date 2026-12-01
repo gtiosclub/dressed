@@ -19,25 +19,26 @@ struct LocalAlignedOutfitCacheView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            // Always a scroll view so pull-to-refresh also works while the cache is empty.
+            ScrollView {
                 if entries.isEmpty {
                     ContentUnavailableView(
                         "No aligned caches",
                         tabler: "TablerArchive",
-                        description: Text("Prefetched outfit PNGs appear here.")
+                        description: Text("Prefetched outfit PNGs appear here. Pull down to fetch new ones from Firebase.")
                     )
+                    .padding(.top, DSSpacing.lg)
                 } else {
-                    ScrollView {
-                        LazyVGrid(columns: columns, spacing: DSSpacing.md) {
-                            ForEach(entries, id: \.cacheKey) { entry in
-                                cacheCell(entry)
-                            }
+                    LazyVGrid(columns: columns, spacing: DSSpacing.md) {
+                        ForEach(entries, id: \.cacheKey) { entry in
+                            cacheCell(entry)
                         }
-                        .padding(.horizontal, DSSpacing.lg)
-                        .padding(.vertical, DSSpacing.md)
                     }
+                    .padding(.horizontal, DSSpacing.lg)
+                    .padding(.vertical, DSSpacing.md)
                 }
             }
+            .refreshable { await pullFromFirebase() }
             .navigationTitle("L1 Outfits")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -114,6 +115,13 @@ struct LocalAlignedOutfitCacheView: View {
                 UIPasteboard.general.string = entry.cacheKey
             }
         #endif
+    }
+
+    /// Downloads ready Firebase renders this phone doesn't have yet (no OpenAI calls), then redraws the grid.
+    private func pullFromFirebase() async {
+        let pulled = await AlignedOutfitCloudCache.reinstallHydrateFromL2(ownerId: ownerId, reason: "cache-refresh")
+        DebugLog.log("[AlignedOutfitCloudCache] pull-to-refresh downloaded \(pulled) outfit image(s)")
+        await reload()
     }
 
     private func reload() async {

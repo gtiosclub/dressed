@@ -43,15 +43,46 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     // nil for previews, which should not read or write anyone's saved avatar.
     private let ownerId: String?
 
+    /// When the owner picked the current `worn`; nil for a starter outfit or an unstamped older save.
+    private var wornUpdatedAt: Date?
+    /// The current `worn` came from `OutfitDefaults`, not from anything the owner chose.
+    private var wornIsStarterOutfit = false
+    /// Restores and remote outfits replace `worn` without counting as a new pick to sync.
+    private var isApplyingSyncedWorn = false
+    /// Set between sign-in and the end of the closet/cache restore, so a new device waits for the
+    /// account's last outfit instead of showing (and rendering) the starter outfit first.
+    private var isAwaitingRemoteWorn = false
+    private var pendingRemoteWorn: StudioWornRecord?
+    private var remoteWornWasMissing = false
+
     init(ownerId: String? = nil) {
         self.ownerId = ownerId
         look = ownerId.map(AvatarLookStore.load(ownerId:)) ?? [:]
     }
 
     /// Every change is saved, including batched picks and undo/redo, so a relaunch shows the last look.
+    /// The owner's own picks are also pushed to Firebase so other devices show the same outfit.
     private func persistWorn() {
         guard let ownerId else { return }
-        StudioWornStore.save(worn, ownerId: ownerId)
+        if !isApplyingSyncedWorn {
+            wornUpdatedAt = Date()
+            wornIsStarterOutfit = false
+        }
+        StudioWornStore.save(worn, ownerId: ownerId, updatedAt: wornUpdatedAt)
+        guard !isApplyingSyncedWorn, let wornUpdatedAt else { return }
+        StudioWornCloudSync.schedulePush(StudioWornRecord(ownerId: ownerId, worn: worn, updatedAt: wornUpdatedAt))
+    }
+
+    private func applySyncedWorn(_ items: [ClothingCategory: ClothingItem], updatedAt: Date?, isStarter: Bool) {
+        isRestoring = true
+        isApplyingSyncedWorn = true
+        wornUpdatedAt = updatedAt
+        wornIsStarterOutfit = isStarter
+        worn = items
+        isApplyingSyncedWorn = false
+        isRestoring = false
+        history = UndoHistory(initial: OutfitSnapshot(items))
+        refreshHistoryFlags()
     }
 
     private func recordWornChange() {
@@ -162,22 +193,106 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     ) {
         guard worn.isEmpty else { return }
         var seeded: [ClothingCategory: ClothingItem] = [:]
+        var seededAt: Date?
 
         if let ownerId {
             seeded = StudioWornStore.load(ownerId: ownerId, closet: items)
+            if !seeded.isEmpty { seededAt = StudioWornStore.savedUpdatedAt(ownerId: ownerId) }
         }
         if seeded.isEmpty, let tryOnDraftWorn, !tryOnDraftWorn.isEmpty {
             seeded = tryOnDraftWorn
         }
-        if seeded.isEmpty {
-            seeded = OutfitDefaults.defaultWorn(from: items)
+        if !seeded.isEmpty {
+            applySyncedWorn(seeded, updatedAt: seededAt, isStarter: false)
+            return
         }
+        if isAwaitingRemoteWorn || pendingRemoteWorn != nil {
+            DebugLog.log("[StudioWorn] starter outfit deferred — waiting for the account's synced outfit")
+            return
+        }
+        seeded = OutfitDefaults.defaultWorn(from: items)
         guard !seeded.isEmpty else { return }
-        isRestoring = true
-        worn = seeded
-        isRestoring = false
-        history = UndoHistory(initial: OutfitSnapshot(seeded))
-        refreshHistoryFlags()
+        applySyncedWorn(seeded, updatedAt: nil, isStarter: true)
+    }
+
+    /// Call at sign-in before fetching the synced outfit; see `isAwaitingRemoteWorn`.
+    func beginRemoteWornRestore() {
+        guard ownerId != nil else { return }
+        isAwaitingRemoteWorn = true
+    }
+
+    /// Holds the account's synced outfit until `finishRemoteWornRestore` (its closet items may still be downloading).
+    func receiveRemoteWorn(_ record: StudioWornRecord?) {
+        guard let ownerId else { return }
+        guard let record, record.ownerId == ownerId else {
+            remoteWornWasMissing = true
+            return
+        }
+        pendingRemoteWorn = record
+    }
+
+    /// Applies the synced outfit when it is newer than this device's (last write wins), once the
+    /// closet and outfit-image cache have been restored, so a cached combo shows without a new render.
+    /// Pushes this device's outfit instead when it is the newer one or the account has none yet.
+    func finishRemoteWornRestore(closet items: [ClothingItem]) {
+        guard let ownerId else { return }
+        isAwaitingRemoteWorn = false
+        let remote = pendingRemoteWorn
+        pendingRemoteWorn = nil
+        let remoteMissing = remoteWornWasMissing
+        remoteWornWasMissing = false
+
+        if let remote {
+            if let local = wornUpdatedAt, local >= remote.updatedAt {
+                DebugLog.log("[StudioWorn] remote restore skipped — local pick \(local) is not older than remote \(remote.updatedAt)")
+                if local > remote.updatedAt { pushLocalWornIfChosen(ownerId: ownerId) }
+            } else if remote.itemIdsByCategory.isEmpty {
+                DebugLog.log("[StudioWorn] remote restore skipped — remote outfit is empty")
+            } else {
+                let byID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+                var restored: [ClothingCategory: ClothingItem] = [:]
+                var missing: [String] = []
+                for (raw, id) in remote.itemIdsByCategory {
+                    guard let category = ClothingCategory(rawValue: raw), let item = byID[id] else {
+                        missing.append(id)
+                        continue
+                    }
+                    restored[category] = item
+                }
+                if restored.isEmpty {
+                    DebugLog.log("[StudioWorn] remote restore skipped — none of its items are in the closet (\(missing.joined(separator: ",")))")
+                } else if Set(restored.values.map(\.id)) == Set(worn.values.map(\.id)) {
+                    DebugLog.log("[StudioWorn] remote restore skipped — already wearing it")
+                    wornUpdatedAt = remote.updatedAt
+                    wornIsStarterOutfit = false
+                    StudioWornStore.save(worn, ownerId: ownerId, updatedAt: remote.updatedAt)
+                } else {
+                    if !missing.isEmpty {
+                        DebugLog.log("[StudioWorn] remote restore dropped items missing from the closet: \(missing.joined(separator: ","))")
+                    }
+                    DebugLog.log("[StudioWorn] applied remote worn outfit items=\(restored.count) updatedAt=\(remote.updatedAt)")
+                    applySyncedWorn(restored, updatedAt: remote.updatedAt, isStarter: false)
+                }
+            }
+        } else if remoteMissing {
+            DebugLog.log("[StudioWorn] remote restore skipped — no synced outfit")
+            pushLocalWornIfChosen(ownerId: ownerId)
+        }
+
+        if worn.isEmpty {
+            restoreWornIfEmpty(from: items)
+        }
+    }
+
+    /// Seeds Firebase from an outfit this device restored but never pushed (e.g. saved before cloud sync).
+    private func pushLocalWornIfChosen(ownerId: String) {
+        guard !worn.isEmpty, !wornIsStarterOutfit else { return }
+        let stamp = wornUpdatedAt ?? Date()
+        if wornUpdatedAt == nil {
+            wornUpdatedAt = stamp
+            StudioWornStore.save(worn, ownerId: ownerId, updatedAt: stamp)
+        }
+        StudioWornCloudSync.schedulePush(StudioWornRecord(ownerId: ownerId, worn: worn, updatedAt: stamp))
     }
 
     /// Applies a closet-based starter outfit once, with that outfit as the undo baseline.
