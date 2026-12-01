@@ -93,6 +93,7 @@ struct PrototypeOutfitEditorView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DSColor.background)
+        .preferredColorScheme(.light)
         .overlay(alignment: .bottom) {
             Button { save() } label: {
                 Text("Create Outfit").frame(maxWidth: .infinity)

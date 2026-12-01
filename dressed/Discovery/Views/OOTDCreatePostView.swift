@@ -214,9 +214,16 @@ struct OOTDCreatePostView: View {
 
     private var captionField: some View {
         VStack(alignment: .trailing, spacing: DSSpacing.xs) {
-            TextField("Write a caption…", text: $model.caption, axis: .vertical)
+            TextField(
+                "",
+                text: $model.caption,
+                prompt: Text("Write a caption…").foregroundStyle(DSColor.textMuted),
+                axis: .vertical
+            )
                 .lineLimit(2...4)
                 .font(DSFont.body)
+                .foregroundStyle(DSColor.textPrimary)
+                .tint(DSColor.textPrimary)
                 .padding(DSSpacing.md)
                 .frame(minHeight: 72, alignment: .topLeading)
                 .background(DSColor.tile, in: RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous))

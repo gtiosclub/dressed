@@ -9,6 +9,7 @@ struct DSSearchField: View {
     var body: some View {
         TextField("", text: $query, prompt: Text(prompt).foregroundStyle(DSColor.textMuted))
             .font(DSFont.search)
+            .foregroundStyle(DSColor.textPrimary)
             .tint(DSColor.textPrimary)
             .submitLabel(.search)
             .onSubmit(onSubmit)
