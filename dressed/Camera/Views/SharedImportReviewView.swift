@@ -164,15 +164,18 @@ struct SharedImportReviewView: View {
                         .frame(maxWidth: .infinity).frame(height: 44)
                         .accessibilityIdentifier("sharedImport.noMatches")
                 }
+                // With no matches, searching is the only way forward, so it becomes the main action.
+                let noMatches = !isLoadingMatches && found.isEmpty
                 Button { searchCandidateID = candidate.id } label: {
                     HStack(spacing: DSSpacing.xs) {
                         DSIcon("TablerSearch", size: 18)
-                        Text("None of these? Find it yourself.").font(DSFont.bodyEmphasis)
+                        Text(noMatches ? "Find it yourself" : "None of these? Find it yourself.").font(DSFont.bodyEmphasis)
                     }
-                    .foregroundStyle(DSColor.textMuted)
+                    .foregroundStyle(noMatches ? Color.white : DSColor.textMuted)
                     .frame(maxWidth: .infinity)
                     .frame(height: 56)
-                    .background(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous).fill(DSColor.background))
+                    .background(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                        .fill(noMatches ? DSColor.brand : DSColor.background))
                     .dsShadow(.card)
                 }
                 .buttonStyle(.dsPress)
