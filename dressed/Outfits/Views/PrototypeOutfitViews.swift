@@ -257,7 +257,7 @@ struct PrototypeOutfitDetailView: View {
                             Label(missingCount == 1 ? "A piece is no longer in your closet" : "\(missingCount) pieces are no longer in your closet",
                                   tabler: "TablerAlertTriangle")
                                 .font(DSFont.body)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(DSColor.warning)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
@@ -440,7 +440,7 @@ private struct OutfitCanvasView: View {
                         .allowsHitTesting(editable)
                     } else {
                         DSIcon("TablerAlertTriangle", size: 20)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(DSColor.warning)
                             .accessibilityHidden(false)
                             .accessibilityLabel("Missing piece")
                             .position(x: geometry.size.width * placement.centerX,

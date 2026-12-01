@@ -76,7 +76,7 @@ struct ProductLinkReviewView: View {
                 }
 
                 if let errorMessage {
-                    Section { Text(errorMessage).foregroundStyle(.red) }
+                    Section { Text(errorMessage).foregroundStyle(DSColor.destructive) }
                 }
 
                 Section {

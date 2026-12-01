@@ -50,7 +50,7 @@ struct RecognitionLabView: View {
                     Button("Stop comparison", action: model.cancel)
                 }
                 Text(model.progress).accessibilityIdentifier("recognition.progress")
-                if let loadError { Text(loadError).foregroundStyle(.red) }
+                if let loadError { Text(loadError).foregroundStyle(DSColor.destructive) }
             }
             if !model.entries.isEmpty {
                 Section("Measured wall time") {
@@ -70,7 +70,7 @@ struct RecognitionLabView: View {
                             }
                             Text("\(entry.result.cutoutCount) cutouts · \(entry.result.outputBytes) output bytes")
                                 .font(.caption)
-                            ForEach(entry.result.warnings, id: \.self) { Text($0).foregroundStyle(.orange) }
+                            ForEach(entry.result.warnings, id: \.self) { Text($0).foregroundStyle(DSColor.warning) }
                         }
                     }
                     if let file = model.exportURL {

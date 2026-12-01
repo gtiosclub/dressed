@@ -20,7 +20,7 @@ struct SavedPostControl: View {
             if let message = model.errorMessage(for: postId) {
                 Label(message, tabler: "TablerAlertTriangle")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(DSColor.destructive)
             }
         }
         .accessibilityElement(children: .contain)

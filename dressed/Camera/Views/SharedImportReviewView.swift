@@ -181,7 +181,7 @@ struct SharedImportReviewView: View {
             .padding(.top, DSSpacing.sm)
             Spacer(minLength: DSSpacing.sm)
             if let errorMessage {
-                Text(errorMessage).font(DSFont.search).foregroundStyle(.red)
+                Text(errorMessage).font(DSFont.search).foregroundStyle(DSColor.destructive)
             }
             pieceFooter(candidate)
                 .padding(.leading, DSSpacing.xs)
@@ -401,7 +401,7 @@ struct SharedImportReviewView: View {
                         }
                     }
                     if let errorMessage {
-                        Text(errorMessage).font(DSFont.search).foregroundStyle(.red)
+                        Text(errorMessage).font(DSFont.search).foregroundStyle(DSColor.destructive)
                     }
                 }
             }
