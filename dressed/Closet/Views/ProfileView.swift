@@ -219,19 +219,12 @@ struct ProfileView: View {
         let tryOnModel = TryOnEditorModel(ownerId: username)
         _tryOn = State(initialValue: tryOnModel)
         // Seed `model.worn` before the child `.task` runs so the figure and picker agree on first paint.
+        // Syncing (which can request generation) waits for `onAppear`: this init reruns on every parent render.
         if !items.isEmpty {
             model.restoreWornIfEmpty(
                 from: items,
                 tryOnDraftWorn: tryOnModel.studioWornItems(from: items)
             )
-            if tryOnModel.avatar != nil {
-                tryOnModel.syncWornItems(
-                    worn: model.worn,
-                    closet: items,
-                    uiImage: { uiImage?($0) },
-                    avatarSource: TryOnBitmap.neutralFigure()
-                )
-            }
         }
     }
 

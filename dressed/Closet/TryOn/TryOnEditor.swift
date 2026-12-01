@@ -37,6 +37,8 @@ final class TryOnEditorModel {
     private var outfitCompositeRefreshReschedule = false
     /// Worn+avatar signature where aligned composite failed; overlays are shown until the outfit changes.
     private var outfitCompositeOverlayFallbackKey: String?
+    /// Cache key already looked up in L1 and L2 without a hit; reconcile skips repeat cloud reads until it changes.
+    private var alignedRemoteMissKey: String?
     private var alignedCacheCloset: [ClothingItem] = []
     private var alignedCachePhoto: ((String) -> UIImage?)?
     private var cacheReadyObserver: NSObjectProtocol?
@@ -75,7 +77,8 @@ final class TryOnEditorModel {
             }
             self.reconcileOutfitCompositeIfNeeded()
         }
-        applyLibrarySnapshot(TryOnLibrary.localSnapshot(ownerId: self.ownerId))
+        // No reconcile here: SwiftUI can build throwaway models in view inits, and reconcile may hit the cloud.
+        applyLibrarySnapshot(TryOnLibrary.localSnapshot(ownerId: self.ownerId), reconcile: false)
     }
 
     var closetOwnerId: String { ownerId }
@@ -196,7 +199,7 @@ final class TryOnEditorModel {
         }
     }
 
-    private func applyLibrarySnapshot(_ snapshot: TryOnLibrarySnapshot) {
+    private func applyLibrarySnapshot(_ snapshot: TryOnLibrarySnapshot, reconcile: Bool = true) {
         root = snapshot.root
         avatar = snapshot.avatar
         garments = snapshot.garments
@@ -204,7 +207,7 @@ final class TryOnEditorModel {
         draft = snapshot.draft
         if draft?.avatarID != avatar?.id { draft = nil }
         ensureDraft()
-        reconcileOutfitCompositeIfNeeded()
+        if reconcile { reconcileOutfitCompositeIfNeeded() }
     }
 
     /// Loads any saved avatar, then generates the canonical one when this closet has none yet.
@@ -407,11 +410,11 @@ final class TryOnEditorModel {
                 )
             }
         }
-        reconcileOutfitCompositeIfNeeded()
         let target = Self.alignedCacheGarmentIds(from: worn)
         if target.count >= 2 {
             requestAlignedOutfitCacheIfNeeded(garmentIds: target)
         }
+        reconcileOutfitCompositeIfNeeded()
     }
 
     /// Registers closet cutouts and wears them; per-garment landmark fitting is not required.
@@ -720,9 +723,6 @@ final class TryOnEditorModel {
             return
         }
         toggleWorn(asset, category: category)
-        if on, let draft, !TryOnVersions.bodyPartTileCompositingEnabled {
-            requestAlignedOutfitCacheIfNeeded(garmentIds: alignedCacheGarmentIds(for: draft))
-        }
     }
 
     var pinchIsIdle: Bool { pinchBase == nil }
@@ -1259,7 +1259,7 @@ final class TryOnEditorModel {
             draft = cleared
         }
 
-        let skipAlignedOpenAI = outfitCompositeOverlayFallbackKey == cacheKey
+        if alignedRemoteMissKey == cacheKey { return }
 
         let staleBodyPart = draft.compositeProcessingVersion == TryOnVersions.bodyPartProcessing
         let needsRefresh = draft.avatarID != avatar.id
@@ -1269,7 +1269,7 @@ final class TryOnEditorModel {
             || baked != wornSet
 
         if needsRefresh {
-            scheduleAlignedOutfitCompositeRefresh(skipOpenAIGeneration: skipAlignedOpenAI)
+            scheduleAlignedOutfitCompositeRefresh()
             return
         }
 
@@ -1309,7 +1309,7 @@ final class TryOnEditorModel {
         scheduleBodyPartTileCompositeRefresh()
     }
 
-    private func scheduleAlignedOutfitCompositeRefresh(skipOpenAIGeneration: Bool = false) {
+    private func scheduleAlignedOutfitCompositeRefresh() {
         guard !outfitCompositeRefreshInFlight else {
             outfitCompositeRefreshReschedule = true
             return
@@ -1342,10 +1342,7 @@ final class TryOnEditorModel {
                     model.reconcileOutfitCompositeNow()
                 }
             }
-            try await model.refreshAlignedOutfitComposite(
-                generation: generation,
-                skipOpenAIGeneration: skipOpenAIGeneration
-            )
+            try await model.refreshAlignedOutfitComposite(generation: generation)
         }
     }
 
@@ -1372,10 +1369,7 @@ final class TryOnEditorModel {
         }
     }
 
-    fileprivate func refreshAlignedOutfitComposite(
-        generation: Int,
-        skipOpenAIGeneration: Bool = false
-    ) async throws {
+    fileprivate func refreshAlignedOutfitComposite(generation: Int) async throws {
         guard var draft, let avatar else { return }
         let wornReady = visibleAlignedGarmentIDs(for: draft)
         guard !wornReady.isEmpty else {
@@ -1461,19 +1455,11 @@ final class TryOnEditorModel {
             }
         }
 
-        if skipOpenAIGeneration {
-            #if DEBUG
-            NSLog("[TryOn] aligned composite cache miss; OpenAI skipped (prior fallback) cacheKey=%@", cacheKey)
-            #endif
-            return
-        }
-
-        guard !isAlignedComboGenerationInFlight(garmentIds: wornReady) else { return }
-
-        showActivity("Generating outfit…", generation: generation)
-        await MainActor.run {
-            requestAlignedOutfitCacheIfNeeded(garmentIds: wornReady)
-        }
+        // Generation is only started by an explicit request (studio pick / outfit save), never by reconcile.
+        alignedRemoteMissKey = cacheKey
+        #if DEBUG
+        NSLog("[TryOn] aligned composite cache miss (L1+L2) cacheKey=%@", cacheKey)
+        #endif
     }
 
     private func abandonAlignedOutfitComposite(
