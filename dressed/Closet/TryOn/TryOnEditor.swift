@@ -114,6 +114,12 @@ final class TryOnEditorModel {
         draining
     }
 
+    /// True while an on-demand outfit render is in flight (overlay / “Generating”).
+    var isGeneratingAlignedOutfit: Bool {
+        activity == "Generating outfit…"
+            || AlignedOutfitGenerationTracker.shared(for: ownerId).isGeneratingAny
+    }
+
     /// False while a composite refresh is in flight; cached L1 / fallback overlays count as ready.
     var wornBodyPartCompositeReady: Bool {
         guard let draft, avatar != nil else { return true }
@@ -400,6 +406,14 @@ final class TryOnEditorModel {
         avatarSource: UIImage
     ) {
         guard pendingFits.insert(item.id).inserted else { return }
+        if avatar != nil,
+           let existing = asset(for: item.id),
+           garmentFitIsCurrent(existing) {
+            defer { pendingFits.remove(item.id) }
+            setWorn(existing, category: item.category, on: true)
+            GarmentBodyPartCoordinator.shared(for: ownerId).itemSaved(item, image: image)
+            return
+        }
         run("Wearing \(item.name)") { model in
             defer { model.pendingFits.remove(item.id) }
             let generation = model.activityGeneration
@@ -680,7 +694,6 @@ final class TryOnEditorModel {
         }
         if isWorn(asset.id) == on {
             selectedGarmentID = asset.id
-            if on { reconcileOutfitCompositeNow() }
             return
         }
         toggleWorn(asset, category: category)
@@ -1119,8 +1132,8 @@ final class TryOnEditorModel {
             draft.updatedAt = Date()
             self.draft = draft
             persistDraft()
+            textureEpoch += 1
         }
-        textureEpoch += 1
         #if DEBUG
         NSLog(
             "[TryOn] L1 aligned outfit applied path=%@ active=%@",
@@ -1268,6 +1281,16 @@ final class TryOnEditorModel {
         guard !outfitCompositeRefreshInFlight else {
             outfitCompositeRefreshReschedule = true
             return
+        }
+        if var draft, let avatar {
+            let visibleWorn = visibleAlignedGarmentIDs(for: draft)
+            if let l1Relative = findLocalAlignedOutfitPath(
+                garmentIds: visibleWorn,
+                avatarVersion: avatar.version
+            ) {
+                applyLocalAlignedOutfit(relative: l1Relative, visibleWorn: visibleWorn, draft: &draft)
+                return
+            }
         }
         outfitCompositeRefreshInFlight = true
         awaitingOutfitComposite = true

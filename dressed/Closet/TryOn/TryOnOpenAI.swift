@@ -16,6 +16,9 @@ enum TryOnAPIKey {
     static var isConfigured: Bool {
         !openAI.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    /// Outfit prefetch may use Blaze (`FIREBASE_BLAZE_PREFETCH=1`); avatar onboarding always uses the device key.
+    static var canCreateAvatarOnDevice: Bool { isConfigured }
 }
 
 enum TryOnImageError: LocalizedError {

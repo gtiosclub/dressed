@@ -22,6 +22,8 @@ nonisolated final class OutfitStudioModel: ObservableObject {
     // each change. In-memory only, like `worn` itself.
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
+    /// Set when the closet applies a full saved outfit; Avatar tab may show outfit-generation UX once.
+    var expectsFullOutfitGeneratingUX = false
     private var history = UndoHistory(initial: OutfitSnapshot())
     private var isRestoring = false
     /// Nested `withoutWornHistory` calls commit once at the outermost scope (one user gesture).
@@ -129,6 +131,19 @@ nonisolated final class OutfitStudioModel: ObservableObject {
         }
     }
 
+    /// Closet “Try on outfit” should use the full-outfit generating overlay when the cache is cold.
+    func replaceWornFromClosetTryOn(_ worn: [ClothingCategory: ClothingItem]) {
+        expectsFullOutfitGeneratingUX = true
+        self.worn = worn
+    }
+
+    /// Returns whether full-outfit generating UX should run once, then clears the flag.
+    func consumeFullOutfitGeneratingUX() -> Bool {
+        let value = expectsFullOutfitGeneratingUX
+        expectsFullOutfitGeneratingUX = false
+        return value
+    }
+
     /// Restores saved studio picks, then try-on draft slots, then closet defaults — once per launch when empty.
     func restoreWornIfEmpty(
         from items: [ClothingItem],
@@ -201,7 +216,23 @@ struct ProfileView: View {
         self.onSignOut = onSignOut
         self.image = image
         self.uiImage = uiImage
-        _tryOn = State(initialValue: TryOnEditorModel(ownerId: username))
+        let tryOnModel = TryOnEditorModel(ownerId: username)
+        _tryOn = State(initialValue: tryOnModel)
+        // Seed `model.worn` before the child `.task` runs so the figure and picker agree on first paint.
+        if !items.isEmpty {
+            model.restoreWornIfEmpty(
+                from: items,
+                tryOnDraftWorn: tryOnModel.studioWornItems(from: items)
+            )
+            if tryOnModel.avatar != nil {
+                tryOnModel.syncWornItems(
+                    worn: model.worn,
+                    closet: items,
+                    uiImage: { uiImage?($0) },
+                    avatarSource: TryOnBitmap.neutralFigure()
+                )
+            }
+        }
     }
 
     private var wornSignature: String {

@@ -91,7 +91,7 @@ actor AlignedOutfitPrefetchService {
          sortedIds: sortedIds
        ),
        remoteMissing.isEmpty {
-      return
+      return nil
     }
 
     var garments = snapshot.garments

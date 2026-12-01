@@ -67,7 +67,10 @@ final class AlignedOutfitPrefetchCoordinator {
     let sorted = Array(Set(garmentIds)).sorted()
     guard sorted.count >= 2 else { return }
     let key = AlignedOutfitGenerationTracker.comboKey(sorted)
-    if cacheTasks[key] != nil { return }
+    if let existing = cacheTasks[key] {
+      Task { await existing.value }
+      return
+    }
 
     cacheTasks[key] = Task { [weak self] in
       guard let self else { return }
@@ -132,22 +135,21 @@ final class AlignedOutfitPrefetchCoordinator {
     }
   }
 
-  /// Renders a combo the user is waiting on, ahead of any queued background work. The render finishes
-  /// and is cached even if the caller stops waiting. Returns nil on success, otherwise a message.
+  /// Waits until this combo is cached (Blaze callable or on-device OpenAI). Returns nil on success.
   func generate(
     garmentIds: [String],
     closet: [ClothingItem],
     resolvePhoto: ((String) -> UIImage?)?
   ) async -> String? {
-    let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else {
-      return "Outfit generation isn’t set up on this build."
+    guard Self.canRunRendering else {
+      return "Outfit generation isn’t available on this build."
     }
-    let photo = makePhotoResolver(closet: closet, primaryItem: nil, primaryImage: nil, resolvePhoto: resolvePhoto)
-    let service = service
-    return await Task {
-      await service.prefetch(garmentIds: garmentIds, closet: closet, photo: photo, apiKey: apiKey)
-    }.value
+    let sorted = Array(Set(garmentIds)).sorted()
+    guard sorted.count >= 2 else { return nil }
+    if await isSatisfiedInL1(garmentIds: sorted) { return nil }
+    await prefetchGarmentComboAndWait(garmentIds: sorted, closet: closet, resolvePhoto: resolvePhoto)
+    if await isSatisfiedInL1(garmentIds: sorted) { return nil }
+    return "Outfit couldn’t be generated. Check connection or OpenAI credits."
   }
 
   func prefetchVisibleWornIfNeeded(

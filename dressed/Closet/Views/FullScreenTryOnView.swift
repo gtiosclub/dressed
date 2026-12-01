@@ -47,8 +47,11 @@ struct FullScreenTryOnView: View {
   @State private var canvasHeight: CGFloat = 1
   @State private var canvasWidth: CGFloat = 1
   @State private var viewportSize: CGSize = .zero
-  /// Last scale within an active pinch — keeps zoom roughly centered while scaling.
+  /// Last scale within an active pinch — used with focal-point offset math while scaling.
   @State private var pinchScaleLast: CGFloat = 1
+  /// Pinch centroid in viewport coordinates (origin at viewport center), fixed for the active pinch.
+  @State private var pinchAnchorInViewport: CGPoint = .zero
+  @State private var pinchBeganForViewport = false
   /// Pinch / pan in progress — outfit tap zones must not steal touches.
   @State private var isViewportGestureActive = false
 
@@ -149,7 +152,7 @@ struct FullScreenTryOnView: View {
         avatarArea
             .background(DSColor.background.ignoresSafeArea())
             .overlay {
-                if showsGenerating, tryOn.avatar != nil {
+                if showsGenerating, showsFullOutfitGenerating, tryOn.avatar != nil {
                     TryOnGeneratingOverlay(
                         closet: items,
                         look: Array((pendingWorn ?? model.worn).values),
@@ -168,15 +171,17 @@ struct FullScreenTryOnView: View {
                 }
             }
             .overlay(alignment: .topLeading) { failureBanner }
+            .overlay(alignment: .topTrailing) { topZoomRegionBadge }
             .overlay(alignment: .bottom) { bottomToolBar }
             .animation(.easeInOut(duration: 0.3), value: showsGenerating)
             .animation(.snappy, value: viewportScale)
             .task(id: "\(tryOn.avatar?.id ?? "")|\(wornSignature)") {
+                guard !isTabRoot || !model.worn.isEmpty else { return }
                 await refreshTryOnForFullScreen()
                 await generateWornIfNeeded()
                 refreshShareSnapshot()
             }
-            .task(id: isGenerating) { await updateGeneratingOverlay() }
+            .task(id: showsFullOutfitGenerating) { await updateGeneratingOverlay() }
             // Undo, redo or a pick from elsewhere replaces whatever was still generating.
             .onChange(of: wornSignature) { _, _ in cancelGeneration() }
             .fullScreenCover(item: $picker) { tab in
@@ -350,7 +355,16 @@ struct FullScreenTryOnView: View {
         .padding(.vertical, DSSpacing.xs)
         .background(.thinMaterial, in: Capsule())
         .accessibilityIdentifier("tryon.zoom-region")
-        .accessibilityLabel("Zoomed in, showing \(region.rawValue)")
+        .accessibilityLabel(region == .full ? "Full outfit view" : "Zoomed in, showing \(region.rawValue)")
+    }
+
+    @ViewBuilder
+    private var topZoomRegionBadge: some View {
+        if tryOn.avatar != nil {
+            zoomRegionBadge(displayedZoomRegion)
+                .padding(.trailing, DSSpacing.lg)
+                .padding(.top, DSSpacing.sm)
+        }
     }
 
     private var bottomToolBar: some View {
@@ -362,9 +376,6 @@ struct FullScreenTryOnView: View {
                 redo: { model.redo(available: itemIDs) }
             )
             Spacer(minLength: DSSpacing.sm)
-            if let region = zoomRegionLabel {
-                zoomRegionBadge(region)
-            }
             if isTabRoot {
                 avatarPhotoButton
             }
@@ -374,14 +385,31 @@ struct FullScreenTryOnView: View {
         .padding(.bottom, DSSpacing.sm)
     }
 
-    private var zoomRegionLabel: ZoomBodyRegion? {
-        guard viewportScale > 1.05, canvasHeight > 1 else { return nil }
+    private var displayedZoomRegion: ZoomBodyRegion {
+        guard viewportScale > 1.05, canvasHeight > 1 else { return .full }
         let y = figureNormalizedYAtViewportCenter
         if y < 0.14 { return .top }
         if y < 0.40 { return .torso }
         if y < 0.72 { return .legs }
         if y > 0.88 { return .feet }
         return .torso
+    }
+
+    private func viewportAnchor(from startLocation: CGPoint) -> CGPoint {
+        CGPoint(
+            x: startLocation.x - viewportSize.width / 2,
+            y: startLocation.y - viewportSize.height / 2
+        )
+    }
+
+    /// Keeps the point under `anchor` fixed on screen while scale moves from `fromScale` to `toScale`.
+    private func offsetPinchingAt(anchor: CGPoint, fromScale: CGFloat, toScale: CGFloat, offset: CGSize) -> CGSize {
+        guard fromScale > 0.001 else { return offset }
+        let ratio = toScale / fromScale
+        return CGSize(
+            width: anchor.x * (1 - ratio) + offset.width * ratio,
+            height: anchor.y * (1 - ratio) + offset.height * ratio
+        )
     }
 
     /// 0 = figure head, 1 = feet — at the center of the visible viewport.
@@ -427,7 +455,7 @@ struct FullScreenTryOnView: View {
             .offset(viewportOffset)
             .contentShape(Rectangle())
             .highPriorityGesture(viewportMagnification)
-            .simultaneousGesture(viewportPan)
+            .simultaneousGesture(viewportPan, including: .subviews)
             .frame(width: size.width, height: size.height)
             .frame(width: geo.size.width, height: geo.size.height)
             .onAppear {
@@ -447,16 +475,21 @@ struct FullScreenTryOnView: View {
     }
 
     private var viewportMagnification: some Gesture {
-        MagnificationGesture()
+        MagnifyGesture()
             .onChanged { value in
                 isViewportGestureActive = true
-                let next = min(max(viewportScaleBase * value, 1), Self.maxViewportScale)
-                let previous = pinchScaleLast > 0 ? pinchScaleLast : viewportScale
-                if previous > 1.001, next != previous {
-                    let ratio = next / previous
-                    viewportOffset = CGSize(
-                        width: viewportOffset.width * ratio,
-                        height: viewportOffset.height * ratio
+                if !pinchBeganForViewport {
+                    pinchAnchorInViewport = viewportAnchor(from: value.startLocation)
+                    pinchBeganForViewport = true
+                }
+                let next = min(max(viewportScaleBase * value.magnification, 1), Self.maxViewportScale)
+                let previous = pinchScaleLast > 0 ? pinchScaleLast : viewportScaleBase
+                if abs(next - previous) > 0.0001 {
+                    viewportOffset = offsetPinchingAt(
+                        anchor: pinchAnchorInViewport,
+                        fromScale: previous,
+                        toScale: next,
+                        offset: viewportOffset
                     )
                 }
                 pinchScaleLast = next
@@ -468,6 +501,8 @@ struct FullScreenTryOnView: View {
                 pinchScaleLast = viewportScale
                 viewportOffset = clampedOffset(viewportOffset, scale: viewportScale)
                 viewportOffsetBase = viewportOffset
+                pinchAnchorInViewport = .zero
+                pinchBeganForViewport = false
                 if viewportScale < 1.02 {
                     withAnimation(.interactiveSpring(duration: 0.35, extraBounce: 0.12)) {
                         viewportScale = 1
@@ -526,11 +561,18 @@ struct FullScreenTryOnView: View {
 
     // MARK: - Generation
 
-    private var isGenerating: Bool { pendingWorn != nil || wornGenerations > 0 || tryOn.isBusy }
+    private var activeCacheGarmentIds: [String] {
+        TryOnEditorModel.alignedCacheGarmentIds(from: pendingWorn ?? model.worn)
+    }
+
+    /// Full sparkle transition only for saved-outfit / closet full-combo apply (see `wearWhenReady`).
+    private var showsFullOutfitGenerating: Bool {
+        pendingWorn != nil || wornGenerations > 0
+    }
 
     /// Shows the overlay for renders that take a while, then reveals the result before removing it.
     private func updateGeneratingOverlay() async {
-        if isGenerating {
+        if showsFullOutfitGenerating {
             revealImage = nil
             guard !showsGenerating else { return }
             try? await Task.sleep(for: .milliseconds(250))
@@ -581,11 +623,13 @@ struct FullScreenTryOnView: View {
             return
         }
         tryOn.message = nil
+        tryOn.activity = "Generating outfit…"
         pendingWorn = proposed
         generationTask = Task {
             let failure = await generate(ids)
             guard !Task.isCancelled else { return }
             pendingWorn = nil
+            if tryOn.activity == "Generating outfit…" { tryOn.activity = nil }
             if let failure {
                 tryOn.message = failure
             } else {
@@ -599,20 +643,32 @@ struct FullScreenTryOnView: View {
         guard tryOn.avatar != nil, tryOn.draft != nil, pendingWorn == nil else { return }
         let worn = model.worn
         let ids = TryOnEditorModel.alignedCacheGarmentIds(from: worn)
-        guard !tryOn.canApplyAlignedCombo(garmentIds: ids) else { return }
-        wornGenerations += 1
-        defer { wornGenerations -= 1 }
-        let failure = await generate(ids)
-        guard !Task.isCancelled else { return }
-        if let failure {
-            tryOn.message = failure
+        guard ids.count >= 2, !tryOn.canApplyAlignedCombo(garmentIds: ids) else { return }
+        tryOn.updateAlignedCacheContext(closet: items) { id in
+            guard let item = items.first(where: { $0.id == id }) else { return nil }
+            return photo(for: item)
+        }
+        if model.consumeFullOutfitGeneratingUX() {
+            wornGenerations += 1
+            defer { wornGenerations -= 1 }
+            let failure = await generate(ids)
+            guard !Task.isCancelled else { return }
+            if let failure {
+                tryOn.message = failure
+            } else {
+                await refreshTryOnForFullScreen()
+            }
         } else {
-            await refreshTryOnForFullScreen()
+            tryOn.requestAlignedOutfitCacheIfNeeded(garmentIds: ids)
         }
     }
 
     private func generate(_ ids: [String]) async -> String? {
-        await AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).generate(
+        tryOn.updateAlignedCacheContext(closet: items) { id in
+            guard let item = items.first(where: { $0.id == id }) else { return nil }
+            return photo(for: item)
+        }
+        let failure = await AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).generate(
             garmentIds: ids,
             closet: items,
             resolvePhoto: { id in
@@ -620,6 +676,8 @@ struct FullScreenTryOnView: View {
                 return photo(for: item)
             }
         )
+        tryOn.reconcileOutfitCompositeIfNeeded()
+        return failure
     }
 
     private func wornItem(in zone: Zone) -> ClothingItem? {
@@ -692,7 +750,14 @@ struct FullScreenTryOnView: View {
         var proposed = model.worn
         for covered in zone.categories { proposed[covered] = nil }
         proposed[category] = placed
-        wearWhenReady(proposed) { wear(placed, in: zone) }
+        cancelGeneration()
+        wear(placed, in: zone)
+        let ids = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
+        tryOn.updateAlignedCacheContext(closet: items) { id in
+            guard let item = items.first(where: { $0.id == id }) else { return nil }
+            return photo(for: item)
+        }
+        tryOn.requestAlignedOutfitCacheIfNeeded(garmentIds: ids)
     }
 
     private func pick(_ outfit: Outfit) {

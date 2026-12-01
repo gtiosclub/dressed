@@ -198,6 +198,13 @@ final class AvatarOnboardingModel: ObservableObject {
         if let error = error as? TryOnImageError {
             switch error {
             case .missingAPIKey:
+                if PrefetchDefaultOutfitsFunctions.isEnabled {
+                    return """
+                    Avatar photos are generated on this device and still need OPENAI_API_KEY in your \
+                    Xcode Run scheme. Outfit cache can use Blaze without it. Launch from Xcode with the key set, \
+                    or skip and try again from the Avatar tab.
+                    """
+                }
                 return "Avatar creation isn't turned on in this build yet. Skip for now and create it later from the Avatar tab."
             case .rejectedKey:
                 return "Avatar creation is unavailable right now. Please try again later."
