@@ -91,7 +91,11 @@ final class PrototypeClosetStore: ObservableObject {
         let imageDirectory = directory.appendingPathComponent("images", isDirectory: true)
         try FileManager.default.createDirectory(at: imageDirectory, withIntermediateDirectories: true)
         for var item in cloud where item.ownerId == ownerId {
-            if let data = imageBytes[item.id], !data.isEmpty {
+            // The cloud copy is a flattened JPEG (white background); never replace a local cutout with it.
+            if let local = merged[item.id],
+               FileManager.default.fileExists(atPath: directory.appendingPathComponent(local.imagePath).path) {
+                item.imagePath = local.imagePath
+            } else if let data = imageBytes[item.id], !data.isEmpty {
                 let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
                 let rel = "images/\(item.id).\(isPNG ? "png" : "jpg")"
                 try data.write(to: directory.appendingPathComponent(rel), options: .atomic)

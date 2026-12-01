@@ -29,6 +29,8 @@ struct SharedImportReviewView: View {
     @State private var chosenOption: String?
     @State private var matches: [String: [ProductMatch]] = [:]
     @State private var matchLoadingIDs: Set<String> = []
+    /// Chosen cutouts held in memory: saving deletes their files while this screen is still closing.
+    @State private var savedImages: [String: UIImage] = [:]
     private let newPieceSearch = "new-piece"
 
     init(image: ReviewImage, ownerId: String, closet: PrototypeClosetStore,
@@ -441,8 +443,8 @@ struct SharedImportReviewView: View {
             onDiscard()
         }
         .disabled(isSaving)
-        // 9 pt from the left edge, over the photo's top-left corner as on the camera.
-        .padding(.leading, 9)
+        // Inset equally from the photo's top and left edges (the photo starts 9 pt in).
+        .padding(.leading, 9 + DSSpacing.sm)
         .padding(.top, DSSpacing.sm)
         .accessibilityIdentifier("sharedImport.close")
     }
@@ -552,6 +554,7 @@ struct SharedImportReviewView: View {
     }
 
     private func candidateImage(_ candidate: ImportCandidate) -> Image {
+        if let saved = savedImages[candidate.id] { return Image(uiImage: saved) }
         if let data = try? SharedImportDraftStore.imageData(for: candidate, in: image.data),
            let preview = UIImage(data: data) {
             return Image(uiImage: preview)
@@ -563,6 +566,11 @@ struct SharedImportReviewView: View {
         guard let current = draft, canSave(mode) else { return }
         isSaving = true
         defer { isSaving = false }
+        // Without these, the closing screen would fall back to crops of the person's photo.
+        for candidate in selectedCandidates {
+            savedImages[candidate.id] = (try? SharedImportDraftStore.imageData(for: candidate, in: image.data))
+                .flatMap(UIImage.init(data:))
+        }
         do {
             let coordinator = SharedImportSaveCoordinator(closet: closet, outfits: outfits)
             _ = try coordinator.confirm(draft: current, imageData: image.data,
