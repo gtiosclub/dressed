@@ -72,8 +72,8 @@ struct DSMoreMenu<Content: View>: View {
 
     var body: some View {
         Menu(content: content) {
-            DSIcon("TablerDots", size: 24)
-                .foregroundStyle(DSColor.iconMuted)
+            DSIcon("TablerDots", size: 20)
+                .foregroundStyle(DSColor.textPlaceholder)
                 .frame(width: 44, height: 44)
         }
         .accessibilityLabel(accessibilityLabel)
