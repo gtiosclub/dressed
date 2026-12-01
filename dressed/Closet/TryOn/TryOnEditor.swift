@@ -295,11 +295,6 @@ final class TryOnEditorModel {
         let ids = Array(Set(garmentIds)).sorted()
         guard ids.count >= 2 else { return true }
         if hasLocalOrActiveAlignedComposite(for: ids) { return true }
-        if let draft,
-           draft.compositeImagePath == nil,
-           draft.compositeBakedGarmentIDs == nil {
-            return true
-        }
         #if DEBUG
         if let avatar {
             let resolved = findLocalAlignedOutfitPath(garmentIds: ids, avatarVersion: avatar.version)
@@ -550,13 +545,20 @@ final class TryOnEditorModel {
         run("Generating the stylized avatar") { model in
             let key = try model.key()
             let generation = model.activityGeneration
-            let avatar = try await model.pipeline.prepareAvatar(from: image, key: key) { text in
+            let priorVersion = model.avatar?.version ?? 0
+            var avatar = try await model.pipeline.prepareAvatar(from: image, key: key) { text in
                 model.showActivity(text, generation: generation)
+            }
+            if priorVersion > 0 {
+                avatar.version = priorVersion + 1
+                try await model.library.persistAvatarMetadata(avatar)
             }
             model.avatar = avatar
             model.draft = nil
+            model.outfitCompositeOverlayFallbackKey = nil
             model.ensureDraft()
             model.textureEpoch += 1
+            model.reconcileOutfitCompositeIfNeeded()
             model.syncAvatarToCloud(avatar)
         }
     }
@@ -1074,7 +1076,7 @@ final class TryOnEditorModel {
     /// Resolves L1 PNG path for the worn set, including composites keyed under a prior avatar version.
     private func hasLocalOrActiveAlignedComposite(for garmentIds: [String]) -> Bool {
         if localAlignedOutfitCacheExists(garmentIds: garmentIds) { return true }
-        guard let draft else { return false }
+        guard let draft, let avatar, draft.avatarID == avatar.id else { return false }
         let ids = Array(Set(garmentIds)).sorted()
         let baked = Set(draft.compositeBakedGarmentIDs ?? [])
         guard baked == Set(ids),
@@ -1114,7 +1116,8 @@ final class TryOnEditorModel {
         TryOnLibrary.localAlignedOutfitCacheRelative(
             root: root,
             garmentIds: garmentIds,
-            avatarVersion: avatarVersion
+            avatarVersion: avatarVersion,
+            versionLookback: 0
         )
     }
 
@@ -1210,7 +1213,8 @@ final class TryOnEditorModel {
             outfitCompositeOverlayFallbackKey = nil
         }
 
-        if let activePath = draft.compositeImagePath,
+        if draft.avatarID == avatar.id,
+           let activePath = draft.compositeImagePath,
            draft.compositeProcessingVersion == TryOnVersions.alignedOutfitProcessing,
            baked == wornSet,
            TryOnLibrary.validatePNG(at: root.appendingPathComponent(activePath)) {
@@ -1258,7 +1262,8 @@ final class TryOnEditorModel {
         let skipAlignedOpenAI = outfitCompositeOverlayFallbackKey == cacheKey
 
         let staleBodyPart = draft.compositeProcessingVersion == TryOnVersions.bodyPartProcessing
-        let needsRefresh = staleBodyPart
+        let needsRefresh = draft.avatarID != avatar.id
+            || staleBodyPart
             || draft.compositeProcessingVersion != TryOnVersions.alignedOutfitProcessing
             || !draft.alignedOutfitFittingActive
             || baked != wornSet
