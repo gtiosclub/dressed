@@ -57,6 +57,14 @@ final class AlignedOutfitPrefetchCoordinator {
     _ = resolvePhoto
   }
 
+  /// True while a `requestCache` task exists for this combo (dedupe by sorted garment ids).
+  func isCacheRequestInFlight(garmentIds: [String]) -> Bool {
+    let sorted = Array(Set(garmentIds)).sorted()
+    guard sorted.count >= 2 else { return false }
+    let key = AlignedOutfitGenerationTracker.comboKey(sorted)
+    return cacheTasks[key] != nil
+  }
+
   /// Renders one garment-id combo when missing from L1/L2 (parallel with other combos).
   func requestCache(
     garmentIds: [String],
@@ -67,8 +75,8 @@ final class AlignedOutfitPrefetchCoordinator {
     let sorted = Array(Set(garmentIds)).sorted()
     guard sorted.count >= 2 else { return }
     let key = AlignedOutfitGenerationTracker.comboKey(sorted)
-    if let existing = cacheTasks[key] {
-      Task { await existing.value }
+    if cacheTasks[key] != nil || tracker.isGenerating(garmentIds: sorted) {
+      if let existing = cacheTasks[key] { Task { await existing.value } }
       return
     }
 

@@ -41,6 +41,20 @@ final class TryOnEditorModel {
     private var alignedCachePhoto: ((String) -> UIImage?)?
     private var cacheReadyObserver: NSObjectProtocol?
 
+    #if DEBUG
+    private static var debugLogLastEmitted: [String: Date] = [:]
+    private static let debugLogThrottleInterval: TimeInterval = 2.5
+
+    private static func debugLogOncePerInterval(key: String, _ message: () -> String) {
+        let now = Date()
+        if let last = debugLogLastEmitted[key], now.timeIntervalSince(last) < debugLogThrottleInterval {
+            return
+        }
+        debugLogLastEmitted[key] = now
+        NSLog("%@", message())
+    }
+    #endif
+
     init(ownerId: String) {
         let library = TryOnLibrary(ownerId: ownerId)
         self.library = library
@@ -74,11 +88,23 @@ final class TryOnEditorModel {
         alignedCachePhoto = resolvePhoto
     }
 
+    /// Blaze/OpenAI cache job in flight for this multi-piece combo (single `cacheTasks` entry per key).
+    func isAlignedComboGenerationInFlight(garmentIds: [String]) -> Bool {
+        let sorted = Array(Set(garmentIds)).sorted()
+        guard sorted.count >= 2 else { return false }
+        let tracker = AlignedOutfitGenerationTracker.shared(for: ownerId)
+        if tracker.isGenerating(garmentIds: sorted) { return true }
+        return AlignedOutfitPrefetchCoordinator.shared(for: ownerId).isCacheRequestInFlight(garmentIds: sorted)
+    }
+
     func requestAlignedOutfitCacheIfNeeded(garmentIds: [String]) {
         let sorted = Array(Set(garmentIds)).sorted()
         guard sorted.count >= 2, !canApplyAlignedCombo(garmentIds: sorted) else { return }
         guard AlignedOutfitPrefetchCoordinator.canRunRendering else { return }
-        activity = "Generating outfit…"
+        guard !isAlignedComboGenerationInFlight(garmentIds: sorted) else { return }
+        if activity != "Generating outfit…" {
+            activity = "Generating outfit…"
+        }
         AlignedOutfitPrefetchCoordinator.shared(for: ownerId).requestCache(
             garmentIds: sorted,
             closet: alignedCacheCloset,
@@ -281,18 +307,13 @@ final class TryOnEditorModel {
             let l1Count = (try? FileManager.default.contentsOfDirectory(
                 atPath: root.appendingPathComponent("outfits").path
             ))?.filter { $0.hasSuffix(".png") }.count ?? 0
-            NSLog(
-                "[TryOn] canApplyAlignedCombo miss ids=%@ cacheKey=%@ resolvedL1=%@ l1PngCount=%ld",
-                ids.joined(separator: ","),
-                key,
-                resolved ?? "none",
-                l1Count
-            )
+            Self.debugLogOncePerInterval(key: "canApply|\(key)") {
+                "[TryOn] canApplyAlignedCombo miss ids=\(ids.joined(separator: ",")) cacheKey=\(key) resolvedL1=\(resolved ?? "none") l1PngCount=\(l1Count)"
+            }
         } else {
-            NSLog(
-                "[TryOn] canApplyAlignedCombo miss ids=%@ (no avatar)",
-                ids.joined(separator: ",")
-            )
+            Self.debugLogOncePerInterval(key: "canApply|no-avatar|\(ids.joined(separator: ","))") {
+                "[TryOn] canApplyAlignedCombo miss ids=\(ids.joined(separator: ",")) (no avatar)"
+            }
         }
         #endif
         return false
@@ -1205,14 +1226,20 @@ final class TryOnEditorModel {
             return
         }
 
+        if isAlignedComboGenerationInFlight(garmentIds: visibleWorn) {
+            #if DEBUG
+            Self.debugLogOncePerInterval(key: "reconcile|inflight|\(cacheKey)") {
+                "[TryOn] reconcile skip render — cache in flight cacheKey=\(cacheKey)"
+            }
+            #endif
+            return
+        }
+
         #if DEBUG
         let l1Relative = OutfitCompositeRecord.localRelativePath(cacheKey: cacheKey)
-        NSLog(
-            "[TryOn] L1 miss cacheKey=%@ path=%@ visibleSlots=%ld",
-            cacheKey,
-            l1Relative,
-            visibleWorn.count
-        )
+        Self.debugLogOncePerInterval(key: "L1miss|\(cacheKey)") {
+            "[TryOn] L1 miss cacheKey=\(cacheKey) path=\(l1Relative) visibleSlots=\(visibleWorn.count)"
+        }
         #endif
 
         if let activePath = draft.compositeImagePath,
@@ -1289,6 +1316,10 @@ final class TryOnEditorModel {
                 avatarVersion: avatar.version
             ) {
                 applyLocalAlignedOutfit(relative: l1Relative, visibleWorn: visibleWorn, draft: &draft)
+                return
+            }
+            if isAlignedComboGenerationInFlight(garmentIds: visibleWorn) {
+                outfitCompositeRefreshReschedule = false
                 return
             }
         }
@@ -1431,6 +1462,8 @@ final class TryOnEditorModel {
             #endif
             return
         }
+
+        guard !isAlignedComboGenerationInFlight(garmentIds: wornReady) else { return }
 
         showActivity("Generating outfit…", generation: generation)
         await MainActor.run {

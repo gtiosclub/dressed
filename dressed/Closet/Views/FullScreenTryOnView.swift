@@ -144,6 +144,17 @@ struct FullScreenTryOnView: View {
         case torso = "Torso"
         case legs = "Legs"
         case feet = "Feet"
+
+        /// Vertical band on the mini figure icon, as fractions of the figure canvas (head ≈ 0).
+        var miniFigureHighlight: (x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat)? {
+            switch self {
+            case .full: return nil
+            case .top: return (0.22, 0.02, 0.56, 0.20)
+            case .torso: return (0.14, 0.18, 0.72, 0.34)
+            case .legs: return (0.20, 0.50, 0.60, 0.36)
+            case .feet: return (0.26, 0.84, 0.48, 0.14)
+            }
+        }
     }
 
     // MARK: - Body
@@ -344,24 +355,32 @@ struct FullScreenTryOnView: View {
         }
     }
 
-    private func zoomRegionBadge(_ region: ZoomBodyRegion) -> some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSIcon("TablerArrowsDiagonalMinimize2", size: 14)
-            Text(region.rawValue)
-                .font(DSFont.badge.weight(.semibold))
+    private func zoomRegionMiniFigure(_ region: ZoomBodyRegion) -> some View {
+        let canvas = CGSize(width: 22, height: 34)
+        return ZStack(alignment: .topLeading) {
+            DSIcon("TablerMan", size: 26)
+                .foregroundStyle(DSColor.iconMuted.opacity(0.9))
+                .frame(width: canvas.width, height: canvas.height)
+
+            if let band = region.miniFigureHighlight {
+                let rect = RoundedRectangle(cornerRadius: 2, style: .continuous)
+                rect
+                    .fill(DSColor.brand.opacity(0.22))
+                    .overlay(rect.stroke(DSColor.brand, lineWidth: 1.25))
+                    .frame(width: band.width * canvas.width, height: band.height * canvas.height)
+                    .offset(x: band.x * canvas.width, y: band.y * canvas.height)
+            }
         }
-        .foregroundStyle(DSColor.textStrong)
-        .padding(.horizontal, DSSpacing.sm)
-        .padding(.vertical, DSSpacing.xs)
-        .background(.thinMaterial, in: Capsule())
+        .padding(DSSpacing.xs)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
         .accessibilityIdentifier("tryon.zoom-region")
-        .accessibilityLabel(region == .full ? "Full outfit view" : "Zoomed in, showing \(region.rawValue)")
+        .accessibilityLabel("Zoomed in, showing \(region.rawValue)")
     }
 
     @ViewBuilder
     private var topZoomRegionBadge: some View {
-        if tryOn.avatar != nil {
-            zoomRegionBadge(displayedZoomRegion)
+        if tryOn.avatar != nil, displayedZoomRegion != .full {
+            zoomRegionMiniFigure(displayedZoomRegion)
                 .padding(.trailing, DSSpacing.lg)
                 .padding(.top, DSSpacing.sm)
         }
@@ -643,24 +662,28 @@ struct FullScreenTryOnView: View {
         guard tryOn.avatar != nil, tryOn.draft != nil, pendingWorn == nil else { return }
         let worn = model.worn
         let ids = TryOnEditorModel.alignedCacheGarmentIds(from: worn)
-        guard ids.count >= 2, !tryOn.canApplyAlignedCombo(garmentIds: ids) else { return }
+        guard needsAlignedOutfitGeneration(garmentIds: ids) else { return }
         tryOn.updateAlignedCacheContext(closet: items) { id in
             guard let item = items.first(where: { $0.id == id }) else { return nil }
             return photo(for: item)
         }
-        if model.consumeFullOutfitGeneratingUX() {
-            wornGenerations += 1
-            defer { wornGenerations -= 1 }
-            let failure = await generate(ids)
-            guard !Task.isCancelled else { return }
-            if let failure {
-                tryOn.message = failure
-            } else {
-                await refreshTryOnForFullScreen()
-            }
+        _ = model.consumeFullOutfitGeneratingUX()
+        wornGenerations += 1
+        defer { wornGenerations -= 1 }
+        let failure = await generate(ids)
+        guard !Task.isCancelled else { return }
+        if let failure {
+            tryOn.message = failure
         } else {
-            tryOn.requestAlignedOutfitCacheIfNeeded(garmentIds: ids)
+            await refreshTryOnForFullScreen()
         }
+    }
+
+    /// Multi-piece combo missing from L1; single-piece or cached combos stay quiet.
+    private func needsAlignedOutfitGeneration(garmentIds: [String]) -> Bool {
+        guard tryOn.avatar != nil else { return false }
+        guard garmentIds.count >= 2 else { return false }
+        return !tryOn.canApplyAlignedCombo(garmentIds: garmentIds)
     }
 
     private func generate(_ ids: [String]) async -> String? {
@@ -751,13 +774,16 @@ struct FullScreenTryOnView: View {
         for covered in zone.categories { proposed[covered] = nil }
         proposed[category] = placed
         cancelGeneration()
-        wear(placed, in: zone)
         let ids = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
         tryOn.updateAlignedCacheContext(closet: items) { id in
             guard let item = items.first(where: { $0.id == id }) else { return nil }
             return photo(for: item)
         }
-        tryOn.requestAlignedOutfitCacheIfNeeded(garmentIds: ids)
+        if needsAlignedOutfitGeneration(garmentIds: ids) {
+            wearWhenReady(proposed) { wear(placed, in: zone) }
+        } else {
+            wear(placed, in: zone)
+        }
     }
 
     private func pick(_ outfit: Outfit) {
