@@ -50,6 +50,20 @@ const publicPost = {
 const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
 
 try {
+  await test('profile photos allow owner uploads and member reads, rejecting other writes', async () => {
+    const path = 'profilePhotos/alice/12345678-1234-1234-1234-123456789abc.jpg';
+    const own = ref(alice.storage(bucket), path);
+    await assertSucceeds(uploadBytes(own, jpeg, { contentType: 'image/jpeg' }));
+    await assertSucceeds(getBytes(ref(bob.storage(bucket), path)));
+    await assertFails(getBytes(ref(guest.storage(bucket), path)));
+    await assertFails(uploadBytes(ref(bob.storage(bucket), path), jpeg, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(ref(guest.storage(bucket), path), jpeg, { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(own, jpeg, { contentType: 'image/png' }));
+    await assertFails(uploadBytes(own, new Uint8Array(0), { contentType: 'image/jpeg' }));
+    await assertFails(uploadBytes(own, new Uint8Array(2 * 1024 * 1024 + 1), { contentType: 'image/jpeg' }));
+    await assertFails(deleteObject(ref(bob.storage(bucket), path)));
+    await assertSucceeds(deleteObject(own));
+  });
   await test('catalog allows bounded signed-in reads but no client writes', async () => {
     await env.clearFirestore();
     const path = 'catalogProducts/catalog_test';

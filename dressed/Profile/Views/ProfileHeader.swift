@@ -58,3 +58,18 @@ struct ProfileHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+/// Fetches only community profile media, never private closet or try-on images.
+struct StoredProfileHeader: View {
+    let path: String?
+    let name: String
+    var username: String? = nil
+    var detail: String? = nil
+    @StateObject private var photo = ProfilePhotoModel()
+
+    var body: some View {
+        ProfileHeader(avatar: photo.image.map { Image(uiImage: $0) }, name: name,
+                      username: username, detail: detail)
+            .task(id: path) { await photo.load(path: path) }
+    }
+}

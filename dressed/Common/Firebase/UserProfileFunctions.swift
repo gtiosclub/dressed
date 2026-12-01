@@ -81,10 +81,24 @@ struct FirebaseUserProfileFunctions: UserProfileFunctions {
             throw UserProfileError.invalidUserId
         }
         let data = try Firestore.Encoder().encode(profile)
-        try await db
-            .collection("users")
-            .document(profile.id)
-            .setData(data, merge: false)
+        let document = db.collection("users").document(profile.id)
+        _ = try await db.runTransaction { transaction, errorPointer in
+            do {
+                let existing = try transaction.getDocument(document)
+                let update = Self.preservingCreationTimestamp(data, existing: existing.data())
+                transaction.setData(update, forDocument: document)
+            } catch { errorPointer?.pointee = error as NSError }
+            return nil
+        }
+    }
+
+    // Date round-tripping can change nanoseconds; rules require this timestamp to be immutable.
+    nonisolated static func preservingCreationTimestamp(
+        _ encoded: [String: Any], existing: [String: Any]?
+    ) -> [String: Any] {
+        var data = encoded
+        if let createdAt = existing?["createdAt"] { data["createdAt"] = createdAt }
+        return data
     }
 
     func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile] {
@@ -198,9 +212,11 @@ extension DiscoveryPostSource {
 final class UserProfileStore: ObservableObject {
     @Published private(set) var profiles: [String: UserProfile] = [:]
     private let service: any UserProfileFunctions
+    private let photos: any ProfilePhotoFunctions
 
-    init(service: any UserProfileFunctions) {
+    init(service: any UserProfileFunctions, photos: (any ProfilePhotoFunctions)? = nil) {
         self.service = service
+        self.photos = photos ?? FirebaseProfilePhotoFunctions()
     }
 
     func profile(for userId: String) -> UserProfile? {
@@ -273,7 +289,7 @@ final class UserProfileStore: ObservableObject {
         }
     }
 
-    func saveOwnProfile(userId: String, username: String, displayName: String) async throws {
+    func saveOwnProfile(userId: String, username: String, displayName: String, photoJPEG: Data? = nil) async throws {
         guard isValidFirestoreDocumentId(userId) else {
             throw UserProfileError.invalidUserId
         }
@@ -290,8 +306,12 @@ final class UserProfileStore: ObservableObject {
         if let cached = profiles[userId] {
             existing = cached
         } else {
-            let fetched = try? await service.fetch(userId: userId)
+            let fetched = try await service.fetch(userId: userId)
             existing = fetched ?? profiles[userId]
+        }
+        var uploadedPath: String?
+        if let photoJPEG {
+            uploadedPath = try await photos.upload(photoJPEG, ownerId: userId, photoId: UUID().uuidString)
         }
         let now = Date()
         let updated = UserProfile(
@@ -299,12 +319,21 @@ final class UserProfileStore: ObservableObject {
             schemaVersion: 1,
             username: normalizedUsername,
             displayName: normalizedDisplayName,
-            avatarPath: existing?.avatarPath,
+            avatarPath: uploadedPath ?? existing?.avatarPath,
             createdAt: existing?.createdAt ?? now,
             updatedAt: now
         )
-        try await service.upsert(updated)
+        do {
+            try Task.checkCancellation()
+            try await service.upsert(updated)
+        } catch {
+            if let uploadedPath { try? await photos.delete(path: uploadedPath) }
+            throw error
+        }
         profiles[userId] = updated
+        if let uploadedPath, let oldPath = existing?.avatarPath, oldPath != uploadedPath {
+            try? await photos.delete(path: oldPath)
+        }
     }
 
     static func isValidUsername(_ username: String) -> Bool {

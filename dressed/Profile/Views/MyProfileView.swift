@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// The signed-in user's own profile, opened from the initial in the Discovery header.
 /// No Figma frame exists yet; it is composed from design-system parts and follows
@@ -232,7 +233,7 @@ private struct ObservedProfileHeader: View {
             }
             return nil
         }()
-        ProfileHeader(name: resolvedName, username: resolvedUsername, detail: detail)
+        StoredProfileHeader(path: profile?.avatarPath, name: resolvedName, username: resolvedUsername, detail: detail)
     }
 }
 
@@ -294,16 +295,37 @@ private struct EditProfileSheet: View {
     @State private var username = ""
     @State private var errorMessage: String?
     @State private var isSaving = false
+    @State private var selection: PhotosPickerItem?
+    @StateObject private var photo = ProfilePhotoModel()
 
     var body: some View {
+        let photoButtonTitle = photo.isLoading ? "Loading photo…" : "Choose Profile Photo"
         VStack(spacing: 0) {
-            DSBackHeader(title: "Edit Profile") { dismiss() }
+            DSBackHeader(title: "Edit Profile") { if !isSaving { dismiss() } }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.top, DSSpacing.lg)
                 .padding(.bottom, DSSpacing.md)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: DSSpacing.md) {
+                    if let image = photo.image {
+                        ProfileHeader(avatar: Image(uiImage: image), name: displayName)
+                    } else {
+                        StoredProfileHeader(path: userProfiles.profile(for: ownerId)?.avatarPath, name: displayName)
+                    }
+                    PhotosPicker(selection: $selection, matching: .images) {
+                        Text(photoButtonTitle)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.ds(.secondary))
+                    .disabled(isSaving || photo.isLoading)
+                    .accessibilityIdentifier("editProfile.photo")
+                    Text("Your profile photo is visible to other signed-in members after you save.")
+                        .font(DSFont.search)
+                        .foregroundStyle(DSColor.textMuted)
+                    if let error = photo.error {
+                        Text(error).font(DSFont.search).foregroundStyle(DSColor.destructive)
+                    }
                     DSLabeledField(label: "Display Name", prompt: "Your name", text: $displayName)
                         .accessibilityIdentifier("editProfile.displayName")
 
@@ -332,7 +354,7 @@ private struct EditProfileSheet: View {
                         }
                     }
                     .buttonStyle(.ds(.primary))
-                    .disabled(isSaving)
+                    .disabled(isSaving || photo.isLoading || photo.error != nil)
                     .padding(.top, DSSpacing.sm)
                     .accessibilityIdentifier("editProfile.save")
                 }
@@ -342,6 +364,8 @@ private struct EditProfileSheet: View {
         }
         .background(DSColor.background)
         .foregroundStyle(DSColor.textPrimary)
+        .interactiveDismissDisabled(isSaving)
+        .task(id: selection) { await photo.select(selection) }
         .onAppear {
             if let existing = userProfiles.profile(for: ownerId) {
                 displayName = existing.displayName
@@ -361,7 +385,8 @@ private struct EditProfileSheet: View {
             try await userProfiles.saveOwnProfile(
                 userId: ownerId,
                 username: username,
-                displayName: displayName
+                displayName: displayName,
+                photoJPEG: photo.jpeg
             )
             dismiss()
         } catch {
