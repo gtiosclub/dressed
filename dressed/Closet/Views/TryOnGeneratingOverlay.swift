@@ -27,14 +27,14 @@ struct TryOnGeneratingOverlay: View {
     @State private var pixels: [UIImage] = []
     @State private var resultPixels: [UIImage] = []
 
-    static let wardrobeDuration: Double = 4.8
-    static let mergeDuration: Double = 1.6
+    static let wardrobeDuration: Double = 2.6
+    static let mergeDuration: Double = 1.0
     /// The reveal never starts before this, so the spin and merge always play in full.
     static let introDuration: Double = wardrobeDuration + mergeDuration
-    static let revealDuration: Double = 1.3
+    static let revealDuration: Double = 0.9
     /// How long the sharp result stays before the overlay is removed.
-    static let holdDuration: Double = 0.8
-    /// Start to finish for an outfit whose render is already cached (about 8.5 s).
+    static let holdDuration: Double = 0.5
+    /// Start to finish for an outfit whose render is already cached (5 s).
     static let cachedPlaybackDuration: Double = introDuration + revealDuration + holdDuration
     /// Where the merging pieces gather, as a fraction of the screen height.
     private static let mergeCenter: CGFloat = 0.49
@@ -79,7 +79,7 @@ struct TryOnGeneratingOverlay: View {
                     if reveal != nil {
                         footer("Your look is ready", showsPieces: true)
                     } else if reduceMotion || wardrobeLeft > 0 || merging {
-                        footer(title ?? (elapsed < 2.2 ? "Looking through your wardrobe…" : "Putting your look together…"))
+                        footer(title ?? (elapsed < 1.3 ? "Looking through your wardrobe…" : "Putting your look together…"))
                     } else if let title {
                         footer(title)
                     }
@@ -174,9 +174,9 @@ struct TryOnGeneratingOverlay: View {
     }
 
     private static let lanes = [
-        Lane(categories: [.tops, .outerwear, .other], center: 0.27, height: 0.22, settle: 2.9, travel: 9),
-        Lane(categories: [.pants, .skirts, .dresses], center: 0.50, height: 0.27, settle: 3.4, travel: 11),
-        Lane(categories: [.shoes], center: 0.71, height: 0.09, settle: 3.8, travel: 13)
+        Lane(categories: [.tops, .outerwear, .other], center: 0.27, height: 0.22, settle: 1.6, travel: 9),
+        Lane(categories: [.pants, .skirts, .dresses], center: 0.50, height: 0.27, settle: 1.9, travel: 11),
+        Lane(categories: [.shoes], center: 0.71, height: 0.09, settle: 2.2, travel: 13)
     ]
 
     private func wardrobe(elapsed: Double, size: CGSize) -> some View {
@@ -278,12 +278,17 @@ struct TryOnGeneratingOverlay: View {
     private func pairing(elapsed: Double, size: CGSize) -> some View {
         // Steps between the coarse levels so the picture keeps resolving without ever finishing.
         let steps = [0, 1, 2, 1, 0, 1, 2, 3, 2, 1]
-        let level = steps[Int(elapsed / 0.55) % steps.count]
+        // Glides between the keyframes instead of snapping, so the blocks dissolve into each other.
+        let beat = elapsed / 0.9
+        let whole = Int(beat)
+        let fraction = Self.smooth(beat - Double(whole))
+        let from = steps[whole % steps.count]
+        let to = steps[(whole + 1) % steps.count]
         let status = title == nil ? Self.statuses[Int(elapsed / 6) % Self.statuses.count] : nil
 
         return ZStack {
-            if pixels.indices.contains(level) {
-                figureImage(pixels[level], size: figureSize(size))
+            if pixels.indices.contains(from), pixels.indices.contains(to) {
+                crossfadedFigure(pixels[from], pixels[to], mix: from == to ? 0 : fraction, size: figureSize(size))
             }
             constellation(elapsed: elapsed, status: status)
         }
@@ -321,7 +326,10 @@ struct TryOnGeneratingOverlay: View {
                         context.stroke(Path(square), with: .color(DSColor.brand), lineWidth: 1.5)
                     }
                     // Glass tiles that jump around the figure.
-                    let beat = Int(elapsed / 0.7)
+                    let tileBeat = elapsed / 1.4
+                    let beat = Int(tileBeat)
+                    // Each tile fades in and out where it lands rather than popping.
+                    let tileOpacity = sin(.pi * (tileBeat - Double(beat)))
                     for tile in 0..<3 {
                         let seed = beat * 31 + tile * 17
                         let rect = CGRect(
@@ -330,8 +338,8 @@ struct TryOnGeneratingOverlay: View {
                             width: CGFloat(24 + seed % 30),
                             height: CGFloat(24 + seed % 30)
                         )
-                        context.fill(Path(rect), with: .color(.white.opacity(0.28)))
-                        context.stroke(Path(rect), with: .color(.white.opacity(0.8)), lineWidth: 0.5)
+                        context.fill(Path(rect), with: .color(.white.opacity(0.28 * tileOpacity)))
+                        context.stroke(Path(rect), with: .color(.white.opacity(0.8 * tileOpacity)), lineWidth: 0.5)
                     }
                 }
                 if let status {
@@ -348,12 +356,37 @@ struct TryOnGeneratingOverlay: View {
 
     private func revealFigure(progress: Double, size: CGSize) -> some View {
         let frames = resultPixels + [result].compactMap { $0 }
-        let index = min(Int(progress * Double(frames.count)), frames.count - 1)
+        // Eased position along the coarse-to-sharp frames, with the neighbouring two blended.
+        let position = Self.smooth(progress) * Double(max(frames.count - 1, 0))
+        let lower = min(Int(position), max(frames.count - 1, 0))
+        let upper = min(lower + 1, frames.count - 1)
         return ZStack {
-            if frames.indices.contains(index) {
-                figureImage(frames[index], size: size)
+            if frames.indices.contains(lower) {
+                crossfadedFigure(frames[lower], frames[upper], mix: position - Double(lower), size: size)
             }
         }
+    }
+
+    private static func smooth(_ t: Double) -> Double {
+        let t = min(max(t, 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    /// Two block levels dissolved into each other, then multiplied onto the backdrop as one picture.
+    private func crossfadedFigure(_ base: UIImage, _ top: UIImage, mix: Double, size: CGSize) -> some View {
+        ZStack {
+            plainFigure(base, size: size)
+            plainFigure(top, size: size).opacity(mix)
+        }
+        .compositingGroup()
+        .blendMode(.multiply)
+    }
+
+    private func plainFigure(_ image: UIImage, size: CGSize) -> some View {
+        Image(uiImage: image)
+            .interpolation(.none)
+            .resizable()
+            .frame(width: size.width, height: size.height)
     }
 
     private func figureImage(_ image: UIImage, size: CGSize) -> some View {
