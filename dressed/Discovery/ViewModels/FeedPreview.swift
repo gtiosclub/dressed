@@ -53,7 +53,7 @@ struct FeedPreview: View {
                     )
                 } else if let message = model.errorMessage {
                     Text(message)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(DSColor.destructive)
 
                     Button("Try Again") {
                         Task { await model.retry() }

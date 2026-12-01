@@ -737,6 +737,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = config/DevelopmentInfo.plist;
 				INFOPLIST_KEY_CatalogAPIBaseURL = "$(CATALOG_API_BASE_URL)";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				INFOPLIST_KEY_FirebaseAppDelegateProxyEnabled = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing for your closet and a full-body photo for your avatar.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -779,6 +780,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CatalogAPIBaseURL = "$(CATALOG_API_BASE_URL)";
+				INFOPLIST_KEY_UIUserInterfaceStyle = Light;
 				INFOPLIST_KEY_FirebaseAppDelegateProxyEnabled = NO;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of clothing for your closet and a full-body photo for your avatar.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;

@@ -132,6 +132,23 @@ final class PrototypeOutfitStore: ObservableObject {
         outfits = updated
     }
 
+    /// Takes one piece out of a saved outfit; the piece stays in the closet. An outfit keeps
+    /// at least one piece, so removing the last one throws `emptyOutfit`.
+    func removePiece(itemId: String, fromOutfit id: String) throws {
+        reload()
+        guard error == nil, let index = outfits.firstIndex(where: { $0.id == id }) else {
+            throw PrototypeOutfitError.unavailableStorage
+        }
+        var updated = outfits
+        let remaining = updated[index].placements.filter { $0.itemId != itemId }
+        guard remaining.count != updated[index].placements.count else { return }
+        guard !remaining.isEmpty else { throw PrototypeOutfitError.emptyOutfit }
+        updated[index].placements = remaining
+        updated[index].updatedAt = Date()
+        try JSONEncoder().encode(updated).write(to: file, options: .atomic)
+        outfits = updated
+    }
+
     /// Saved outfits made of exactly these closet items, whatever their names or order.
     func outfits(matching itemIds: Set<String>) -> [Outfit] {
         guard !itemIds.isEmpty else { return [] }

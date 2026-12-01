@@ -178,6 +178,7 @@ struct PrototypeOutfitDetailView: View {
     @State private var addError: String?
     @State private var confirmsDelete = false
     @State private var deleteError: String?
+    @State private var pieceError: String?
 
     init(outfit: Outfit, closet: PrototypeClosetStore, outfits: PrototypeOutfitStore,
          onTryOutfit: @escaping (Outfit) -> Void, onTryOn: @escaping (ClothingItem) -> Void = { _ in }) {
@@ -220,10 +221,14 @@ struct PrototypeOutfitDetailView: View {
 
                     VStack(spacing: DSSpacing.xs) {
                         ForEach(pieces) { item in
-                            DSItemRow(title: item.name, trailing: {
+                            DSItemRow(title: item.name, subtitle: item.category.rawValue.capitalized, trailing: {
                                 DSMoreMenu(accessibilityLabel: "More options for \(item.name)") {
                                     Button { onTryOn(item); dismiss() } label: {
-                                        Label("Try On", tabler: "TablerUserCircle")
+                                        Label { Text("Try On") } icon: { Image("TablerUserCircle") }
+                                    }
+                                    Button(role: .destructive) { removePiece(item) } label: {
+                                        // A plain image: `DSIcon` hides itself from VoiceOver, which hides the whole menu item.
+                                        Label { Text("Delete") } icon: { Image("TablerTrash") }
                                     }
                                 }
                             }) { pieceImage(item) }
@@ -232,21 +237,27 @@ struct PrototypeOutfitDetailView: View {
                             Label(missingCount == 1 ? "A piece is no longer in your closet" : "\(missingCount) pieces are no longer in your closet",
                                   tabler: "TablerAlertTriangle")
                                 .font(DSFont.body)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(DSColor.warning)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-
-                    Button {
-                        onTryOutfit(outfit)
-                        dismiss()
-                    } label: {
-                        Label("Try On Outfit", tabler: "TablerUserCircle").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.ds(.secondary))
                 }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.bottom, DSSpacing.lg)
+            }
+            // Floats just above the tab bar; the inset keeps the last row scrollable past it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button {
+                    onTryOutfit(outfit)
+                    dismiss()
+                } label: {
+                    Label("Try On Outfit", tabler: "TablerUserCircle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.ds(.primary))
+                .dsShadow(.floating)
+                .accessibilityIdentifier("outfit.tryOnOutfit")
+                .padding(.horizontal, DSSpacing.lg)
+                .padding(.bottom, DSSpacing.sm)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -258,6 +269,14 @@ struct PrototypeOutfitDetailView: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Its pieces stay in your closet.")
+        }
+        .alert("Couldn’t remove piece", isPresented: Binding(
+            get: { pieceError != nil },
+            set: { if !$0 { pieceError = nil } }
+        )) {
+            Button("OK", role: .cancel) { pieceError = nil }
+        } message: {
+            Text(pieceError ?? "Please try again.")
         }
         .alert("Couldn’t delete outfit", isPresented: Binding(
             get: { deleteError != nil },
@@ -313,6 +332,17 @@ struct PrototypeOutfitDetailView: View {
             isAddingPiece = false
         } catch {
             addError = error.localizedDescription
+        }
+    }
+
+    /// Takes the piece out of this outfit only; it stays in the closet.
+    private func removePiece(_ item: ClothingItem) {
+        do {
+            try outfits.removePiece(itemId: item.id, fromOutfit: outfit.id)
+        } catch PrototypeOutfitError.emptyOutfit {
+            pieceError = "An outfit needs at least one piece. Delete the outfit from the ••• menu instead."
+        } catch {
+            pieceError = error.localizedDescription
         }
     }
 
@@ -390,7 +420,7 @@ private struct OutfitCanvasView: View {
                         .allowsHitTesting(editable)
                     } else {
                         DSIcon("TablerAlertTriangle", size: 20)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(DSColor.warning)
                             .accessibilityHidden(false)
                             .accessibilityLabel("Missing piece")
                             .position(x: geometry.size.width * placement.centerX,

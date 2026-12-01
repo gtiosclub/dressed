@@ -1,27 +1,24 @@
 import SwiftUI
 
 /// My Closet (Figma 915:526, 973:5888): a chip row, a photo grid and a floating search button.
-/// Outfits is the first chip; Wishlist keeps its list as the third, so it stays on screen.
+/// Outfits is the first chip, then All and one per category.
 struct PrototypeClosetView: View {
     private enum Filter: Hashable {
         case outfits
         case all
         case category(ClothingCategory)
-        case wishlist
 
         var title: String {
             switch self {
             case .outfits: "Outfits"
             case .all: "All"
             case .category(let category): category.rawValue.capitalized
-            case .wishlist: "Wishlist"
             }
         }
     }
 
     @ObservedObject var closet: PrototypeClosetStore
     @ObservedObject var outfits: PrototypeOutfitStore
-    @StateObject private var productLinks: ProductLinkStore
     @Binding var isSearching: Bool
     @Binding var searchText: String
     @State private var filter: Filter
@@ -31,7 +28,7 @@ struct PrototypeClosetView: View {
     private let ownerId: String
 
     private let columns = [GridItem(.flexible(), spacing: DSSpacing.md), GridItem(.flexible(), spacing: DSSpacing.md)]
-    private let filters: [Filter] = [.outfits, .all, .wishlist] + ClothingCategory.allCases.map(Filter.category)
+    private let filters: [Filter] = [.outfits, .all] + ClothingCategory.allCases.map(Filter.category)
 
     init(
         closet: PrototypeClosetStore,
@@ -51,7 +48,6 @@ struct PrototypeClosetView: View {
         self.onTryOn = onTryOn
         self.onTryOutfit = onTryOutfit
         self.ownerId = ownerId
-        _productLinks = StateObject(wrappedValue: ProductLinkStore(ownerId: ownerId))
     }
 
     private var trimmedSearch: String { searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -81,7 +77,6 @@ struct PrototypeClosetView: View {
             Group {
                 switch filter {
                 case .outfits: outfitsContent
-                case .wishlist: wishlistContent
                 default: piecesContent
                 }
             }
@@ -92,7 +87,7 @@ struct PrototypeClosetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(DSColor.background)
         .overlay(alignment: .bottom) {
-            if filter != .wishlist { floatingBar }
+            floatingBar
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(isPresented: $showingOutfitEditor) {
@@ -101,7 +96,6 @@ struct PrototypeClosetView: View {
         .onAppear {
             closet.reload()
             outfits.reload()
-            productLinks.reload()
         }
     }
 
@@ -150,37 +144,6 @@ struct PrototypeClosetView: View {
 
     /// Room for the floating bar so the last row can scroll clear of it.
     private var bottomInset: CGFloat { DSFloatingSearchButton.height + 2 * DSSpacing.lg }
-
-    @ViewBuilder
-    private var wishlistContent: some View {
-        if let error = productLinks.error {
-            DSEmptyState(icon: "TablerAlertTriangle", title: "Couldn’t load Wishlist", message: error)
-        } else if productLinks.links.isEmpty {
-            DSEmptyState(icon: "TablerHeart", title: "No saved links",
-                         message: "Paste a product link in Camera or share one to Dressed.")
-        } else {
-            List {
-                ForEach(productLinks.links) { item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(item.name).font(DSFont.bodyEmphasis)
-                        Text(item.category.rawValue.capitalized)
-                            .foregroundStyle(DSColor.textMuted)
-                        Text(item.productURL.host ?? "Product link")
-                            .font(.footnote)
-                            .foregroundStyle(DSColor.textMuted)
-                        Link("Open product page", destination: item.productURL)
-                    }
-                    .accessibilityElement(children: .contain)
-                }
-                .onDelete { offsets in
-                    for index in offsets {
-                        try? productLinks.delete(id: productLinks.links[index].id)
-                    }
-                }
-            }
-            .listStyle(.plain)
-        }
-    }
 
     @ViewBuilder
     private var piecesContent: some View {

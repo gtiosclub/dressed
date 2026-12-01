@@ -100,7 +100,7 @@ struct MultiPhotoImportReviewView: View {
                             Label("Photos disagree on the category. Choose one below.",
                                   tabler: "TablerAlertTriangle")
                                 .font(.footnote)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(DSColor.warning)
                         }
                         TextField("Piece name", text: $candidate.name)
                         Picker("Category", selection: $candidate.category) {
@@ -175,7 +175,7 @@ struct MultiPhotoImportReviewView: View {
 
                 if let saveError {
                     Section {
-                        Text(saveError).foregroundStyle(.red)
+                        Text(saveError).foregroundStyle(DSColor.destructive)
                     }
                 }
 

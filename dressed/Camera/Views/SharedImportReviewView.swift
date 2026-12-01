@@ -164,15 +164,18 @@ struct SharedImportReviewView: View {
                         .frame(maxWidth: .infinity).frame(height: 44)
                         .accessibilityIdentifier("sharedImport.noMatches")
                 }
+                // With no matches, searching is the only way forward, so it becomes the main action.
+                let noMatches = !isLoadingMatches && found.isEmpty
                 Button { searchCandidateID = candidate.id } label: {
                     HStack(spacing: DSSpacing.xs) {
                         DSIcon("TablerSearch", size: 18)
-                        Text("None of these? Find it yourself.").font(DSFont.bodyEmphasis)
+                        Text(noMatches ? "Find it yourself" : "None of these? Find it yourself.").font(DSFont.bodyEmphasis)
                     }
-                    .foregroundStyle(DSColor.textMuted)
+                    .foregroundStyle(noMatches ? Color.white : DSColor.textMuted)
                     .frame(maxWidth: .infinity)
                     .frame(height: 56)
-                    .background(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous).fill(DSColor.background))
+                    .background(RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
+                        .fill(noMatches ? DSColor.brand : DSColor.background))
                     .dsShadow(.card)
                 }
                 .buttonStyle(.dsPress)
@@ -181,7 +184,7 @@ struct SharedImportReviewView: View {
             .padding(.top, DSSpacing.sm)
             Spacer(minLength: DSSpacing.sm)
             if let errorMessage {
-                Text(errorMessage).font(DSFont.search).foregroundStyle(.red)
+                Text(errorMessage).font(DSFont.search).foregroundStyle(DSColor.destructive)
             }
             pieceFooter(candidate)
                 .padding(.leading, DSSpacing.xs)
@@ -363,18 +366,18 @@ struct SharedImportReviewView: View {
 
     // MARK: - Step 2: summary and import
 
-    // Sizes from 1253:449: a 362 pt collage with 7 pt gaps, 64 pt rows 4 pt apart and
-    // the three actions pinned 14 pt above the bottom edge.
+    // Matches the closet outfit detail (PrototypeOutfitDetailView): same collage gaps, spacing and
+    // category rows, with the three actions from 1253:449 pinned 14 pt above the bottom edge.
     private func summaryStep(_ draft: ImportDraft) -> some View {
         let selected = selectedCandidates
         return VStack(spacing: 0) {
             ScrollView {
-                VStack(spacing: 14) {
+                VStack(spacing: DSSpacing.md) {
                     if isProcessing {
                         ProgressView("Finding possible pieces…")
                             .font(DSFont.body).foregroundStyle(DSColor.textMuted)
                     }
-                    DSOutfitCollage(count: min(4, selected.count), cornerRadius: DSRadius.md, gap: 7) { index in
+                    DSOutfitCollage(count: min(4, selected.count), cornerRadius: DSRadius.md) { index in
                         candidateImage(selected[index]).resizable().scaledToFit()
                     }
                     .accessibilityIdentifier("sharedImport.collage")
@@ -392,7 +395,7 @@ struct SharedImportReviewView: View {
                     } else {
                         VStack(spacing: DSSpacing.xs) {
                             ForEach(selected) { candidate in
-                                DSItemRow(title: candidate.name, trailing: {
+                                DSItemRow(title: candidate.name, subtitle: candidate.category.rawValue.capitalized, trailing: {
                                     DSMoreMenu(accessibilityLabel: "More options for \(candidate.name)") {
                                         Button("Remove", role: .destructive) { remove(candidate) }
                                     }
@@ -401,7 +404,7 @@ struct SharedImportReviewView: View {
                         }
                     }
                     if let errorMessage {
-                        Text(errorMessage).font(DSFont.search).foregroundStyle(.red)
+                        Text(errorMessage).font(DSFont.search).foregroundStyle(DSColor.destructive)
                     }
                 }
             }

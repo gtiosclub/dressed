@@ -24,19 +24,14 @@ struct PublishedOutfitDetailsView: View {
                         )
                     }
                     ForEach(Array(post.outfitSnapshot.items.enumerated()), id: \.offset) { _, item in
-                        VStack(alignment: .leading, spacing: DSSpacing.xs) {
-                            DSItemRow(title: item.name) {
-                                if let image = media.pieceImages[item.mediaPath] {
-                                    Image(uiImage: image).resizable().scaledToFit()
-                                } else if isLoadingItems {
-                                    ProgressView()
-                                } else {
-                                    DSIcon("TablerPhoto", size: 24).foregroundStyle(DSColor.iconMuted)
-                                }
+                        DSItemRow(title: item.name, subtitle: item.category.rawValue.capitalized) {
+                            if let image = media.pieceImages[item.mediaPath] {
+                                Image(uiImage: image).resizable().scaledToFit()
+                            } else if isLoadingItems {
+                                ProgressView()
+                            } else {
+                                DSIcon("TablerPhoto", size: 24).foregroundStyle(DSColor.iconMuted)
                             }
-                            Text(item.category.rawValue.capitalized)
-                                .font(DSFont.search)
-                                .foregroundStyle(DSColor.textMuted)
                         }
                     }
                 }
