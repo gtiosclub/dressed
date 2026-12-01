@@ -11,7 +11,7 @@ The Figma file has no published variables, so token values were read from the fr
 
 | File | Contents |
 | --- | --- |
-| `DSColor` | Brand purple `#9D83EB`, `brandLight` `#A98BFF` (selected outlines), `destructive` `#D93025` (validation/errors), scrim, camera bar, `aurora*` colour clouds (try-on generating animation), text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
+| `DSColor` | Brand purple `#9D83EB` (fills, text, outlines and glows; white on it is 3.05:1, kept by product decision), `destructive` `#D93025` (validation/errors), `warning` `#B45309` (non-blocking notices), `iconSubtle` `#949494` (••• menus), scrim, camera bar, `aurora*` colour clouds (try-on generating animation), text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
 | `DSSpacing` | 2, 4, 8, 12, 20 pt |
 | `DSRadius` | 5, 8, 12 (crop frame), 16, 26 pt |
 | `DSFont` | 16 regular/medium, 14 medium button, 13 medium search, 20 nav title, 11 badge, 10 tab and field label |
@@ -33,6 +33,7 @@ The downward offset is intentional; do not center it. The segment thumb fills it
 | Instead of | Use |
 | --- | --- |
 | `Color(hex: 0x9D83EB)`, purple accents | `DSColor.brand` |
+| `.red` / `.orange` messages | `DSColor.destructive` / `DSColor.warning` |
 | `Color.red`, validation or error text | `DSColor.destructive` |
 | `.secondary`, grey captions and dates | `DSColor.textMuted` |
 | `Color(.secondarySystemBackground)`, grey tile fill | `DSColor.tile` |
@@ -173,7 +174,7 @@ below it compile but were not compared to their frames.
 - The camera frame flips with an SF Symbol (`arrow.trianglehead.2.clockwise.rotate.90`); `DSCameraControls`
   uses Tabler Refresh. The mockup's "store" shop button, search-icon glyph in the share frame and the
   `x`/`plus`/`check`/`dots` marks were matched by name to Tabler, not compared pixel by pixel.
-- The mockup uses `#A98BFF` for selected outlines and `#9D83EB` elsewhere; both are tokens.
+- The mockup uses `#A98BFF` for selected outlines and `#9D83EB` elsewhere. The December 1, 2026 contrast audit folded `#A98BFF` into `brand` (a deeper purple for text contrast was tried and rejected; white on `#9D83EB` stays 3.05:1), darkened `textMuted` from `#808080` to `#6B6B6B`, made the grey fills neutral, raised `DSFont.button` to 16 pt semibold and `navTitle` to semibold, and locked the app to light mode (`UIUserInterfaceStyle`) until dark values exist. These deviate from the frames on purpose.
 - Closet frames show a floating search pill 293 pt wide beside the FAB; the pill takes the remaining width.
 
 - The Data integration preserves the four-tab navigation and direct Avatar Studio entry, adds outfit persistence to that studio, and uses Tabler icons in the incoming import and saved-post views. These prototype layouts have not had an independent Figma comparison.
