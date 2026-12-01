@@ -19,10 +19,14 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     @State private var frontFriendPostID: String?
     @State private var pageTask: Task<Void, Never>?
     @State private var itemsPost: Post?
-    @State private var previewItemsPost: Post?
+    /// A sheet asked for from inside the preview. The preview closes first and the feed shows
+    /// the sheet: a sheet stacked on the clear full-screen preview was torn down and presented
+    /// again in a loop.
+    @State private var pendingPreviewSheet: PreviewSheet?
+    /// The preview to reopen when that sheet closes.
+    @State private var previewToReopen: Post?
     @State private var selectedPost: Post?
     @State private var commentsPost: Post?
-    @State private var previewCommentsPost: Post?
     @State private var lastCommentsPost: Post?
     @State private var commentService: any CommentService
     @State private var commentCounts: [String: Int] = [:]
@@ -286,10 +290,13 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                 showingCreate = false
             }
         }
-        .sheet(item: $itemsPost) { post in
+        .sheet(item: $itemsPost, onDismiss: reopenPreviewIfNeeded) { post in
             PublishedOutfitDetailsView(post: post)
         }
-        .sheet(item: $commentsPost, onDismiss: { refreshDismissedCommentCount() }) { post in
+        .sheet(item: $commentsPost, onDismiss: {
+            refreshDismissedCommentCount()
+            reopenPreviewIfNeeded()
+        }) { post in
             PostCommentsSheet(
                 postId: post.id,
                 service: comments(for: post),
@@ -297,21 +304,10 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                 moderation: moderationEnabled ? moderation : nil
             )
         }
-        .fullScreenCover(item: $selectedPost) { post in
+        .fullScreenCover(item: $selectedPost, onDismiss: showPendingPreviewSheet) { post in
             OutfitPreviewOverlay(onClose: closePreview) {
                 friendCard(post, inPreview: true)
                     .environment(\.postArtworkShowsWholePhoto, true)
-            }
-            .sheet(item: $previewItemsPost) { selected in
-                PublishedOutfitDetailsView(post: selected)
-            }
-            .sheet(item: $previewCommentsPost, onDismiss: { refreshDismissedCommentCount() }) { selected in
-                PostCommentsSheet(
-                    postId: selected.id,
-                    service: comments(for: selected),
-                    userProfiles: userProfiles,
-                    moderation: moderationEnabled ? moderation : nil
-                )
             }
             .modifier(
                 postActionDialogs(
@@ -348,6 +344,35 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { selectedPost = post }
+    }
+
+    private enum PreviewSheet {
+        case items(Post)
+        case comments(Post)
+    }
+
+    private func openFromPreview(_ sheet: PreviewSheet) {
+        pendingPreviewSheet = sheet
+        closePreview()
+    }
+
+    private func showPendingPreviewSheet() {
+        guard let sheet = pendingPreviewSheet else { return }
+        pendingPreviewSheet = nil
+        switch sheet {
+        case .items(let post):
+            previewToReopen = post
+            itemsPost = post
+        case .comments(let post):
+            previewToReopen = post
+            commentsPost = post
+        }
+    }
+
+    private func reopenPreviewIfNeeded() {
+        guard let post = previewToReopen else { return }
+        previewToReopen = nil
+        openPreview(post)
     }
 
     private func closePreview() {
@@ -561,10 +586,10 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             commentID: "infinite.comments.\(post.id)",
             likeID: "ootd.like.\(post.id)",
             errorMessage: sample ? nil : like.errorMessage,
-            onShop: { if inPreview { previewItemsPost = post } else { itemsPost = post } },
+            onShop: { if inPreview { openFromPreview(.items(post)) } else { itemsPost = post } },
             onComment: {
                 lastCommentsPost = post
-                if inPreview { previewCommentsPost = post } else { commentsPost = post }
+                if inPreview { openFromPreview(.comments(post)) } else { commentsPost = post }
             },
             onLike: {
                 if sample {
