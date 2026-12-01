@@ -1,12 +1,11 @@
 import { createHash } from "crypto";
-import FormData from "form-data";
 
-const ALIGNED_OUTFIT_PV = 16;
+export const ALIGNED_OUTFIT_PV = 18;
 const MODEL = "gpt-image-2.5-sunburst";
 
-export function cacheKey(garmentIds, avatarVersion) {
+export function cacheKey(garmentIds, avatarVersion, processingVersion = ALIGNED_OUTFIT_PV) {
   const sorted = [...new Set(garmentIds)].sort();
-  const payload = `${sorted.join(",")}|av:${avatarVersion}|pv:${ALIGNED_OUTFIT_PV}`;
+  const payload = `${sorted.join(",")}|av:${avatarVersion}|pv:${processingVersion}`;
   return createHash("sha256").update(payload).digest("hex");
 }
 
@@ -15,15 +14,18 @@ export function alignedOutfitPrompt(wornPieces, avatarVersion) {
     ? wornPieces.map((p) => `• ${p.slot}: ${p.label} (${p.category})`).join("\n")
     : "No separate garments.";
   return `TASK
-Create one front-facing full-body stylized figure wearing every listed garment at once on the same person.
+Create one realistic front-facing full-body figure wearing every listed garment at once on the same person.
 
 AVATAR (image 1)
-Use the canonical avatar as the identity anchor: preserve face, hair, skin tone, body proportions, standing pose, illustration style, and line weight. Avatar version ${avatarVersion}. Do not replace the person or change the pose.
+Use the canonical avatar as the identity anchor: preserve face, hair, skin tone, body shape, proportions, and pose. Change clothing only — do not alter facial features, hairstyle, skin, or body. Avatar version ${avatarVersion}. Do not replace the person or change the pose.
 The figure must face the camera squarely (front view); no turned hips, no over-the-shoulder, no profile.
 
 WORN GARMENTS
-Additional images are photos of a person wearing each exact piece. Match colors, patterns, logos, construction, fit, and natural drape on this avatar body. Wear all slots together — top, bottom, shoes, and headwear when listed.
+Additional images are cutouts or photos of a person wearing each exact piece (backgrounds may be transparent). Match colors, patterns, logos, construction, fit, and natural drape on this avatar body. Wear all slots together — top, bottom, shoes, and headwear when listed.
 ${garmentLine}
+
+CONTINUITY (when avatar already shows an outfit)
+Do not change anything about garment pieces that stay the same as on the canonical avatar — same colors, folds, wrinkles, hem lines, and fit. Only update the slot(s) you are replacing from the reference images; leave every unchanged slot visually identical to image 1, including fine wrinkles and fabric detail.
 
 OUTPUT
 One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, transparent background, single neutral standing pose facing front. No text, no garment-only layers, no letterboxing or empty bands.
@@ -33,13 +35,30 @@ Return flat overlays, cropped regions, missing face, or cleared white rectangles
 Do not draw props from the source photos (phones, bags, cups, accessories not listed as worn garments, pets, etc.). Empty hands unless a listed garment requires otherwise.`;
 }
 
+function imageFilePart(buf, index) {
+  const isPng = buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+  const isJpeg = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xd8;
+  const mime = isPng ? "image/png" : isJpeg ? "image/jpeg" : "application/octet-stream";
+  const ext = isPng ? "png" : isJpeg ? "jpg" : "bin";
+  return {
+    blob: new Blob([buf], { type: mime }),
+    filename: `image-${index}.${ext}`,
+  };
+}
+
+function safetyIdentifier(uid) {
+  return createHash("sha256").update(`dressed:${uid}`).digest("hex");
+}
+
 /**
  * @param {string} apiKey
  * @param {string} prompt
- * @param {Buffer[]} images PNG buffers
+ * @param {Buffer[]} images avatar + garment reference buffers (PNG or JPEG)
+ * @param {string} ownerId Firebase uid (safety_identifier)
  * @returns {Promise<Buffer>}
  */
-export async function generateAlignedOutfit(apiKey, prompt, images) {
+export async function generateAlignedOutfit(apiKey, prompt, images, ownerId) {
+  if (!images.length) throw new Error("OpenAI images/edits requires at least one image");
   const form = new FormData();
   form.append("model", MODEL);
   form.append("prompt", prompt);
@@ -48,18 +67,18 @@ export async function generateAlignedOutfit(apiKey, prompt, images) {
   form.append("output_format", "png");
   form.append("quality", "high");
   form.append("n", "1");
-  images.forEach((buf, index) => {
-    form.append("image[]", buf, {
-      filename: `image-${index}.png`,
-      contentType: "image/png",
-    });
-  });
+  if (ownerId) {
+    form.append("safety_identifier", safetyIdentifier(ownerId));
+  }
+  for (let index = 0; index < images.length; index += 1) {
+    const { blob, filename } = imageFilePart(images[index], index);
+    form.append("image[]", blob, filename);
+  }
 
   const response = await fetch("https://api.openai.com/v1/images/edits", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
-      ...form.getHeaders(),
     },
     body: form,
   });

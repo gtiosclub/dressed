@@ -10,6 +10,12 @@ enum TryOnCloudSync {
     private static let canonicalStoragePath = "tryOn/canonical.png"
     private static let avatarJSONStoragePath = "tryOn/avatar.json"
 
+    /// Blaze server prefetch reads `users/{uid}/tryOn/canonical.png` from Storage (scheme env `FIREBASE_BLAZE_PREFETCH=1`).
+    private static var useFirebaseStorageAvatar: Bool {
+        if ProcessInfo.processInfo.environment["FIREBASE_BLAZE_PREFETCH"] == "1" { return true }
+        return !ImgBBAPIKey.isConfigured
+    }
+
     static func hasCloudAvatar(ownerId: String) async -> Bool {
         guard Auth.auth().currentUser?.uid == ownerId else { return false }
         do {
@@ -71,6 +77,24 @@ enum TryOnCloudSync {
         }
     }
 
+    /// Avatar version for outfit cache keys (local library, restore from cloud, or Firestore profile).
+    static func resolveAvatarVersionForCache(ownerId: String) async -> Int? {
+        guard Auth.auth().currentUser?.uid == ownerId else { return nil }
+        await restoreLocalAvatarIfNeeded(ownerId: ownerId)
+        let library = TryOnLibrary(ownerId: ownerId)
+        let snapshot = await library.snapshot()
+        if let version = snapshot.avatar?.version { return version }
+        do {
+            let doc = try await Firestore.firestore()
+                .collection("users").document(ownerId)
+                .collection("tryOn").document(profileDoc)
+                .getDocument(source: .server)
+            return doc.data()?["avatarVersion"] as? Int
+        } catch {
+            return nil
+        }
+    }
+
     /// Uploads the current on-disk avatar after onboarding or avatar refresh.
     static func syncCurrentLocalAvatar(ownerId: String) async {
         guard Auth.auth().currentUser?.uid == ownerId else { return }
@@ -102,7 +126,7 @@ enum TryOnCloudSync {
         let jsonStoragePath = "users/\(ownerId)/\(avatarJSONStoragePath)"
         do {
             let db = Firestore.firestore()
-            if ImgBBAPIKey.isConfigured {
+            if ImgBBAPIKey.isConfigured, !useFirebaseStorageAvatar {
                 let publicURL = try await ImgBBClient.uploadPNG(png)
                 let jsonText = String(data: json, encoding: .utf8) ?? ""
                 try await db.collection("users").document(ownerId).collection("tryOn").document(profileDoc).setData([

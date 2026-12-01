@@ -85,6 +85,15 @@ actor AlignedOutfitPrefetchService {
       return nil
     }
 
+    if OutfitCompositeFunctions.isOwnerSignedIn(ownerId),
+       let remoteMissing = await missingAfterCloudCacheCheck(
+         avatarVersion: avatar.version,
+         sortedIds: sortedIds
+       ),
+       remoteMissing.isEmpty {
+      return
+    }
+
     var garments = snapshot.garments
     for id in sortedIds {
       if let existing = garments.first(where: { $0.id == id }),
@@ -213,5 +222,15 @@ actor AlignedOutfitPrefetchService {
       #endif
       return error.localizedDescription
     }
+  }
+
+  /// Hydrates from L2 when possible; returns remaining combos (nil when not signed in).
+  private func missingAfterCloudCacheCheck(avatarVersion: Int, sortedIds: [String]) async -> [[String]]? {
+    guard OutfitCompositeFunctions.isOwnerSignedIn(ownerId) else { return nil }
+    return await AlignedOutfitCloudCache.filterCombosNeedingServerRender(
+      ownerId: ownerId,
+      avatarVersion: avatarVersion,
+      combos: [sortedIds]
+    )
   }
 }

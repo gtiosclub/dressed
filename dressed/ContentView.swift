@@ -392,6 +392,11 @@ private struct AppTabs: View {
             await follows.loadFollowing()
             await moderation.loadBlockedUsers()
         }
+        .task(id: userId) {
+            AlignedOutfitCloudCache.resetSessionHydrateGate(ownerId: userId)
+            await ClosetCloudSync.restoreClosetFromCloudIfNeeded(closet: closet, ownerId: userId)
+            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2(ownerId: userId, reason: "sign-in")
+        }
         .onChange(of: selectedTab) { old, new in
             if new == 2 && old != 2 { tabBeforeCamera = old }
         }

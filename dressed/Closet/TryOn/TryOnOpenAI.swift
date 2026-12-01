@@ -38,22 +38,24 @@ enum TryOnImageError: LocalizedError {
     }
 }
 
-/// Caps paid image requests per app launch so backfill or retries cannot drain the team's credits.
-/// Debug builds can change the cap with `OPENAI_MAX_REQUESTS` in the Run scheme's environment.
+/// Optional cap on device-side OpenAI image calls. Blaze server renders are not counted here.
+/// Set `OPENAI_MAX_REQUESTS` in the scheme to a positive integer to enforce a launch cap; `0` or unset = unlimited.
 actor TryOnRequestBudget {
     static let shared = TryOnRequestBudget()
     static let limitMessage = "Request limit reached for this launch. Relaunch the app to continue."
 
     private var used = 0
     private let limit: Int = {
-        #if DEBUG
-        Int(ProcessInfo.processInfo.environment["OPENAI_MAX_REQUESTS"] ?? "") ?? 40
-        #else
-        40
-        #endif
+        let raw = ProcessInfo.processInfo.environment["OPENAI_MAX_REQUESTS"] ?? ""
+        if let parsed = Int(raw), parsed > 0 { return parsed }
+        return Int.max
     }()
 
     func spend() -> Bool {
+        if limit == Int.max {
+            used += 1
+            return true
+        }
         guard used < limit else { return false }
         used += 1
         #if DEBUG

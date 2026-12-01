@@ -22,9 +22,10 @@ actor TryOnPipeline {
         guard let source = TryOnBitmap.aspectFit(photo, canvas: .canonical) else {
             throw TryOnImageError.emptyImage
         }
+        let isolated = TryOnVision.isolatedSubject(source) ?? source
         try Task.checkCancellation()
         progress("Generating the stylized avatar")
-        let generated = try await generatedImage(key: key, prompt: TryOnPrompts.avatar(), images: [try png(source)], quality: "high")
+        let generated = try await generatedImage(key: key, prompt: TryOnPrompts.avatar(), images: [try png(isolated)], quality: "high")
         progress("Reading the fitting map")
         let keyed = TryOnBitmap.keyedIfNeeded(generated).image
         let analysis = TryOnVision.analyze(keyed)
@@ -518,16 +519,16 @@ actor TryOnPipeline {
         }
         guard !worn.isEmpty else { throw TryOnImageError.emptyImage }
         progress("Rendering aligned outfit on avatar")
-        var payloads = [try png(avatarImage)]
+        var payloads = [try referencePayloadPNG(avatarImage, stripBackground: false)]
         for piece in worn where payloads.count < 4 {
             if let original = await image(at: piece.garment.originalImagePath) {
-                payloads.append(try png(original))
+                payloads.append(try referencePayloadPNG(original, stripBackground: true))
             } else if let bodyPartPath = piece.garment.bodyPartImagePath,
                       let bodyPart = await image(at: bodyPartPath) {
-                payloads.append(try png(bodyPart))
+                payloads.append(try referencePayloadPNG(bodyPart, stripBackground: true))
             } else if let fittedPath = piece.garment.fittedReferencePath,
                       let fitted = await image(at: fittedPath) {
-                payloads.append(try png(fitted))
+                payloads.append(try referencePayloadPNG(fitted, stripBackground: true))
             }
         }
         let promptPieces = worn.map { (slot: $0.slot, category: $0.category, label: $0.label) }
@@ -618,6 +619,16 @@ actor TryOnPipeline {
         guard let data = TryOnBitmap.pngData(from: image) else { throw TryOnImageError.emptyImage }
         return data
     }
+
+  private func referencePayloadPNG(_ image: CGImage, stripBackground: Bool) throws -> Data {
+    let prepared: CGImage
+    if stripBackground {
+      prepared = TryOnVision.isolatedSubject(image) ?? image
+    } else {
+      prepared = image
+    }
+    return try png(prepared)
+  }
 
     private func maskedAvatar(_ image: CGImage, silhouette: CGImage?) -> CGImage? {
         guard let silhouette, let mask = TryOnBitmap.rgba(from: silhouette), let source = TryOnBitmap.rgba(from: image) else {
