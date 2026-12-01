@@ -13,6 +13,8 @@ struct SharedImportReviewView: View {
     let matcher: any ProductMatching
     let onDiscard: () -> Void
     let onSaved: () -> Void
+    /// Called after `onSaved` when the pieces were imported as an outfit.
+    let onSavedOutfit: (() -> Void)?
 
     @StateObject private var outfits: PrototypeOutfitStore
     @State private var draft: ImportDraft?
@@ -33,7 +35,8 @@ struct SharedImportReviewView: View {
          recognizer: any GarmentRecognitionService = OnDeviceImportRecognitionService(),
          matcher: (any ProductMatching)? = nil,
          onDiscard: @escaping () -> Void,
-         onSaved: @escaping () -> Void) {
+         onSaved: @escaping () -> Void,
+         onSavedOutfit: (() -> Void)? = nil) {
         self.image = image
         self.ownerId = ownerId
         self.closet = closet
@@ -41,6 +44,7 @@ struct SharedImportReviewView: View {
         self.matcher = matcher ?? CatalogVisualMatcher.shared
         self.onDiscard = onDiscard
         self.onSaved = onSaved
+        self.onSavedOutfit = onSavedOutfit
         _outfits = StateObject(wrappedValue: PrototypeOutfitStore(ownerId: ownerId))
     }
 
@@ -565,6 +569,7 @@ struct SharedImportReviewView: View {
                                         outfitName: current.outfitName ?? "Shared outfit", mode: mode)
             guard mutateDraft({ $0.status = .saved }) else { return }
             onSaved()
+            if mode == .outfit { onSavedOutfit?() }
         } catch { errorMessage = error.localizedDescription }
     }
 }

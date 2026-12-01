@@ -11,7 +11,7 @@ The Figma file has no published variables, so token values were read from the fr
 
 | File | Contents |
 | --- | --- |
-| `DSColor` | Brand purple `#9D83EB`, `brandLight` `#A98BFF` (selected outlines), `destructive` `#D93025` (validation/errors), scrim, camera bar, text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
+| `DSColor` | Brand purple `#9D83EB`, `brandLight` `#A98BFF` (selected outlines), `destructive` `#D93025` (validation/errors), scrim, camera bar, `aurora*` colour clouds (try-on generating animation), text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
 | `DSSpacing` | 2, 4, 8, 12, 20 pt |
 | `DSRadius` | 5, 8, 12 (crop frame), 16, 26 pt |
 | `DSFont` | 16 regular/medium, 14 medium button, 13 medium search, 20 nav title, 11 badge, 10 tab and field label |
@@ -58,10 +58,10 @@ shows every component on one screen: preview it, or launch a Debug build with
 | `DSChip` | Closet category pills; with `icon: "TablerX"`, removable filter chips (Discovery styles); `style: .flat` is the black/grey filter row on Create Outfit |
 | `DSSegmentedControl` | For You / Friends switch; the thumb stretches, springs and squashes inside the track, with a selection haptic. Optional `menuOption` + `menu`: tapping that segment while it is selected opens a dropdown (no chevron); bumping `nudgeTrigger` plays a two-tug downward hint (off with Reduce Motion) |
 | `DSCircleButton` | Profile initial, new-post plus |
-| `DSTile` | Closet item and For You photo grid tiles; `isHighlighted` is the purple outline on the newest piece, `isChecked` adds the Create Outfit select circle |
+| `DSTile` | Closet item and For You photo grid tiles; `isHighlighted` is the purple outline on the newest piece, `isChecked` adds the Create Outfit select circle, `isPicked` is the worn piece in the avatar try-on picker (purple outline and check) |
 | `DSBadge` | "New" on closet tiles, "3 of 3" counter on the share photo |
-| `DSSelectionMark` | 24 pt select circle (ring or black check) |
-| `DSOutfitCollage` | 2 x 2 outfit preview: closet Outfits grid, outfit detail, import review |
+| `DSSelectionMark` | 24 pt select circle (ring or black check; `tint` recolours it for the try-on picker) |
+| `DSOutfitCollage` | 2 x 2 outfit preview: closet Outfits grid, outfit detail (empty cells add a piece), import review |
 | `DSItemRow` | Piece row with bordered thumbnail and "more" dots: outfit detail, import |
 | `DSFloatingActionButton` | Purple 56 pt new-outfit button beside the floating search pill |
 | `DSBackHeader` | Chevron and 20 pt title for pushed screens (Outfit Name, Select Items) |
@@ -87,7 +87,7 @@ Components are presentational: callers own state, data and actions.
 | Screen | Figma | Notes |
 | --- | --- | --- |
 | Discovery For You grid (`InfiniteDiscoveryFeed`) | `1380:337` | Photos only: outfit photos plus retailer product photos (no titles or prices; the product page opens on tap), floating "Search Styles & People" above the tab bar on both For You and Friends. The For You segment doubles as an All / Posts / Products dropdown. Friends cards expose comments, likes and outfit details; saving posts is not part of the design. |
-| My Closet (`PrototypeClosetView`), outfit detail and Create Outfit (`PrototypeOutfitViews`) | `915:526`, `973:5888`, `1280:421`, `1273:173` | Chip row (Outfits, All, Wishlist, then one per category), `DSTile` piece grid with a "New" badge on the newest piece (added in the last 24 h), `DSOutfitCollage` outfit tiles, floating `Search Your Closet` plus a purple new-outfit button on the Outfits chip, search via `DSSearchSheet`. Outfit detail uses `DSBackHeader` with a trailing `DSMoreMenu` (Delete Outfit, with confirmation; pieces stay in the closet), `DSOutfitCollage` and `DSItemRow` with a `DSMoreMenu` (Try On). Create Outfit: `DSLabeledField`, flat `DSChip`s, `DSTile(isChecked:)`, a Create Outfit button. Tapping a piece still opens `PrototypeItemDetailView` (not restyled). |
+| My Closet (`PrototypeClosetView`), outfit detail and Create Outfit (`PrototypeOutfitViews`) | `915:526`, `973:5888`, `1280:421`, `1273:173` | Chip row (Outfits, All, Wishlist, then one per category), `DSTile` piece grid with a "New" badge on the newest piece (added in the last 24 h), `DSOutfitCollage` outfit tiles, floating `Search Your Closet` plus a purple new-outfit button on the Outfits chip, search via `DSSearchSheet`. Outfit detail uses `DSBackHeader` with a trailing `DSMoreMenu` (Delete Outfit, with confirmation; pieces stay in the closet), `DSOutfitCollage` (all four cells; empty ones show a plus that opens an Add a Piece sheet, one piece per category; a deviation from `1280:421`) and `DSItemRow` with a `DSMoreMenu` (Try On). Create Outfit: `DSLabeledField`, flat `DSChip`s, `DSTile(isChecked:)`, a Create Outfit button. Tapping a piece still opens `PrototypeItemDetailView` (not restyled). |
 | Camera (`CameraCaptureView`, `PrototypeImportView`) | `1012:388` | Full-screen live camera with `DSCameraControls`. Close returns to the previous tab; Upload offers photos (one item or full outfit) or a product link, and goes straight to the existing review sheets. Flip switches front and back cameras. |
 | Discovery (`DiscoveryHeader`, `DiscoveryIdeasView`) | `915:933` | For You / Friends header, photo tiles, floating "Search Styles & People". The one top switch controls `InfiniteDiscoveryFeed`: ranked outfit grid / chronological outfit cards. Its body is not fully migrated yet. |
 

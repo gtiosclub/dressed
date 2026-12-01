@@ -304,13 +304,18 @@ final class DiscoverySearchUITests: XCTestCase {
         XCTAssertTrue(post.waitForExistence(timeout: 15))
         post.tap()
 
-        XCTAssertTrue(app.navigationBars["Outfit Preview"].waitForExistence(timeout: 5))
+        let close = app.buttons["discovery.preview.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
         let shop = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'infinite.items.'")).firstMatch
         XCTAssertTrue(shop.waitForExistence(timeout: 5))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Outfit Preview"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+
+        // Tapping outside the card closes the preview.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5))
     }
 
     func testForYouDropdownFiltersPostsAndProducts() {

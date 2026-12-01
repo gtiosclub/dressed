@@ -132,6 +132,24 @@ final class AlignedOutfitPrefetchCoordinator {
     }
   }
 
+  /// Renders a combo the user is waiting on, ahead of any queued background work. The render finishes
+  /// and is cached even if the caller stops waiting. Returns nil on success, otherwise a message.
+  func generate(
+    garmentIds: [String],
+    closet: [ClothingItem],
+    resolvePhoto: ((String) -> UIImage?)?
+  ) async -> String? {
+    let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else {
+      return "Outfit generation isn’t set up on this build."
+    }
+    let photo = makePhotoResolver(closet: closet, primaryItem: nil, primaryImage: nil, resolvePhoto: resolvePhoto)
+    let service = service
+    return await Task {
+      await service.prefetch(garmentIds: garmentIds, closet: closet, photo: photo, apiKey: apiKey)
+    }.value
+  }
+
   func prefetchVisibleWornIfNeeded(
     closet: [ClothingItem],
     resolvePhoto: ((String) -> UIImage?)?

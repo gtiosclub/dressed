@@ -1570,6 +1570,8 @@ struct TryOnFittedFigure: View {
                 .allowsHitTesting(allowsPlacementGestures)
                 .modifier(PlacementGestures(enabled: allowsPlacementGestures, model: model, size: geo.size))
         }
+        // The renderer fills its view with the canvas, so the view has the canvas's shape.
+        .aspectRatio(TryOnCanvas.canonical.aspectRatio, contentMode: .fit)
     }
 }
 
@@ -1651,6 +1653,7 @@ struct TryOnEditorView: View {
                 .gesture(drag(in: geo.size))
                 .simultaneousGesture(pinch)
         }
+        .aspectRatio(TryOnCanvas.canonical.aspectRatio, contentMode: .fit)
         .frame(height: 360)
     }
 

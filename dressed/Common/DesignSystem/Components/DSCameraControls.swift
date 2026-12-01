@@ -46,7 +46,7 @@ struct DSCameraControls: View {
     private func sideButton(_ icon: String, fill: Color, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             DSIcon(icon, size: 24)
-                .foregroundStyle(icon == "TablerRefresh" ? DSColor.textMuted : DSColor.textPrimary)
+                .foregroundStyle(DSColor.textMuted)
                 .rotationEffect(.degrees(icon == "TablerRefresh" && !reduceMotion ? Double(flips) * 180 : 0))
                 .animation(.spring(response: 0.45, dampingFraction: 0.7), value: flips)
                 .frame(width: 50, height: 50)

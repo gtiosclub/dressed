@@ -103,6 +103,35 @@ final class PrototypeOutfitStore: ObservableObject {
         return outfit
     }
 
+    /// Adds one closet piece to a saved outfit. Existing placements are kept, including
+    /// ones whose piece has since left the closet.
+    func addPiece(_ item: ClothingItem, toOutfit id: String, availableItems: [ClothingItem]) throws {
+        reload()
+        guard error == nil, let index = outfits.firstIndex(where: { $0.id == id }) else {
+            throw PrototypeOutfitError.unavailableStorage
+        }
+        guard item.ownerId == ownerId, availableItems.contains(where: { $0.id == item.id }) else {
+            throw PrototypeOutfitError.missingPiece
+        }
+        var updated = outfits
+        let used = updated[index].itemIds
+        guard !availableItems.contains(where: { used.contains($0.id) && $0.category == item.category }) else {
+            throw PrototypeOutfitError.duplicateCategory
+        }
+        let count = updated[index].placements.count
+        updated[index].placements.append(OutfitPlacement(
+            itemId: item.id,
+            centerX: 0.3 + Double(count % 3) * 0.2,
+            centerY: 0.3 + Double(count / 3) * 0.2,
+            width: 0.38,
+            rotationDegrees: 0,
+            layer: (updated[index].placements.map(\.layer).max() ?? -1) + 1
+        ))
+        updated[index].updatedAt = Date()
+        try JSONEncoder().encode(updated).write(to: file, options: .atomic)
+        outfits = updated
+    }
+
     /// Saved outfits made of exactly these closet items, whatever their names or order.
     func outfits(matching itemIds: Set<String>) -> [Outfit] {
         guard !itemIds.isEmpty else { return [] }

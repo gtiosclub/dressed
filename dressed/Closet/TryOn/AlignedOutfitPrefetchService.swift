@@ -37,34 +37,40 @@ actor AlignedOutfitPrefetchService {
       for _ in 0..<min(limit, unique.count) {
         guard let ids = iterator.next() else { break }
         group.addTask {
-          await self.prefetch(garmentIds: ids, closet: closet, photo: photo, apiKey: apiKey)
+          _ = await self.prefetch(garmentIds: ids, closet: closet, photo: photo, apiKey: apiKey)
         }
       }
       for await _ in group {
         guard let ids = iterator.next() else { continue }
         group.addTask {
-          await self.prefetch(garmentIds: ids, closet: closet, photo: photo, apiKey: apiKey)
+          _ = await self.prefetch(garmentIds: ids, closet: closet, photo: photo, apiKey: apiKey)
         }
       }
     }
   }
 
   /// Writes cache when missing; skips combos that already have a valid local PNG.
+  /// Returns nil once the combo is cached, otherwise a message the user can read.
+  @discardableResult
   func prefetch(
     garmentIds: [String],
     closet: [ClothingItem],
     photo: (String) -> UIImage?,
     apiKey: String
-  ) async {
+  ) async -> String? {
     let snapshot = await library.snapshot()
-    guard let avatar = snapshot.avatar else { return }
+    guard let avatar = snapshot.avatar else { return "Create your avatar before trying on outfits." }
     let sortedIds = Array(Set(garmentIds)).sorted()
     let cacheKey = OutfitCompositeRecord.cacheKey(
       garmentIds: sortedIds,
       avatarVersion: avatar.version
     )
-    guard !cacheKey.isEmpty else { return }
-    guard inFlight.insert(cacheKey).inserted else { return }
+    guard !cacheKey.isEmpty else { return "Pick at least one piece to try on." }
+    // Another caller is already rendering this combo: wait for it, then read the cache.
+    while inFlight.contains(cacheKey) {
+      try? await Task.sleep(for: .milliseconds(300))
+    }
+    inFlight.insert(cacheKey)
     defer { inFlight.remove(cacheKey) }
 
     if await library.findAlignedOutfitCacheRelative(
@@ -76,7 +82,7 @@ actor AlignedOutfitPrefetchService {
         NSLog("[TryOn] prefetch hit L1 cacheKey=%@", cacheKey)
       }
       #endif
-      return
+      return nil
     }
 
     if OutfitCompositeFunctions.isOwnerSignedIn(ownerId),
@@ -150,7 +156,7 @@ actor AlignedOutfitPrefetchService {
         )
       }
       #endif
-      return
+      return "Couldn’t prepare one of these pieces. Check its photo and try again."
     }
 
     var outfit = snapshot.draft ?? TryOnOutfit(
@@ -207,12 +213,14 @@ actor AlignedOutfitPrefetchService {
         NSLog("[TryOn] prefetch outfit cached cacheKey=%@ path=%@", cacheKey, relative)
       }
       #endif
+      return nil
     } catch {
       #if DEBUG
       await MainActor.run {
         NSLog("[TryOn] prefetch outfit failed cacheKey=%@ %@", cacheKey, error.localizedDescription)
       }
       #endif
+      return error.localizedDescription
     }
   }
 

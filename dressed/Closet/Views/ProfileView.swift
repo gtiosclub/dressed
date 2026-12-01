@@ -218,6 +218,7 @@ struct ProfileView: View {
             items: items,
             image: image,
             uiImage: uiImage,
+            outfits: outfits,
             isTabRoot: true
         )
         .alert(
