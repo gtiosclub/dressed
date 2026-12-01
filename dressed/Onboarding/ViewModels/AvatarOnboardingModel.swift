@@ -207,7 +207,17 @@ final class AvatarOnboardingModel: ObservableObject {
                 }
                 return "Avatar creation isn't turned on in this build yet. Skip for now and create it later from the Avatar tab."
             case .rejectedKey:
-                return "Avatar creation is unavailable right now. Please try again later."
+                if PrefetchDefaultOutfitsFunctions.isEnabled {
+                    return """
+                    OpenAI rejected the key on this device. Outfit renders can use Blaze without it; avatar photos \
+                    always call OpenAI from the app. Launch from Xcode with a valid OPENAI_API_KEY in the Run scheme, \
+                    or update the scheme if the key was rotated.
+                    """
+                }
+                return """
+                OpenAI rejected the API key in this build. Launch from Xcode with OPENAI_API_KEY in the Run scheme, \
+                or update the scheme if the key was rotated.
+                """
             case .provider(let detail):
                 if detail == TryOnRequestBudget.limitMessage { return detail }
                 let lowered = detail.lowercased()

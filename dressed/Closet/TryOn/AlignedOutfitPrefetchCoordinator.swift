@@ -251,7 +251,7 @@ final class AlignedOutfitPrefetchCoordinator {
       ) != nil {
         return
       }
-      if stats.rendered > 0 { return }
+      if stats.rendered > 0, !Self.serverOpenAIAuthFailed(stats) { return }
       await fallbackDevicePrefetch(
         sorted: sorted,
         closet: closet,
@@ -276,14 +276,27 @@ final class AlignedOutfitPrefetchCoordinator {
     )
   }
 
+  private static func serverOpenAIAuthFailed(_ stats: PrefetchDefaultOutfitsFunctions.PrefetchStats) -> Bool {
+    stats.errorMessages.contains { message in
+      let lower = message.lowercased()
+      return lower.contains("401")
+        || lower.contains("token_invalidated")
+        || lower.contains("invalid api key")
+        || lower.contains("incorrect api key")
+    }
+  }
+
   private func fallbackDevicePrefetch(
     sorted: [String],
     closet: [ClothingItem],
     resolvePhoto: ((String) -> UIImage?)?,
     stats: PrefetchDefaultOutfitsFunctions.PrefetchStats
   ) async {
-    let billingBlocked = stats.errorMessages.contains { $0.localizedCaseInsensitiveContains("credit") }
-    if billingBlocked { return }
+    let billingBlocked = stats.errorMessages.contains {
+      let lower = $0.lowercased()
+      return lower.contains("credit") || lower.contains("billing")
+    }
+    if billingBlocked, !Self.serverOpenAIAuthFailed(stats) { return }
     let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
     guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return }
     await service.prefetch(

@@ -210,15 +210,19 @@ enum TryOnPrompts {
         The figure must face the camera squarely (front view); no turned hips, no over-the-shoulder, no profile.
 
         WORN GARMENTS
-        Additional images are cutouts or photos of a person wearing each exact piece (backgrounds may be transparent). \
-        Match colors, patterns, logos, construction, fit, and natural drape on this avatar body. \
+        Additional images are cutouts or photos of a person wearing each exact piece (backgrounds may be transparent), \
+        one reference image per listed slot in list order after image 1. Each garment must match its own reference \
+        image — same color, pattern, cut, logos, construction, fit, and natural drape on this avatar body. \
+        Do not redesign, recolor, restyle, or swap a garment. Changing one slot (e.g. shoes) must not alter any other \
+        piece; keep every unchanged garment identical to its reference. \
         Wear all slots together — top, bottom, shoes, and headwear when listed.
         \(garmentLine)
 
         CONTINUITY (when avatar already shows an outfit)
         Do not change anything about garment pieces that stay the same as on the canonical avatar — same colors, folds, \
         wrinkles, hem lines, and fit. Only update the slot(s) you are replacing from the reference images; leave every \
-        unchanged slot visually identical to image 1, including fine wrinkles and fabric detail.
+        unchanged slot visually identical to its own reference image (and to image 1 where it already matches), \
+        including fine wrinkles and fabric detail.
 
         OUTPUT
         One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, \
