@@ -256,17 +256,23 @@ struct PrototypeOutfitDetailView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-
-                    Button {
-                        onTryOutfit(outfit)
-                        dismiss()
-                    } label: {
-                        Label("Try On Outfit", tabler: "TablerUserCircle").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.ds(.secondary))
                 }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.bottom, DSSpacing.lg)
+            }
+            // Floats just above the tab bar; the inset keeps the last row scrollable past it.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Button {
+                    onTryOutfit(outfit)
+                    dismiss()
+                } label: {
+                    Label("Try On Outfit", tabler: "TablerUserCircle").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.ds(.primary))
+                .dsShadow(.floating)
+                .accessibilityIdentifier("outfit.tryOnOutfit")
+                .padding(.horizontal, DSSpacing.lg)
+                .padding(.bottom, DSSpacing.sm)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
