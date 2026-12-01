@@ -414,4 +414,42 @@ final class SocialFullFeaturesTests: XCTestCase {
         XCTAssertEqual(viewModel.comments.map(\.id), ["c2"])
         XCTAssertEqual(viewModel.errorMessage, StubError.failed.localizedDescription)
     }
+
+    func testCommentsViewModelEditedDraftAfterFailureSubmitsNewTextWithNewId() async {
+        final class RecordingCommentService: CommentService {
+            var currentUserId: String? = "owner_1"
+            let isDemo = false
+            var shouldFail = true
+            var submitted: [(id: String, text: String)] = []
+
+            func fetch(postId: String) async throws -> [PostComment] { [] }
+            func submit(postId: String, id: String, text: String) async throws {
+                submitted.append((id, text))
+                if shouldFail { throw StubError.failed }
+            }
+            func delete(postId: String, commentId: String) async throws {}
+        }
+
+        let service = RecordingCommentService()
+        let viewModel = CommentsViewModel(postId: "post_1", service: service)
+        await viewModel.load()
+
+        viewModel.draft = "Original typo"
+        await viewModel.send()
+        XCTAssertEqual(service.submitted.count, 1)
+        let firstId = service.submitted[0].id
+
+        // Retrying the unchanged draft reuses the same idempotent ID.
+        await viewModel.send()
+        XCTAssertEqual(service.submitted.count, 2)
+        XCTAssertEqual(service.submitted[1].id, firstId)
+
+        // Editing the draft after failure must submit the new text with a fresh ID.
+        service.shouldFail = false
+        viewModel.draft = "Fixed comment"
+        await viewModel.send()
+        XCTAssertEqual(service.submitted.count, 3)
+        XCTAssertNotEqual(service.submitted[2].id, firstId)
+        XCTAssertEqual(service.submitted[2].text, "Fixed comment")
+    }
 }

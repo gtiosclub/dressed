@@ -1,4 +1,3 @@
-import Combine
 import Foundation
 
 enum DiscoveryPostSource {
@@ -15,46 +14,6 @@ enum DiscoveryPostSource {
     static var current: any PostFunctions {
         if isDemo { return DemoPostFunctions() }
         return FirebasePostFunctions()
-    }
-}
-
-@MainActor
-final class DiscoveryFeedViewModel: ObservableObject {
-    enum State {
-        case idle
-        case loading
-        case loaded([Post])
-        case failed(String)
-    }
-
-    @Published private(set) var state: State = .idle
-    private let service: any PostFunctions
-    private var task: Task<Void, Never>?
-
-    init(service: any PostFunctions) {
-        self.service = service
-    }
-
-    func load() {
-        task?.cancel()
-        state = .loading
-        task = Task {
-            do {
-                let posts = try await service.fetchRecentPosts()
-                guard !Task.isCancelled else { return }
-                state = .loaded(posts)
-            } catch is CancellationError {
-                return
-            } catch {
-                guard !Task.isCancelled else { return }
-                state = .failed(error.localizedDescription)
-            }
-        }
-    }
-
-    func cancel() {
-        task?.cancel()
-        task = nil
     }
 }
 

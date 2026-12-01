@@ -35,14 +35,3 @@ struct OutfitCompositeRecord: Codable, Identifiable, Equatable {
         "outfits/\(cacheKey).png"
     }
 }
-
-/// Denormalized set of outfit composite cache keys for quick “what is cached” inspection.
-struct OutfitCacheIndexRecord: Codable, Equatable {
-    static let documentId = "index"
-
-    var id: String
-    var schemaVersion: Int
-    var ownerId: String
-    var cachedKeys: [String]
-    var updatedAt: Date
-}

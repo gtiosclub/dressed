@@ -50,23 +50,10 @@ enum OutfitCompositeFunctions {
             // Local cache remains authoritative; the sign-in backup retries anything missing.
             return false
         }
-        do {
-            let indexRef = db.collection("users").document(record.ownerId)
-                .collection("outfitCacheIndex").document(OutfitCacheIndexRecord.documentId)
-            try await indexRef.setData([
-                "id": OutfitCacheIndexRecord.documentId,
-                "schemaVersion": 1,
-                "ownerId": record.ownerId,
-                "cachedKeys": FieldValue.arrayUnion([record.cacheKey]),
-                "updatedAt": FieldValue.serverTimestamp()
-            ], merge: true)
-        } catch {
-            // The index is capped by the rules; restores list the collection itself.
-        }
         return true
     }
 
-    /// Deletes every outfit render this owner has in Firebase: Storage PNGs, their records and the key index.
+    /// Deletes every outfit render this owner has in Firebase: Storage PNGs and their records.
     /// PNGs left without a record are removed too when Storage allows listing the folder.
     /// Returns how many records were removed.
     static func deleteAll(ownerId: String) async throws -> Int {
@@ -92,11 +79,10 @@ enum OutfitCompositeFunctions {
                 try await deleteIgnoringMissing(item)
             }
         }
-        try await user.collection("outfitCacheIndex").document(OutfitCacheIndexRecord.documentId).delete()
         return records.documents.count
     }
 
-    /// Removes one outfit render from Storage, its Firestore record and the key index.
+    /// Removes one outfit render from Storage and its Firestore record.
     /// Missing objects are ignored so a phone-only entry still clears cleanly.
     static func deleteOne(ownerId: String, cacheKey: String) async throws {
         let trimmed = cacheKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -118,12 +104,6 @@ enum OutfitCompositeFunctions {
         if snapshot?.exists == true {
             try await doc.delete()
         }
-        let indexRef = db.collection("users").document(ownerId)
-            .collection("outfitCacheIndex").document(OutfitCacheIndexRecord.documentId)
-        try? await indexRef.setData([
-            "cachedKeys": FieldValue.arrayRemove([trimmed]),
-            "updatedAt": FieldValue.serverTimestamp()
-        ], merge: true)
     }
 
     private static func deleteIgnoringMissing(_ reference: StorageReference) async throws {

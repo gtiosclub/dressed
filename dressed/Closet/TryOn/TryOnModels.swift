@@ -88,8 +88,8 @@ enum TryOnVersions {
     static let outfitBackfillMaxCombos = 36
     /// Concurrent OpenAI aligned-outfit renders per prefetch batch.
     static let outfitPrefetchParallelLimit = 3
-    /// Max combos per Firebase `prefetchDefaultOutfits` callable (server default from `OUTFIT_DEFAULT_MAX_COMBOS`).
-    static let cloudDefaultOutfitPrefetchMaxCombos = 8
+    /// Max combos per Firebase `prefetchDefaultOutfits` callable (matches server `OUTFIT_DEFAULT_MAX_COMBOS`).
+    static let cloudDefaultOutfitPrefetchMaxCombos = 4
     static let maxLocalDisplacement = 0.02
 }
 

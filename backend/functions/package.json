@@ -6,12 +6,11 @@
   "main": "index.js",
   "scripts": {
     "lint": "node --check index.js && node --check prefetchCore.js && node --check openai.js && node --check combinations.js",
-    "test": "npm run lint"
+    "test": "npm run lint && node --test test.mjs"
   },
   "dependencies": {
     "firebase-admin": "^12.7.0",
     "firebase-functions": "^6.3.0",
-    "form-data": "^4.0.2",
     "p-limit": "^6.2.0"
   }
 }

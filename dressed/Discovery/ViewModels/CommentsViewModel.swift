@@ -4,7 +4,13 @@ import Foundation
 @MainActor
 final class CommentsViewModel: ObservableObject {
     @Published private(set) var comments: [PostComment] = []
-    @Published var draft = ""
+    @Published var draft = "" {
+        didSet {
+            if let pending, draft.trimmingCharacters(in: .whitespacesAndNewlines) != pending.text {
+                self.pending = nil
+            }
+        }
+    }
     @Published private(set) var isLoading = false
     @Published private(set) var isSending = false
     @Published private(set) var hasLoaded = false
@@ -45,8 +51,9 @@ final class CommentsViewModel: ObservableObject {
 
     func send() async {
         guard canSend else { return }
-        if pending == nil {
-            pending = (UUID().uuidString, draft.trimmingCharacters(in: .whitespacesAndNewlines))
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if pending?.text != trimmed {
+            pending = (UUID().uuidString, trimmed)
         }
         guard let submission = pending else { return }
         isSending = true

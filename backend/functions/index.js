@@ -1,20 +1,27 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getStorage } from "firebase-admin/storage";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentDeleted } from "firebase-functions/v2/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret, defineString } from "firebase-functions/params";
 import pLimit from "p-limit";
 import { combinationsIncluding } from "./combinations.js";
-import { renderOne, loadCloset, loadAvatarProfile, downloadImageBytes, runComboPrefetch } from "./prefetchCore.js";
+import {
+  renderOne,
+  loadCloset,
+  loadAvatarProfile,
+  downloadImageBytes,
+  runComboPrefetch,
+} from "./prefetchCore.js";
 
 initializeApp();
 
 const openAIKey = defineSecret("OPENAI_API_KEY");
-const parallelLimit = defineString("OUTFIT_PARALLEL_LIMIT", { default: "8" });
-const maxCombos = defineString("OUTFIT_MAX_COMBOS", { default: "0" });
+const parallelLimit = defineString("OUTFIT_PARALLEL_LIMIT", { default: "4" });
+const maxCombos = defineString("OUTFIT_MAX_COMBOS", { default: "4" });
 const defaultParallel = defineString("OUTFIT_DEFAULT_PARALLEL", { default: "4" });
 const defaultMaxCombos = defineString("OUTFIT_DEFAULT_MAX_COMBOS", { default: "4" });
+const dailyUserLimit = defineString("OUTFIT_DAILY_USER_LIMIT", { default: "24" });
 
 export const prefetchDefaultOutfits = onCall(
   {
@@ -42,7 +49,8 @@ export const prefetchDefaultOutfits = onCall(
     const bucket = getStorage().bucket();
     const parallel = Math.max(1, parseInt(defaultParallel.value(), 10) || 4);
     const capRaw = parseInt(defaultMaxCombos.value(), 10);
-    const cap = Number.isFinite(capRaw) ? capRaw : 0;
+    const cap = Number.isFinite(capRaw) && capRaw > 0 ? capRaw : 4;
+    const dailyCap = Math.max(1, parseInt(dailyUserLimit.value(), 10) || 24);
 
     try {
       const stats = await runComboPrefetch({
@@ -53,17 +61,21 @@ export const prefetchDefaultOutfits = onCall(
         apiKey,
         parallelLimit: parallel,
         maxCombos: cap,
+        dailyLimit: dailyCap,
       });
       return { ok: true, ...stats };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (message.includes("tryOn profile")) {
+      if (message.includes("too many combos")) {
+        throw new HttpsError("invalid-argument", message);
+      }
+      if (message.includes("daily render limit")) {
+        throw new HttpsError("resource-exhausted", message);
+      }
+      if (message.includes("tryOn profile") || message.includes("owner scope")) {
         throw new HttpsError("failed-precondition", message);
       }
       console.error("prefetchDefaultOutfits failed", uid, err);
-      if (message.includes("HTTP") || message.includes("fetching image")) {
-        throw new HttpsError("failed-precondition", `avatar or garment image unavailable: ${message}`, { reason: message });
-      }
       throw new HttpsError("internal", message, { reason: message });
     }
   }
@@ -94,11 +106,12 @@ export const prefetchOutfitsOnClosetItemCreated = onDocumentCreated(
       return;
     }
 
-    const avatarBuf = await downloadImageBytes(bucket, profile.canonicalStoragePath);
+    const avatarBuf = await downloadImageBytes(bucket, uid, profile.canonicalStoragePath);
     const avatarVersion = profile.avatarVersion;
     const avatarId = profile.avatarId;
-    const limit = Math.max(1, parseInt(parallelLimit.value(), 10) || 8);
-    const cap = parseInt(maxCombos.value(), 10) || 0;
+    const limit = Math.max(1, parseInt(parallelLimit.value(), 10) || 4);
+    const cap = Math.max(1, parseInt(maxCombos.value(), 10) || 4);
+    const dailyCap = Math.max(1, parseInt(dailyUserLimit.value(), 10) || 24);
 
     const combos = combinationsIncluding(closet, itemId, cap);
     console.log(`Prefetch ${combos.length} outfit combos for item ${itemId} (parallel ${limit})`);
@@ -118,6 +131,7 @@ export const prefetchOutfitsOnClosetItemCreated = onDocumentCreated(
               apiKey,
               db,
               bucket,
+              dailyLimit: dailyCap,
             });
           } catch (err) {
             console.error("Combo failed", ids.join(","), err);
@@ -130,5 +144,32 @@ export const prefetchOutfitsOnClosetItemCreated = onDocumentCreated(
     const rendered = results.filter((r) => r?.key && !r.skipped).length;
     const skipped = results.filter((r) => r?.skipped).length;
     console.log(`Prefetch done: rendered=${rendered} skipped=${skipped} errors=${results.filter((r) => r?.error).length}`);
+  }
+);
+
+export const cleanupDeletedPost = onDocumentDeleted(
+  {
+    document: "posts/{postId}",
+    timeoutSeconds: 120,
+    memory: "256MiB",
+  },
+  async (event) => {
+    const postId = event.params.postId;
+    const authorId = event.data?.data()?.authorId;
+    const db = getFirestore();
+
+    const commentsRef = db.collection("posts").doc(postId).collection("comments");
+    while (true) {
+      const snap = await commentsRef.limit(200).get();
+      if (snap.empty) break;
+      const batch = db.batch();
+      for (const docSnap of snap.docs) batch.delete(docSnap.ref);
+      await batch.commit();
+    }
+
+    if (typeof authorId === "string" && authorId && !authorId.includes("/") && !postId.includes("/")) {
+      const bucket = getStorage().bucket();
+      await bucket.deleteFiles({ prefix: `posts/${authorId}/${postId}/`, force: true });
+    }
   }
 );

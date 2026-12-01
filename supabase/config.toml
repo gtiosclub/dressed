@@ -1,5 +1,0 @@
-# Link with: npx supabase link --project-ref <ref>
-# Secrets: npx supabase secrets set OPENAI_API_KEY=... FIREBASE_SERVICE_ACCOUNT_JSON='...'
-
-[functions.prefetch-outfits]
-verify_jwt = false

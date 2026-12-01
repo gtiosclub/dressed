@@ -8,26 +8,70 @@ struct FirestoreCatalogPage {
 
 /// Firestore defines catalog membership and metadata. The bundle only caches cutout pixels.
 struct FirebaseCatalogService: CatalogSearching {
+    private actor RecordCache {
+        private var records: [RetailCatalogRecord]?
+        private var inFlight: Task<[RetailCatalogRecord], Error>?
+
+        func load(using loadPage: @escaping (String?) async throws -> FirestoreCatalogPage) async throws -> [RetailCatalogRecord] {
+            if let records { return records }
+            if let inFlight { return try await inFlight.value }
+            let task = Task {
+                var loaded: [RetailCatalogRecord] = []
+                var cursor: String?
+                var seenCursors: Set<String> = []
+                repeat {
+                    try Task.checkCancellation()
+                    let page = try await loadPage(cursor)
+                    loaded += page.records
+                    cursor = page.nextDocumentID
+                    if let cursor, !seenCursors.insert(cursor).inserted { throw CatalogServiceError.invalidResponse }
+                } while cursor != nil
+                return loaded
+            }
+            inFlight = task
+            do {
+                let loaded = try await task.value
+                records = loaded
+                inFlight = nil
+                return loaded
+            } catch {
+                inFlight = nil
+                throw error
+            }
+        }
+
+        func clear() {
+            records = nil
+            inFlight?.cancel()
+            inFlight = nil
+        }
+    }
+
+    private static let sharedCache = RecordCache()
+
     private let loadPage: (String?) async throws -> FirestoreCatalogPage
     private let resolveCutout: (RetailCatalogRecord) -> URL?
+    private let cache: RecordCache
 
-    init(loadPage: @escaping (String?) async throws -> FirestoreCatalogPage = { try await Self.fetchPage(after: $0) },
+    init() {
+        self.loadPage = { try await Self.fetchPage(after: $0) }
+        self.resolveCutout = { Self.cachedCutout($0) }
+        self.cache = Self.sharedCache
+    }
+
+    init(loadPage: @escaping (String?) async throws -> FirestoreCatalogPage,
          resolveCutout: @escaping (RetailCatalogRecord) -> URL? = { Self.cachedCutout($0) }) {
         self.loadPage = loadPage
         self.resolveCutout = resolveCutout
+        self.cache = RecordCache()
+    }
+
+    static func invalidateCache() async {
+        await sharedCache.clear()
     }
 
     func search(query: String, category: ClothingCategory?) async throws -> CatalogSearchResponse {
-        var records: [RetailCatalogRecord] = []
-        var cursor: String?
-        var seenCursors: Set<String> = []
-        repeat {
-            try Task.checkCancellation()
-            let page = try await loadPage(cursor)
-            records += page.records
-            cursor = page.nextDocumentID
-            if let cursor, !seenCursors.insert(cursor).inserted { throw CatalogServiceError.invalidResponse }
-        } while cursor != nil
+        let records = try await cache.load(using: loadPage)
         try Task.checkCancellation()
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         var seenIDs: Set<String> = []

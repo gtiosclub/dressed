@@ -125,6 +125,7 @@ try {
     await assertFails(setDoc(own, { ...item, id: 'other' }));
     await assertFails(setDoc(own, { ...item, category: 'hats' }));
     await assertFails(setDoc(own, { ...item, imagePath: 'posts/alice/post_001/photo.jpg' }));
+    await assertFails(setDoc(own, { ...item, imagePath: 'https://i.ibb.co/public/photo.jpg' }));
     await assertFails(setDoc(own, { ...item, extra: 'unexpected' }));
     await assertSucceeds(setDoc(own, item));
     await assertFails(setDoc(own, { ...item, createdAt: new Date('2026-09-29T19:00:00Z') }));
@@ -362,6 +363,12 @@ try {
     await assertSucceeds(setLike(false));
     assert.equal((await getDoc(post)).data().likeCount, 0);
     assert.equal((await getDoc(like)).exists(), false);
+    // Orphaned like cleanup succeeds once the parent post is gone.
+    await assertSucceeds(setLike(true));
+    await env.withSecurityRulesDisabled(async (admin) => {
+      await deleteDoc(doc(admin.firestore(), 'posts/post_001'));
+    });
+    await assertSucceeds(deleteDoc(like));
   });
 
   await test('like identity is owner-only and clients cannot change a count by itself', async () => {
@@ -484,7 +491,26 @@ try {
     await assertFails(setDoc(doc(alice.firestore(), path), { ...worn, extra: true }));
     await assertFails(setDoc(doc(alice.firestore(), path), { ...worn, updatedAt: 'now' }));
     await assertFails(deleteDoc(doc(alice.firestore(), path)));
-    await assertSucceeds(setDoc(doc(alice.firestore(), 'users/alice/tryOn/profile'), { avatarVersion: 1 }, { merge: true }));
+    const profilePath = 'users/alice/tryOn/profile';
+    await assertSucceeds(setDoc(doc(alice.firestore(), profilePath), { avatarVersion: 1 }, { merge: true }));
+    await assertSucceeds(setDoc(doc(alice.firestore(), profilePath), {
+      avatarVersion: 1,
+      canonicalStoragePath: 'users/alice/tryOn/canonical.png',
+      avatarJSONStoragePath: 'users/alice/tryOn/avatar.json',
+      updatedAt: createdAt,
+    }));
+    await assertFails(setDoc(doc(alice.firestore(), profilePath), {
+      avatarVersion: 1,
+      canonicalStoragePath: 'users/bob/tryOn/canonical.png',
+    }));
+    await assertFails(setDoc(doc(alice.firestore(), profilePath), {
+      avatarVersion: 1,
+      canonicalStoragePath: 'https://example.com/avatar.png',
+    }));
+    await assertFails(setDoc(doc(alice.firestore(), profilePath), { avatarVersion: 1, extra: true }));
+    await assertFails(setDoc(doc(alice.firestore(), 'users/alice/outfitCacheIndex/index'), {
+      id: 'index', schemaVersion: 1, ownerId: 'alice', cachedKeys: [], updatedAt: createdAt,
+    }));
   });
 
   await test('recent posts query fails for an unauthenticated user', async () => {

@@ -406,12 +406,11 @@ private struct AppTabs: View {
             await moderation.loadBlockedUsers()
         }
         .task(id: userId) {
-            AlignedOutfitCloudCache.resetSessionHydrateGate(ownerId: userId)
             studio.beginRemoteWornRestore()
             defer { studio.finishRemoteWornRestore(closet: closet.items) }
             studio.receiveRemoteWorn(await StudioWornCloudSync.fetch(ownerId: userId))
             await ClosetCloudSync.restoreClosetFromCloudIfNeeded(closet: closet, ownerId: userId)
-            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2(ownerId: userId, reason: "sign-in")
+            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2OncePerSession(ownerId: userId, reason: "sign-in")
         }
         .onChange(of: selectedTab) { old, new in
             if new == 2 && old != 2 { tabBeforeCamera = old }

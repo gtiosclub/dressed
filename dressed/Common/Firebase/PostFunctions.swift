@@ -7,6 +7,7 @@
 
 import Foundation
 import FirebaseFirestore
+import FirebaseStorage
 
 enum PostFunctionsError: LocalizedError {
     case invalidPostId
@@ -142,9 +143,22 @@ struct FirebasePostFunctions: PostFunctions {
         guard isValidFirestoreDocumentId(id) else {
             throw PostFunctionsError.invalidPostId
         }
-        try await db
-            .collection("posts")
-            .document(id)
-            .delete()
+        let docRef = db.collection("posts").document(id)
+        let existing = try? await docRef.getDocument().data(as: Post.self)
+        try await docRef.delete()
+        if let existing {
+            let storage = Storage.storage()
+            let mediaPaths = [existing.mediaPath] + existing.outfitSnapshot.items.map(\.mediaPath)
+            for path in Set(mediaPaths) where path.hasPrefix("posts/\(existing.authorId)/\(id)/") {
+                do {
+                    try await storage.reference(withPath: path).delete()
+                } catch let error as NSError where error.domain == StorageErrorDomain
+                    && error.code == StorageErrorCode.objectNotFound.rawValue {
+                    continue
+                } catch {
+                    continue
+                }
+            }
+        }
     }
 }

@@ -31,23 +31,57 @@ jobs:
         run: python3 -m unittest discover -s backend/catalog -p 'test_*.py'
       - name: Test existing product link reader
         run: python3 -m unittest discover -s backend/links -p 'test_*.py'
+      - name: Test recognition helpers
+        run: python3 -m unittest discover -s backend/recognition -p 'test_*.py'
+
+  functions:
+    name: Cloud Functions Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and test Cloud Functions
+        working-directory: backend/functions
+        run: |
+          npm ci
+          npm test
+
+  rules:
+    name: Firebase Security Rules Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install and test security rules
+        run: |
+          npm ci
+          npm run test:rules
 
   build:
-    name: Build iOS App
+    name: Build and Test iOS App
     runs-on: macos-latest
 
     steps:
       - name: Checkout branch
         uses: actions/checkout@v6
 
-      - name: Build app
+      - name: Build and run unit tests
         run: |
           xcodebuild \
             -project "dressed.xcodeproj" \
             -scheme "dressed" \
             -sdk iphonesimulator \
             -destination 'platform=iOS Simulator,name=iPhone 17' \
-            build
+            -only-testing:dressedTests \
+            test
 
   lint:
     name: SwiftLint

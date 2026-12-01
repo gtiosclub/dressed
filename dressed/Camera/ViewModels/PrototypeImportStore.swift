@@ -85,6 +85,18 @@ final class PrototypeClosetStore: ObservableObject {
 
     func belongs(to userID: String) -> Bool { ownerId == userID }
 
+    func itemIdsWithLocalImages() -> Set<String> {
+        var ids: Set<String> = []
+        let fileManager = FileManager.default
+        for item in items where item.ownerId == ownerId {
+            let path = directory.appendingPathComponent(item.imagePath).path
+            if fileManager.fileExists(atPath: path) {
+                ids.insert(item.id)
+            }
+        }
+        return ids
+    }
+
     /// Union cloud Firestore items into local closet; cloud row wins on id clash. Writes JPEG/PNG under `images/`.
     func mergeRestoredCloudItems(_ cloud: [ClothingItem], imageBytes: [String: Data]) throws {
         var merged = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
@@ -180,6 +192,17 @@ final class PrototypeClosetStore: ObservableObject {
         try persist(updated)
         items = updated
         error = nil
+        #if !RECOGNITION_LAB
+        let ownerId = self.ownerId
+        Task {
+            await ClosetCloudSync.updateItemDetails(
+                ownerId: ownerId,
+                itemId: id,
+                name: trimmedName,
+                category: category
+            )
+        }
+        #endif
     }
 
     func delete(id: String) throws {
@@ -204,6 +227,10 @@ final class PrototypeClosetStore: ObservableObject {
         imageCache.removeObject(forKey: item.imagePath as NSString)
         #if !RECOGNITION_LAB
         GarmentPresetStore.remove(for: id)
+        let ownerId = self.ownerId
+        Task {
+            await ClosetCloudSync.deleteItem(ownerId: ownerId, itemId: id)
+        }
         #endif
         if hadPhoto {
             do {
