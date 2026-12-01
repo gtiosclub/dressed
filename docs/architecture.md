@@ -734,3 +734,25 @@ Photo-library selection and manual name/category entry come first. Views display
 ## Live retailer catalog
 
 `FirebaseCatalogService` reads at most 200 `catalogProducts` documents for authenticated Discovery browsing. `RetailCatalogRecord` maps the catalog envelope into `CatalogProduct` while preserving nested `RetailProduct` photos, descriptions, options and offers. The For You feed adds a retailer shelf and a searchable full catalog without changing outfit/Friends routing. Catalog records remain separate from owned clothing and wishlist confirmation. Client catalog writes are denied. See [retailer implementation](retailer-import-implementation.md).
+
+## December 1: catalog and account-data boundaries
+
+Firestore `catalogProducts` is the normal app catalog source. The client reads
+all pages (200 records per request, ordered by document ID), filters active records
+and resolves cutout references against the local asset cache or an HTTPS URL. The
+287-product bundled pack is an image/vector cache, not an account seed or an
+authoritative membership list. Photo matching consults Firestore membership before
+returning locally indexed suggestions; manual product search uses cloud metadata.
+A cloud error is surfaced rather than silently falling back to fixture products.
+
+New accounts start with empty closets, outfits and follow lists. Debug builds do
+not seed data automatically. `-seedDemoCloset`, `-seedClosetFixture` and
+`-seedFriendsFixture` require an explicitly mocked session; normal Firebase
+authentication never activates them. Existing user data is not deleted.
+
+New posts use the authenticated Firebase UID through `FirebasePostPublisher`;
+Firestore rules reject author impersonation and allow only the author to delete
+a post. Catalog publishing no longer manufactures posts or prunes unrelated
+products. By Neal's explicit instruction, existing demo posts remain untouched
+until real-author mappings are supplied. The shared public feed may therefore
+still contain those historical demo posts; they are not newly seeded account data.

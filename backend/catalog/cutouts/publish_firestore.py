@@ -1,14 +1,9 @@
-"""Publish the reviewed cutout catalog and demo posts to Firestore, and remove named test posts.
+"""Upsert reviewed catalog records to Firestore without modifying posts or other products.
 
-    python publish_firestore.py --project out-fitted --manifest catalog-manifest.json \
-        --demo demo_posts.json [--delete-post ID ...] [--apply]
+    python publish_firestore.py --project out-fitted --manifest catalog-manifest.json [--apply]
 
-Uses the operator's gcloud login (Firestore REST). Without --apply it only prints the plan.
-- catalogProducts becomes exactly the manifest: manifest records are written (overwriting), every
-  other catalog record is deleted, so no product without a studio cutout remains.
-- Demo posts are written under the demo author; their pieces reference catalog products.
-- Each --delete-post removes that post, its comments, and any users/*/postLikes record for it.
-Writes a receipt next to the manifest.
+Uses the operator's gcloud login. Dry-run by default. Existing posts are left
+untouched until their real authors are explicitly mapped in a separate migration.
 """
 from __future__ import annotations
 
@@ -18,7 +13,6 @@ import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 
@@ -81,79 +75,44 @@ class Firestore:
         return receipts
 
 
-def demo_documents(demo: dict, catalog: list[dict]) -> list[dict]:
-    now = datetime.now(timezone.utc).replace(microsecond=0)
-    docs = []
-    for post in demo['posts']:
-        items = []
-        for wanted in post['items']:
-            matches = [p for p in catalog if p['title'].startswith(wanted)]
-            if not matches:
-                raise SystemExit(f"demo post {post['id']}: no catalog product titled {wanted!r}")
-            product = matches[0]
-            items.append({'sourceItemId': product['id'], 'name': product['title'][:80], 'category': product['category'],
-                          'mediaPath': f"posts/{demo['author']}/{post['id']}/items/{product['id']}.jpg",
-                          'productURL': product['productURL']})
-        created = now - timedelta(days=post['daysAgo'], hours=post['daysAgo'] * 3 % 11)
-        docs.append({'id': post['id'], 'schemaVersion': 1, 'authorId': demo['author'], 'caption': post['caption'],
-                     'outfitSnapshot': {'name': post['outfit'], 'items': items},
-                     'mediaPath': f"posts/{demo['author']}/{post['id']}/composite.jpg",
-                     'createdAt': Timestamp(created.isoformat().replace('+00:00', 'Z')), 'likeCount': 0})
-    return docs
+def catalog_writes(root: str, catalog: list[dict]) -> list[dict]:
+    """Catalog-only writes; no implicit pruning and no demo-author side effects."""
+    if not catalog or len({p['id'] for p in catalog}) != len(catalog):
+        raise ValueError('manifest must contain unique catalog products')
+    for product in catalog:
+        pid = product['id']
+        if not isinstance(pid, str) or not pid or '/' in pid or pid in ('.', '..'):
+            raise ValueError('invalid catalog id')
+        if not isinstance(product.get('cutoutImageURL'), str) or not product['cutoutImageURL']:
+            raise ValueError('each catalog product needs a cutout reference')
+    return [{'update': {'name': f"{root}/catalogProducts/{p['id']}",
+                        'fields': {k: encode(v) for k, v in p.items()}}} for p in catalog]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--project', required=True)
     parser.add_argument('--manifest', type=Path, required=True)
-    parser.add_argument('--demo', type=Path, required=True)
-    parser.add_argument('--delete-post', action='append', default=[])
     parser.add_argument('--apply', action='store_true')
     args = parser.parse_args()
     catalog = json.loads(args.manifest.read_text())
-    demo = json.loads(args.demo.read_text())
-    if len({p['id'] for p in catalog}) != len(catalog) or any('cutoutImageURL' not in p for p in catalog):
-        raise SystemExit('manifest must have unique ids and a cutout for every product')
-    db = Firestore(args.project)
-    existing = set(db.ids('catalogProducts'))
-    keep = {p['id'] for p in catalog}
-    obsolete = sorted(existing - keep)
-    posts = demo_documents(demo, catalog)
-
-    writes = [{'update': {'name': f"{db.root}/catalogProducts/{p['id']}",
-                          'fields': {k: encode(v) for k, v in p.items()}}} for p in catalog]
-    writes += [{'delete': f'{db.root}/catalogProducts/{i}'} for i in obsolete]
-    writes += [{'update': {'name': f"{db.root}/posts/{p['id']}", 'fields': {k: encode(v) for k, v in p.items()}}}
-               for p in posts]
-    removed_posts = []
-    for post_id in args.delete_post:
-        names = [f'{db.root}/posts/{post_id}'] + db.subdocuments(f'posts/{post_id}', 'comments') \
-            + db.group_names('postLikes', post_id)
-        removed_posts.append({'post': post_id, 'documents': names})
-        writes += [{'delete': n} for n in names]
-
-    plan = {'project': args.project, 'catalogWritten': len(catalog), 'catalogDeleted': len(obsolete),
-            'demoPosts': [p['id'] for p in posts], 'deletedPosts': removed_posts}
+    # Validate before accessing credentials or the network.
+    root = f'projects/{args.project}/databases/(default)/documents'
+    writes = catalog_writes(root, catalog)
+    plan = {'project': args.project, 'catalogWritten': len(catalog), 'catalogDeleted': 0, 'postsChanged': 0}
     print(json.dumps(plan, indent=1))
     if not args.apply:
         print('dry run; pass --apply to write')
         return
+    db = Firestore(args.project)
     receipts = db.commit(writes)
-    # Read back what was written.
-    after = set(db.ids('catalogProducts'))
-    if after != keep:
-        raise SystemExit(f'catalog readback mismatch: {len(after)} records, expected {len(keep)}')
-    for post in posts:
-        db.request(f"{db.base}/posts/{post['id']}")
-    for removed in removed_posts:
-        try:
-            db.request(f"{db.base}/posts/{removed['post']}")
-            raise SystemExit(f"post {removed['post']} still exists")
-        except urllib.error.HTTPError as error:
-            if error.code != 404: raise
+    for write in writes:
+        actual = db.request(f"{db.base}/{write['update']['name'].split('/documents/', 1)[1]}")
+        if actual.get('fields') != write['update']['fields']:
+            raise SystemExit('catalog readback mismatch')
     plan['commitTimes'] = [r.get('commitTime') for r in receipts]
     (args.manifest.parent / 'firestore-publish-receipt.json').write_text(json.dumps(plan, indent=1))
-    print('applied and verified')
+    print('applied and verified; posts untouched')
 
 
 if __name__ == '__main__':

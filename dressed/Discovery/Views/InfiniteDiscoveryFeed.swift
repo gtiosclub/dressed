@@ -183,8 +183,8 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     private var friendsPosts: [Post] {
         let real = realFriendsPosts
         #if DEBUG
-        // Debug only: sample friends fill the rail until the account has real friends' posts.
-        if real.isEmpty, model.hasLoaded, !model.isLoading, model.errorMessage == nil,
+        // Explicit mocked-session fixture only; real accounts keep an honest empty state.
+        if DemoDataPolicy.allows("-seedFriendsFixture"), real.isEmpty, model.hasLoaded, !model.isLoading, model.errorMessage == nil,
            !hasFollowsFilter || follows.hasLoadedFollowing {
             return FriendsSampleFixtures.posts
         }

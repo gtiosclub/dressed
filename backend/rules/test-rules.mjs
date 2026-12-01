@@ -10,6 +10,8 @@ import {
   getDocs,
   limit,
   orderBy,
+  documentId,
+  startAfter,
   query,
   runTransaction,
   setDoc,
@@ -64,6 +66,22 @@ try {
     await assertFails(updateDoc(doc(alice.firestore(), path), { title: 'Changed' }));
     await assertFails(deleteDoc(doc(alice.firestore(), path)));
     await assertFails(setDoc(doc(guest.firestore(), 'catalogProducts/new'), { title: 'Fake' }));
+  });
+
+  await test('catalog pagination reads beyond 200 without expanding access', async () => {
+    await env.clearFirestore();
+    await env.withSecurityRulesDisabled(async context => {
+      await Promise.all(Array.from({ length: 287 }, (_, index) => {
+        const id = String(index).padStart(3, '0');
+        return setDoc(doc(context.firestore(), 'catalogProducts', id), { id, title: `Item ${id}` });
+      }));
+    });
+    const catalog = collection(alice.firestore(), 'catalogProducts');
+    const first = await assertSucceeds(getDocs(query(catalog, orderBy(documentId()), limit(200))));
+    const second = await assertSucceeds(getDocs(query(catalog, orderBy(documentId()), startAfter(first.docs.at(-1)), limit(200))));
+    assert.equal(first.size + second.size, 287);
+    assert.equal(second.docs.at(-1).id, '286');
+    await assertFails(getDocs(query(collection(guest.firestore(), 'catalogProducts'), orderBy(documentId()), startAfter('199'), limit(200))));
   });
 
   await test('an owner can save, read, update, list, and delete a clothing item', async () => {
@@ -191,10 +209,11 @@ try {
     ] } }));
     await assertSucceeds(setDoc(target, { ...publicPost, outfitSnapshot: { items: ten } }));
     await assertFails(updateDoc(target, { caption: 'Changed after publication' }));
-    await assertFails(deleteDoc(target));
+    await assertFails(deleteDoc(doc(bob.firestore(), 'posts/post_002')));
     const readBack = (await assertSucceeds(getDoc(doc(bob.firestore(), 'posts/post_002')))).data();
     assert.equal(readBack.outfitSnapshot.items.length, 10);
     assert.equal(readBack.outfitSnapshot.items[9].name, 'Blue shirt');
+    await assertSucceeds(deleteDoc(target));
   });
 
   await test('pending media stays private; published copies survive deletion of the private original', async () => {
@@ -270,7 +289,7 @@ try {
     await assertFails(getDocs(query(collection(alice.firestore(), 'posts/comment_test/comments'), limit(51))));
     await assertFails(setDoc(doc(bob.firestore(), path), { ...record, text: 'Edited' }));
     await assertFails(deleteDoc(doc(bob.firestore(), path)));
-    await assertFails(deleteDoc(doc(alice.firestore(), path)));
+    await assertSucceeds(deleteDoc(doc(alice.firestore(), path)));
     await env.withSecurityRulesDisabled(async (admin) => {
       await deleteDoc(doc(admin.firestore(), 'posts/comment_test'));
     });

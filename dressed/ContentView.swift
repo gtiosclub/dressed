@@ -391,7 +391,7 @@ private struct AppTabs: View {
         .animation(.easeOut(duration: 0.2), value: isSearchingCloset)
         #if DEBUG
         .task {
-            if ProcessInfo.processInfo.arguments.contains("-seedClosetFixture") {
+            if DemoDataPolicy.allows("-seedClosetFixture") {
                 try? ClosetFixture.seed(into: closet)
             }
             DemoClosetSeeder.seedIfNeeded(closet: closet, outfits: outfits)
