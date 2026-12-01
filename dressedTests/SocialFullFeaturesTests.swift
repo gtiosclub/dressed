@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import FirebaseFirestore
 @testable import dressed
 
 @MainActor
@@ -38,6 +39,18 @@ final class SocialFullFeaturesTests: XCTestCase {
             upsertedProfiles.append(profile)
             stored[profile.id] = profile
         }
+    }
+
+    func testProfileUpdatePreservesExactFirestoreCreationTimestamp() throws {
+        let original = Timestamp(seconds: 1_795_811_863, nanoseconds: 595_295_000)
+        let roundTripped = Timestamp(date: original.dateValue())
+        XCTAssertNotEqual(original, roundTripped, "Fixture must reproduce Date precision loss")
+        let update = FirebaseUserProfileFunctions.preservingCreationTimestamp(
+            ["createdAt": roundTripped, "avatarPath": "profilePhotos/alice/new.jpg"],
+            existing: ["createdAt": original]
+        )
+        XCTAssertEqual(update["createdAt"] as? Timestamp, original)
+        XCTAssertEqual(update["avatarPath"] as? String, "profilePhotos/alice/new.jpg")
     }
 
     private final class MockProfilePhotos: ProfilePhotoFunctions {

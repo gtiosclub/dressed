@@ -81,10 +81,24 @@ struct FirebaseUserProfileFunctions: UserProfileFunctions {
             throw UserProfileError.invalidUserId
         }
         let data = try Firestore.Encoder().encode(profile)
-        try await db
-            .collection("users")
-            .document(profile.id)
-            .setData(data, merge: false)
+        let document = db.collection("users").document(profile.id)
+        _ = try await db.runTransaction { transaction, errorPointer in
+            do {
+                let existing = try transaction.getDocument(document)
+                let update = Self.preservingCreationTimestamp(data, existing: existing.data())
+                transaction.setData(update, forDocument: document)
+            } catch { errorPointer?.pointee = error as NSError }
+            return nil
+        }
+    }
+
+    // Date round-tripping can change nanoseconds; rules require this timestamp to be immutable.
+    nonisolated static func preservingCreationTimestamp(
+        _ encoded: [String: Any], existing: [String: Any]?
+    ) -> [String: Any] {
+        var data = encoded
+        if let createdAt = existing?["createdAt"] { data["createdAt"] = createdAt }
+        return data
     }
 
     func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile] {

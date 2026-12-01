@@ -775,11 +775,18 @@ best-effort cleanup of the new image, and a successful save triggers best-effort
 cleanup of the previous image. Failed cleanup can leave an orphan object; there is
 no server cleanup job yet. Photo selection and dismissing without Save never upload.
 
-The new Storage rule must be deployed before live uploads can succeed. Emulator
-checks reproduce the old permission denial and pass with the new rule; live
-rule deployment is pending Firebase CLI login. A normally signed iOS 27 simulator
-run restored the existing test-account session: the picker opened, a sample landscape
-photo appeared in the circular preview, and Save surfaced the live Storage permission
-denial while retaining the selection. End-to-end save/relaunch verification remains
-pending deployment. All 11 `SocialFullFeaturesTests` and 23 emulator rules tests pass.
-SwiftLint is not installed on the verification machine.
+The Storage rule was deployed to `out-fitted` on December 1, 2026 after confirming
+it was the only difference from the live Storage rules. Emulator checks reproduce
+the old permission denial and pass with the new rule. Live testing also exposed
+Firestore's immutable `createdAt` check rejecting a timestamp re-encoded through
+Swift `Date` because its nanoseconds changed. Profile upserts now use a transaction
+that preserves the exact existing Firestore timestamp, without relaxing the rules.
+
+A normally signed iOS 27 simulator run with the existing real test-account session
+selected a sample landscape photo, saved it successfully, displayed it on the profile,
+and loaded the same photo after terminating and relaunching the app. A server read
+confirmed the new `avatarPath` and unchanged original `createdAt`. All 12 profile/social
+regression tests pass, including timestamp precision, replacement and failed-save
+cleanup; the 23 emulator rules tests passed before deployment. Cross-account UI
+rendering and physical-device upload remain untested. SwiftLint is not installed on
+the verification machine.
