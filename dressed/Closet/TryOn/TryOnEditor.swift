@@ -321,6 +321,16 @@ final class TryOnEditorModel {
         canApplyAlignedCombo(garmentIds: Self.alignedCacheGarmentIds(from: worn))
     }
 
+    /// The aligned outfit image on the avatar right now, when it matches what is drawn.
+    func alignedOutfitSwapBase() -> AlignedOutfitSwapBase? {
+        guard let draft, let avatar, draft.avatarID == avatar.id,
+              draft.alignedOutfitFittingActive,
+              let path = draft.compositeImagePath,
+              let baked = draft.compositeBakedGarmentIDs, !baked.isEmpty,
+              TryOnLibrary.validatePNG(at: root.appendingPathComponent(path)) else { return nil }
+        return AlignedOutfitSwapBase(garmentIds: Array(Set(baked)).sorted(), imagePath: path)
+    }
+
     /// Slot-ordered garment ids from the try-on draft (for restoring studio picks on launch).
     func studioAlignedGarmentIds() -> [String] {
         guard let draft else { return [] }
@@ -1117,6 +1127,7 @@ final class TryOnEditorModel {
             root: root,
             garmentIds: garmentIds,
             avatarVersion: avatarVersion,
+            avatarId: avatar?.id,
             versionLookback: 0
         )
     }
@@ -1416,7 +1427,11 @@ final class TryOnEditorModel {
                         cacheKey: versionedKey
                     ),
                     remote.processingVersion == TryOnVersions.alignedOutfitProcessing,
-                    remote.avatarId == nil || remote.avatarId == avatar.id,
+                    AlignedOutfitAvatarMatch.accepts(
+                        entryAvatarId: remote.avatarId,
+                        currentAvatarId: avatar.id,
+                        root: root
+                    ),
                     Set(remote.garmentIds) == wornSet,
                     remote.status == .ready,
                     let storagePath = remote.storagePath else { continue }
@@ -1436,7 +1451,8 @@ final class TryOnEditorModel {
                         meta: AlignedOutfitCacheMeta(
                             garmentIds: wornReady,
                             avatarVersion: avatar.version,
-                            processingVersion: TryOnVersions.alignedOutfitProcessing
+                            processingVersion: TryOnVersions.alignedOutfitProcessing,
+                            avatarId: avatar.id
                         )
                     )
                     applyAlignedOutfitComposite(relative: relative, wornReady: wornReady, draft: &draft)

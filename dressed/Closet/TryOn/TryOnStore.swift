@@ -200,20 +200,28 @@ actor TryOnLibrary {
         .sorted { $0.modifiedAt > $1.modifiedAt }
     }
 
-    func findAlignedOutfitCacheRelative(garmentIds: [String], avatarVersion: Int, versionLookback: Int = 8) -> String? {
+    func findAlignedOutfitCacheRelative(
+        garmentIds: [String],
+        avatarVersion: Int,
+        avatarId: String?,
+        versionLookback: Int = 8
+    ) -> String? {
         Self.localAlignedOutfitCacheRelative(
             root: root,
             garmentIds: garmentIds,
             avatarVersion: avatarVersion,
+            avatarId: avatarId,
             versionLookback: versionLookback
         )
     }
 
     /// L1 PNG lookup shared by `TryOnEditorModel` and the library actor (no draft composite required).
-    static func localAlignedOutfitCacheRelative(
+    /// Entries rendered on a different avatar are skipped (see `AlignedOutfitAvatarMatch`).
+    nonisolated static func localAlignedOutfitCacheRelative(
         root: URL,
         garmentIds: [String],
         avatarVersion: Int,
+        avatarId: String?,
         versionLookback: Int = 8
     ) -> String? {
         let sorted = Array(Set(garmentIds)).sorted()
@@ -232,38 +240,49 @@ actor TryOnLibrary {
                 let fileURL = root.appendingPathComponent(relative)
                 guard validatePNG(at: fileURL) else { continue }
                 let metaURL = root.appendingPathComponent(AlignedOutfitCacheMeta.relativePath(cacheKey: key))
-                if let data = try? Data(contentsOf: metaURL),
-                   let meta = try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: data),
-                   Set(meta.normalizedGarmentIds) != target {
-                    continue
-                }
-                writeMetaIfMissing(
-                    root: root,
-                    cacheKey: key,
-                    meta: AlignedOutfitCacheMeta(
-                        garmentIds: sorted,
-                        avatarVersion: version,
-                        processingVersion: pv
+                let meta = (try? Data(contentsOf: metaURL))
+                    .flatMap { try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: $0) }
+                if let meta, Set(meta.normalizedGarmentIds) != target { continue }
+                guard AlignedOutfitAvatarMatch.accepts(
+                    entryAvatarId: meta?.avatarId,
+                    currentAvatarId: avatarId,
+                    root: root
+                ) else { continue }
+                if meta?.avatarId == nil {
+                    writeMeta(
+                        root: root,
+                        cacheKey: key,
+                        meta: AlignedOutfitCacheMeta(
+                            garmentIds: sorted,
+                            avatarVersion: version,
+                            processingVersion: pv,
+                            avatarId: avatarId
+                        )
                     )
-                )
+                }
                 return relative
             }
         }
-        return relativeByMetaGarmentSet(root: root, target: target, requiredAvatarVersion: avatarVersion)
+        return relativeByMetaGarmentSet(
+            root: root,
+            target: target,
+            requiredAvatarVersion: avatarVersion,
+            avatarId: avatarId
+        )
     }
 
-    private static func writeMetaIfMissing(root: URL, cacheKey: String, meta: AlignedOutfitCacheMeta) {
+    nonisolated private static func writeMeta(root: URL, cacheKey: String, meta: AlignedOutfitCacheMeta) {
         let metaURL = root.appendingPathComponent(AlignedOutfitCacheMeta.relativePath(cacheKey: cacheKey))
-        guard !FileManager.default.fileExists(atPath: metaURL.path) else { return }
         guard let data = try? TryOnCoding.encoder.encode(meta) else { return }
         try? data.write(to: metaURL, options: .atomic)
     }
 
     /// Finds a valid L1 PNG when the on-disk hash used a different avatar version than the current lookback window.
-    private static func relativeByMetaGarmentSet(
+    nonisolated private static func relativeByMetaGarmentSet(
         root: URL,
         target: Set<String>,
-        requiredAvatarVersion: Int
+        requiredAvatarVersion: Int,
+        avatarId: String?
     ) -> String? {
         let directory = root.appendingPathComponent("outfits", isDirectory: true)
         guard let files = try? FileManager.default.contentsOfDirectory(
@@ -278,7 +297,12 @@ actor TryOnLibrary {
             guard let data = try? Data(contentsOf: fileURL),
                   let meta = try? TryOnCoding.decoder.decode(AlignedOutfitCacheMeta.self, from: data),
                   meta.avatarVersion == requiredAvatarVersion,
-                  Set(meta.normalizedGarmentIds) == target else { continue }
+                  Set(meta.normalizedGarmentIds) == target,
+                  AlignedOutfitAvatarMatch.accepts(
+                      entryAvatarId: meta.avatarId,
+                      currentAvatarId: avatarId,
+                      root: root
+                  ) else { continue }
             let relative = OutfitCompositeRecord.localRelativePath(cacheKey: stem)
             guard validatePNG(at: root.appendingPathComponent(relative)) else { continue }
             return relative

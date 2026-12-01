@@ -188,8 +188,17 @@ struct FullScreenTryOnView: View {
             .animation(.snappy, value: viewportScale)
             .task(id: "\(tryOn.avatar?.id ?? "")|\(wornSignature)") {
                 guard !isTabRoot || !model.worn.isEmpty else { return }
+                // Closet "Try On" always plays the outfit-change animation, even when the look is cached.
+                let animatesTryOn = model.consumeFullOutfitGeneratingUX() && tryOn.avatar != nil
+                if animatesTryOn { wornGenerations += 1 }
+                let started = Date()
                 await refreshTryOnForFullScreen()
                 await generateWornIfNeeded()
+                if animatesTryOn {
+                    let remaining = TryOnGeneratingOverlay.wardrobeDuration + 0.4 - Date().timeIntervalSince(started)
+                    if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
+                    wornGenerations -= 1
+                }
                 refreshShareSnapshot()
             }
             .task(id: showsFullOutfitGenerating) { await updateGeneratingOverlay() }
@@ -634,7 +643,12 @@ struct FullScreenTryOnView: View {
     }
 
     /// Runs `apply` straight away when `proposed` is already rendered; otherwise generates it first.
-    private func wearWhenReady(_ proposed: [ClothingCategory: ClothingItem], apply: @escaping () -> Void) {
+    /// `base` is the outfit on screen: a single-piece change edits it so the other pieces stay put.
+    private func wearWhenReady(
+        _ proposed: [ClothingCategory: ClothingItem],
+        base: AlignedOutfitSwapBase? = nil,
+        apply: @escaping () -> Void
+    ) {
         cancelGeneration()
         let ids = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
         guard tryOn.avatar != nil, !tryOn.canApplyAlignedCombo(garmentIds: ids) else {
@@ -645,7 +659,7 @@ struct FullScreenTryOnView: View {
         tryOn.activity = "Generating outfit…"
         pendingWorn = proposed
         generationTask = Task {
-            let failure = await generate(ids)
+            let failure = await generate(ids, base: base)
             guard !Task.isCancelled else { return }
             pendingWorn = nil
             if tryOn.activity == "Generating outfit…" { tryOn.activity = nil }
@@ -667,7 +681,6 @@ struct FullScreenTryOnView: View {
             guard let item = items.first(where: { $0.id == id }) else { return nil }
             return photo(for: item)
         }
-        _ = model.consumeFullOutfitGeneratingUX()
         wornGenerations += 1
         defer { wornGenerations -= 1 }
         let failure = await generate(ids)
@@ -686,7 +699,7 @@ struct FullScreenTryOnView: View {
         return !tryOn.canApplyAlignedCombo(garmentIds: garmentIds)
     }
 
-    private func generate(_ ids: [String]) async -> String? {
+    private func generate(_ ids: [String], base: AlignedOutfitSwapBase? = nil) async -> String? {
         tryOn.updateAlignedCacheContext(closet: items) { id in
             guard let item = items.first(where: { $0.id == id }) else { return nil }
             return photo(for: item)
@@ -697,7 +710,8 @@ struct FullScreenTryOnView: View {
             resolvePhoto: { id in
                 guard let item = items.first(where: { $0.id == id }) else { return nil }
                 return photo(for: item)
-            }
+            },
+            base: base
         )
         tryOn.reconcileOutfitCompositeIfNeeded()
         return failure
@@ -725,6 +739,23 @@ struct FullScreenTryOnView: View {
 
     private func clear(_ zone: Zone) {
         model.withoutWornHistory { clearUnbatched(zone) }
+    }
+
+    /// `model.worn` as it will be after `clear(zone)`.
+    private func wornAfterClearing(_ zone: Zone) -> [ClothingCategory: ClothingItem] {
+        var worn = model.worn
+        switch zone {
+        case .hat:
+            if worn[.accessories]?.isHeadwearLike == true { worn[.accessories] = nil }
+        case .shirt:
+            for category in zone.categories { worn[category] = nil }
+            if let accessory = worn[.accessories], accessory.isScarfLike || accessory.isTorsoAccessoryLike {
+                worn[.accessories] = nil
+            }
+        default:
+            for category in zone.categories { worn[category] = nil }
+        }
+        return worn
     }
 
     private func clearUnbatched(_ zone: Zone) {
@@ -763,9 +794,15 @@ struct FullScreenTryOnView: View {
     private func pick(_ item: ClothingItem) {
         let zone = Zone.wearing(item)
         let category = zone.categories.contains(item.category) ? item.category : zone.category
+        let base = tryOn.alignedOutfitSwapBase()
         if model.worn[category]?.id == item.id {
             cancelGeneration()
-            clear(zone)
+            let proposed = wornAfterClearing(zone)
+            if needsAlignedOutfitGeneration(garmentIds: TryOnEditorModel.alignedCacheGarmentIds(from: proposed)) {
+                wearWhenReady(proposed, base: base) { clear(zone) }
+            } else {
+                clear(zone)
+            }
             return
         }
         var placed = item
@@ -780,7 +817,7 @@ struct FullScreenTryOnView: View {
             return photo(for: item)
         }
         if needsAlignedOutfitGeneration(garmentIds: ids) {
-            wearWhenReady(proposed) { wear(placed, in: zone) }
+            wearWhenReady(proposed, base: base) { wear(placed, in: zone) }
         } else {
             wear(placed, in: zone)
         }

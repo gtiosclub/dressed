@@ -5,6 +5,8 @@ struct AlignedOutfitCacheMeta: Codable, Equatable {
     var garmentIds: [String]
     var avatarVersion: Int
     var processingVersion: Int
+    /// Avatar the outfit was rendered on. Nil for entries written before avatars were recorded.
+    var avatarId: String? = nil
 
     static func relativePath(cacheKey: String) -> String {
         "outfits/\(cacheKey).meta.json"
@@ -13,6 +15,37 @@ struct AlignedOutfitCacheMeta: Codable, Equatable {
     var normalizedGarmentIds: [String] {
         Array(Set(garmentIds)).sorted()
     }
+}
+
+/// Outfit renders belong to the pieces *and* the avatar they were drawn on.
+enum AlignedOutfitAvatarMatch {
+    nonisolated private static let legacyClaimFile = "legacy-outfit-cache-avatar-id.txt"
+
+    /// Entries without an avatar id predate avatar tagging; the first avatar to read them claims all of them.
+    nonisolated static func accepts(entryAvatarId: String?, currentAvatarId: String?, root: URL) -> Bool {
+        guard let current = currentAvatarId?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !current.isEmpty else { return true }
+        if let entry = entryAvatarId?.trimmingCharacters(in: .whitespacesAndNewlines), !entry.isEmpty {
+            return entry == current
+        }
+        let claimURL = root.appendingPathComponent(legacyClaimFile)
+        if let data = try? Data(contentsOf: claimURL),
+           let claimed = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !claimed.isEmpty {
+            return claimed == current
+        }
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try? Data(current.utf8).write(to: claimURL, options: .atomic)
+        return true
+    }
+}
+
+/// The outfit image currently on the avatar, used as the starting point when one piece changes.
+struct AlignedOutfitSwapBase: Sendable, Equatable {
+    /// Garment ids painted into `imagePath`.
+    var garmentIds: [String]
+    /// Relative to the try-on library root.
+    var imagePath: String
 }
 
 /// Shared cache-key inputs for prefetch, studio wear gates, and L1 lookup.

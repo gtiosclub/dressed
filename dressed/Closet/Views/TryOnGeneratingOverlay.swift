@@ -25,7 +25,7 @@ struct TryOnGeneratingOverlay: View {
     @State private var pixels: [UIImage] = []
     @State private var resultPixels: [UIImage] = []
 
-    private static let wardrobeDuration: Double = 4.8
+    static let wardrobeDuration: Double = 4.8
     private static let revealDuration: Double = 1.3
     /// Pixel columns, coarse to fine.
     private static let blockLevels = [24, 36, 52, 80, 128]

@@ -78,13 +78,13 @@ enum AlignedOutfitCloudCache {
         )
         #endif
         await TryOnCloudSync.restoreLocalAvatarIfNeeded(ownerId: ownerId)
-        guard let avatarVersion = await TryOnCloudSync.resolveAvatarVersionForCache(ownerId: ownerId) else {
+        guard let avatar = await TryOnCloudSync.resolveAvatarForCache(ownerId: ownerId) else {
             #if DEBUG
             NSLog("[AlignedOutfitCloudCache] reinstall hydrate skipped — no avatar version owner=%@", ownerId)
             #endif
             return 0
         }
-        let hydrated = await hydrateAllFromL2(ownerId: ownerId, avatarVersion: avatarVersion)
+        let hydrated = await hydrateAllFromL2(ownerId: ownerId, avatarVersion: avatar.version, avatarId: avatar.id)
         #if DEBUG
         let after = localAlignedOutfitPNGCount(ownerId: ownerId)
         NSLog(
@@ -103,10 +103,12 @@ enum AlignedOutfitCloudCache {
     static func hydrateAllFromL2(
         ownerId: String,
         avatarVersion: Int,
+        avatarId: String?,
         maxCount: Int = .max
     ) async -> Int {
         guard OutfitCompositeFunctions.isOwnerSignedIn(ownerId) else { return 0 }
         let library = TryOnLibrary(ownerId: ownerId)
+        let root = library.root
         var hydrated = 0
         do {
             let keys = try await OutfitCompositeFunctions.fetchCachedOutfitKeys(ownerId: ownerId)
@@ -114,12 +116,18 @@ enum AlignedOutfitCloudCache {
             for key in scan {
                 guard let record = try await OutfitCompositeFunctions.downloadMetadata(ownerId: ownerId, cacheKey: key),
                       record.status == .ready,
-                      record.storagePath != nil else { continue }
+                      record.storagePath != nil,
+                      AlignedOutfitAvatarMatch.accepts(
+                          entryAvatarId: record.avatarId,
+                          currentAvatarId: avatarId,
+                          root: root
+                      ) else { continue }
                 let sorted = record.garmentIds.sorted()
                 guard sorted.count >= 2 else { continue }
                 if await library.findAlignedOutfitCacheRelative(
                     garmentIds: sorted,
-                    avatarVersion: avatarVersion
+                    avatarVersion: avatarVersion,
+                    avatarId: avatarId
                 ) != nil {
                     continue
                 }
@@ -127,7 +135,8 @@ enum AlignedOutfitCloudCache {
                     library: library,
                     record: record,
                     garmentIds: sorted,
-                    avatarVersion: avatarVersion
+                    avatarVersion: avatarVersion,
+                    avatarId: avatarId
                 ) {
                     hydrated += 1
                 }
@@ -147,6 +156,7 @@ enum AlignedOutfitCloudCache {
     static func filterCombosNeedingServerRender(
         ownerId: String,
         avatarVersion: Int,
+        avatarId: String?,
         combos: [[String]]
     ) async -> [[String]] {
         let library = TryOnLibrary(ownerId: ownerId)
@@ -157,26 +167,31 @@ enum AlignedOutfitCloudCache {
             if await localWearableCache(
                 library: library,
                 garmentIds: sorted,
-                avatarVersion: avatarVersion
+                avatarVersion: avatarVersion,
+                avatarId: avatarId
             ) != nil {
                 continue
             }
             if let record = await readyRemoteRecordWithPNG(
                 ownerId: ownerId,
                 garmentIds: sorted,
-                avatarVersion: avatarVersion
+                avatarVersion: avatarVersion,
+                avatarId: avatarId,
+                root: library.root
             ) {
                 let hydrated = await hydrateFromRemote(
                     library: library,
                     record: record,
                     garmentIds: sorted,
-                    avatarVersion: avatarVersion
+                    avatarVersion: avatarVersion,
+                    avatarId: avatarId
                 )
                 if hydrated,
                    await localWearableCache(
                        library: library,
                        garmentIds: sorted,
-                       avatarVersion: avatarVersion
+                       avatarVersion: avatarVersion,
+                       avatarId: avatarId
                    ) != nil {
                     continue
                 }
@@ -212,7 +227,9 @@ enum AlignedOutfitCloudCache {
     private static func readyRemoteRecordWithPNG(
         ownerId: String,
         garmentIds: [String],
-        avatarVersion: Int
+        avatarVersion: Int,
+        avatarId: String?,
+        root: URL
     ) async -> OutfitCompositeRecord? {
         let target = Set(garmentIds)
         let currentPV = TryOnVersions.alignedOutfitProcessing
@@ -227,7 +244,12 @@ enum AlignedOutfitCloudCache {
                 guard let record = try? await OutfitCompositeFunctions.downloadMetadata(ownerId: ownerId, cacheKey: key),
                       record.status == .ready,
                       Set(record.garmentIds) == target,
-                      record.storagePath != nil else { continue }
+                      record.storagePath != nil,
+                      AlignedOutfitAvatarMatch.accepts(
+                          entryAvatarId: record.avatarId,
+                          currentAvatarId: avatarId,
+                          root: root
+                      ) else { continue }
                 if await remotePNGExists(path: record.storagePath) { return record }
             }
         }
@@ -247,9 +269,14 @@ enum AlignedOutfitCloudCache {
     private static func localWearableCache(
         library: TryOnLibrary,
         garmentIds: [String],
-        avatarVersion: Int
+        avatarVersion: Int,
+        avatarId: String?
     ) async -> String? {
-        await library.findAlignedOutfitCacheRelative(garmentIds: garmentIds, avatarVersion: avatarVersion)
+        await library.findAlignedOutfitCacheRelative(
+            garmentIds: garmentIds,
+            avatarVersion: avatarVersion,
+            avatarId: avatarId
+        )
     }
 
     @discardableResult
@@ -257,7 +284,8 @@ enum AlignedOutfitCloudCache {
         library: TryOnLibrary,
         record: OutfitCompositeRecord,
         garmentIds: [String],
-        avatarVersion: Int
+        avatarVersion: Int,
+        avatarId: String?
     ) async -> Bool {
         guard let path = record.storagePath else { return false }
         do {
@@ -276,7 +304,8 @@ enum AlignedOutfitCloudCache {
                 meta: AlignedOutfitCacheMeta(
                     garmentIds: garmentIds,
                     avatarVersion: avatarVersion,
-                    processingVersion: TryOnVersions.alignedOutfitProcessing
+                    processingVersion: TryOnVersions.alignedOutfitProcessing,
+                    avatarId: record.avatarId ?? avatarId
                 )
             )
             #if DEBUG
