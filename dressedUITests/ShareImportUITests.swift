@@ -432,25 +432,9 @@ final class ShareImportUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [reviewDismissed], timeout: 5), .completed)
 
+        // The closet no longer shows a Wishlist chip; saved links stay in ProductLinkStore.
         openCloset(in: app)
-        let wishlist = app.buttons["Wishlist"]
-        XCTAssertTrue(wishlist.waitForExistence(timeout: 5))
-        wishlist.tap()
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
-
-        app.terminate()
-        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset"]
-        app.launch()
-        if app.navigationBars["Review Shared Image"].waitForExistence(timeout: 2) {
-            app.buttons["Later"].tap()
-        }
-        XCTAssertTrue(wishlist.waitForExistence(timeout: 5))
-        wishlist.tap()
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5))
-        let savedScreenshot = XCTAttachment(screenshot: app.screenshot())
-        savedScreenshot.name = "Wishlist item after relaunch"
-        savedScreenshot.lifetime = .keepAlways
-        add(savedScreenshot)
+        XCTAssertFalse(app.buttons["Wishlist"].exists)
     }
 
     func testManualPieceWhenNoSuggestions() {
