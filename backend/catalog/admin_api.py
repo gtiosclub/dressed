@@ -34,7 +34,7 @@ class AdminApp:
                            [('Content-Type', kind), ('Content-Length', str(len(body)))])
             return [body]
         path, method = env.get('PATH_INFO', '/'), env['REQUEST_METHOD']
-        assets = {'/': ('index.html', 'text/html; charset=utf-8'),
+        assets = {'/favicon.svg': ('favicon.svg', 'image/svg+xml'), '/': ('index.html', 'text/html; charset=utf-8'),
                   '/admin.js': ('admin.js', 'text/javascript; charset=utf-8'),
                   '/admin.css': ('admin.css', 'text/css; charset=utf-8')}
         if method == 'GET' and path in assets:
