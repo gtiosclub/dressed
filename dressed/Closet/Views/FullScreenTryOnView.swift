@@ -47,8 +47,11 @@ struct FullScreenTryOnView: View {
   @State private var canvasHeight: CGFloat = 1
   @State private var canvasWidth: CGFloat = 1
   @State private var viewportSize: CGSize = .zero
-  /// Last scale within an active pinch — keeps zoom roughly centered while scaling.
+  /// Last scale within an active pinch — used with focal-point offset math while scaling.
   @State private var pinchScaleLast: CGFloat = 1
+  /// Pinch centroid in viewport coordinates (origin at viewport center), fixed for the active pinch.
+  @State private var pinchAnchorInViewport: CGPoint = .zero
+  @State private var pinchBeganForViewport = false
   /// Pinch / pan in progress — outfit tap zones must not steal touches.
   @State private var isViewportGestureActive = false
 
@@ -141,6 +144,17 @@ struct FullScreenTryOnView: View {
         case torso = "Torso"
         case legs = "Legs"
         case feet = "Feet"
+
+        /// Vertical band on the mini figure icon, as fractions of the figure canvas (head ≈ 0).
+        var miniFigureHighlight: (x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat)? {
+            switch self {
+            case .full: return nil
+            case .top: return (0.22, 0.02, 0.56, 0.20)
+            case .torso: return (0.14, 0.18, 0.72, 0.34)
+            case .legs: return (0.20, 0.50, 0.60, 0.36)
+            case .feet: return (0.26, 0.84, 0.48, 0.14)
+            }
+        }
     }
 
     // MARK: - Body
@@ -149,7 +163,7 @@ struct FullScreenTryOnView: View {
         avatarArea
             .background(DSColor.background.ignoresSafeArea())
             .overlay {
-                if showsGenerating, tryOn.avatar != nil {
+                if showsGenerating, showsFullOutfitGenerating, tryOn.avatar != nil {
                     TryOnGeneratingOverlay(
                         closet: items,
                         look: Array((pendingWorn ?? model.worn).values),
@@ -168,15 +182,26 @@ struct FullScreenTryOnView: View {
                 }
             }
             .overlay(alignment: .topLeading) { failureBanner }
+            .overlay(alignment: .topTrailing) { topZoomRegionBadge }
             .overlay(alignment: .bottom) { bottomToolBar }
             .animation(.easeInOut(duration: 0.3), value: showsGenerating)
             .animation(.snappy, value: viewportScale)
             .task(id: "\(tryOn.avatar?.id ?? "")|\(wornSignature)") {
+                guard !isTabRoot || !model.worn.isEmpty else { return }
+                // Closet "Try On" always plays the outfit-change animation, even when the look is cached.
+                let animatesTryOn = model.consumeFullOutfitGeneratingUX() && tryOn.avatar != nil
+                if animatesTryOn { wornGenerations += 1 }
+                let started = Date()
                 await refreshTryOnForFullScreen()
                 await generateWornIfNeeded()
+                if animatesTryOn {
+                    let remaining = TryOnGeneratingOverlay.wardrobeDuration + 0.4 - Date().timeIntervalSince(started)
+                    if remaining > 0 { try? await Task.sleep(for: .seconds(remaining)) }
+                    wornGenerations -= 1
+                }
                 refreshShareSnapshot()
             }
-            .task(id: isGenerating) { await updateGeneratingOverlay() }
+            .task(id: showsFullOutfitGenerating) { await updateGeneratingOverlay() }
             // Undo, redo or a pick from elsewhere replaces whatever was still generating.
             .onChange(of: wornSignature) { _, _ in cancelGeneration() }
             .fullScreenCover(item: $picker) { tab in
@@ -339,18 +364,35 @@ struct FullScreenTryOnView: View {
         }
     }
 
-    private func zoomRegionBadge(_ region: ZoomBodyRegion) -> some View {
-        HStack(spacing: DSSpacing.xs) {
-            DSIcon("TablerArrowsDiagonalMinimize2", size: 14)
-            Text(region.rawValue)
-                .font(DSFont.badge.weight(.semibold))
+    private func zoomRegionMiniFigure(_ region: ZoomBodyRegion) -> some View {
+        let canvas = CGSize(width: 22, height: 34)
+        return ZStack(alignment: .topLeading) {
+            DSIcon("TablerMan", size: 26)
+                .foregroundStyle(DSColor.iconMuted.opacity(0.9))
+                .frame(width: canvas.width, height: canvas.height)
+
+            if let band = region.miniFigureHighlight {
+                let rect = RoundedRectangle(cornerRadius: 2, style: .continuous)
+                rect
+                    .fill(DSColor.brand.opacity(0.22))
+                    .overlay(rect.stroke(DSColor.brand, lineWidth: 1.25))
+                    .frame(width: band.width * canvas.width, height: band.height * canvas.height)
+                    .offset(x: band.x * canvas.width, y: band.y * canvas.height)
+            }
         }
-        .foregroundStyle(DSColor.textStrong)
-        .padding(.horizontal, DSSpacing.sm)
-        .padding(.vertical, DSSpacing.xs)
-        .background(.thinMaterial, in: Capsule())
+        .padding(DSSpacing.xs)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: DSRadius.sm, style: .continuous))
         .accessibilityIdentifier("tryon.zoom-region")
         .accessibilityLabel("Zoomed in, showing \(region.rawValue)")
+    }
+
+    @ViewBuilder
+    private var topZoomRegionBadge: some View {
+        if tryOn.avatar != nil, displayedZoomRegion != .full {
+            zoomRegionMiniFigure(displayedZoomRegion)
+                .padding(.trailing, DSSpacing.lg)
+                .padding(.top, DSSpacing.sm)
+        }
     }
 
     private var bottomToolBar: some View {
@@ -362,9 +404,6 @@ struct FullScreenTryOnView: View {
                 redo: { model.redo(available: itemIDs) }
             )
             Spacer(minLength: DSSpacing.sm)
-            if let region = zoomRegionLabel {
-                zoomRegionBadge(region)
-            }
             if isTabRoot {
                 avatarPhotoButton
             }
@@ -374,14 +413,31 @@ struct FullScreenTryOnView: View {
         .padding(.bottom, DSSpacing.sm)
     }
 
-    private var zoomRegionLabel: ZoomBodyRegion? {
-        guard viewportScale > 1.05, canvasHeight > 1 else { return nil }
+    private var displayedZoomRegion: ZoomBodyRegion {
+        guard viewportScale > 1.05, canvasHeight > 1 else { return .full }
         let y = figureNormalizedYAtViewportCenter
         if y < 0.14 { return .top }
         if y < 0.40 { return .torso }
         if y < 0.72 { return .legs }
         if y > 0.88 { return .feet }
         return .torso
+    }
+
+    private func viewportAnchor(from startLocation: CGPoint) -> CGPoint {
+        CGPoint(
+            x: startLocation.x - viewportSize.width / 2,
+            y: startLocation.y - viewportSize.height / 2
+        )
+    }
+
+    /// Keeps the point under `anchor` fixed on screen while scale moves from `fromScale` to `toScale`.
+    private func offsetPinchingAt(anchor: CGPoint, fromScale: CGFloat, toScale: CGFloat, offset: CGSize) -> CGSize {
+        guard fromScale > 0.001 else { return offset }
+        let ratio = toScale / fromScale
+        return CGSize(
+            width: anchor.x * (1 - ratio) + offset.width * ratio,
+            height: anchor.y * (1 - ratio) + offset.height * ratio
+        )
     }
 
     /// 0 = figure head, 1 = feet — at the center of the visible viewport.
@@ -427,7 +483,7 @@ struct FullScreenTryOnView: View {
             .offset(viewportOffset)
             .contentShape(Rectangle())
             .highPriorityGesture(viewportMagnification)
-            .simultaneousGesture(viewportPan)
+            .simultaneousGesture(viewportPan, including: .subviews)
             .frame(width: size.width, height: size.height)
             .frame(width: geo.size.width, height: geo.size.height)
             .onAppear {
@@ -447,16 +503,21 @@ struct FullScreenTryOnView: View {
     }
 
     private var viewportMagnification: some Gesture {
-        MagnificationGesture()
+        MagnifyGesture()
             .onChanged { value in
                 isViewportGestureActive = true
-                let next = min(max(viewportScaleBase * value, 1), Self.maxViewportScale)
-                let previous = pinchScaleLast > 0 ? pinchScaleLast : viewportScale
-                if previous > 1.001, next != previous {
-                    let ratio = next / previous
-                    viewportOffset = CGSize(
-                        width: viewportOffset.width * ratio,
-                        height: viewportOffset.height * ratio
+                if !pinchBeganForViewport {
+                    pinchAnchorInViewport = viewportAnchor(from: value.startLocation)
+                    pinchBeganForViewport = true
+                }
+                let next = min(max(viewportScaleBase * value.magnification, 1), Self.maxViewportScale)
+                let previous = pinchScaleLast > 0 ? pinchScaleLast : viewportScaleBase
+                if abs(next - previous) > 0.0001 {
+                    viewportOffset = offsetPinchingAt(
+                        anchor: pinchAnchorInViewport,
+                        fromScale: previous,
+                        toScale: next,
+                        offset: viewportOffset
                     )
                 }
                 pinchScaleLast = next
@@ -468,6 +529,8 @@ struct FullScreenTryOnView: View {
                 pinchScaleLast = viewportScale
                 viewportOffset = clampedOffset(viewportOffset, scale: viewportScale)
                 viewportOffsetBase = viewportOffset
+                pinchAnchorInViewport = .zero
+                pinchBeganForViewport = false
                 if viewportScale < 1.02 {
                     withAnimation(.interactiveSpring(duration: 0.35, extraBounce: 0.12)) {
                         viewportScale = 1
@@ -526,11 +589,18 @@ struct FullScreenTryOnView: View {
 
     // MARK: - Generation
 
-    private var isGenerating: Bool { pendingWorn != nil || wornGenerations > 0 || tryOn.isBusy }
+    private var activeCacheGarmentIds: [String] {
+        TryOnEditorModel.alignedCacheGarmentIds(from: pendingWorn ?? model.worn)
+    }
+
+    /// Full sparkle transition only for saved-outfit / closet full-combo apply (see `wearWhenReady`).
+    private var showsFullOutfitGenerating: Bool {
+        pendingWorn != nil || wornGenerations > 0
+    }
 
     /// Shows the overlay for renders that take a while, then reveals the result before removing it.
     private func updateGeneratingOverlay() async {
-        if isGenerating {
+        if showsFullOutfitGenerating {
             revealImage = nil
             guard !showsGenerating else { return }
             try? await Task.sleep(for: .milliseconds(250))
@@ -573,7 +643,12 @@ struct FullScreenTryOnView: View {
     }
 
     /// Runs `apply` straight away when `proposed` is already rendered; otherwise generates it first.
-    private func wearWhenReady(_ proposed: [ClothingCategory: ClothingItem], apply: @escaping () -> Void) {
+    /// `base` is the outfit on screen: a single-piece change edits it so the other pieces stay put.
+    private func wearWhenReady(
+        _ proposed: [ClothingCategory: ClothingItem],
+        base: AlignedOutfitSwapBase? = nil,
+        apply: @escaping () -> Void
+    ) {
         cancelGeneration()
         let ids = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
         guard tryOn.avatar != nil, !tryOn.canApplyAlignedCombo(garmentIds: ids) else {
@@ -581,11 +656,13 @@ struct FullScreenTryOnView: View {
             return
         }
         tryOn.message = nil
+        tryOn.activity = "Generating outfit…"
         pendingWorn = proposed
         generationTask = Task {
-            let failure = await generate(ids)
+            let failure = await generate(ids, base: base)
             guard !Task.isCancelled else { return }
             pendingWorn = nil
+            if tryOn.activity == "Generating outfit…" { tryOn.activity = nil }
             if let failure {
                 tryOn.message = failure
             } else {
@@ -599,7 +676,11 @@ struct FullScreenTryOnView: View {
         guard tryOn.avatar != nil, tryOn.draft != nil, pendingWorn == nil else { return }
         let worn = model.worn
         let ids = TryOnEditorModel.alignedCacheGarmentIds(from: worn)
-        guard !tryOn.canApplyAlignedCombo(garmentIds: ids) else { return }
+        guard needsAlignedOutfitGeneration(garmentIds: ids) else { return }
+        tryOn.updateAlignedCacheContext(closet: items) { id in
+            guard let item = items.first(where: { $0.id == id }) else { return nil }
+            return photo(for: item)
+        }
         wornGenerations += 1
         defer { wornGenerations -= 1 }
         let failure = await generate(ids)
@@ -611,15 +692,29 @@ struct FullScreenTryOnView: View {
         }
     }
 
-    private func generate(_ ids: [String]) async -> String? {
-        await AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).generate(
+    /// Multi-piece combo missing from L1; single-piece or cached combos stay quiet.
+    private func needsAlignedOutfitGeneration(garmentIds: [String]) -> Bool {
+        guard tryOn.avatar != nil else { return false }
+        guard garmentIds.count >= 2 else { return false }
+        return !tryOn.canApplyAlignedCombo(garmentIds: garmentIds)
+    }
+
+    private func generate(_ ids: [String], base: AlignedOutfitSwapBase? = nil) async -> String? {
+        tryOn.updateAlignedCacheContext(closet: items) { id in
+            guard let item = items.first(where: { $0.id == id }) else { return nil }
+            return photo(for: item)
+        }
+        let failure = await AlignedOutfitPrefetchCoordinator.shared(for: tryOn.closetOwnerId).generate(
             garmentIds: ids,
             closet: items,
             resolvePhoto: { id in
                 guard let item = items.first(where: { $0.id == id }) else { return nil }
                 return photo(for: item)
-            }
+            },
+            base: base
         )
+        tryOn.reconcileOutfitCompositeIfNeeded()
+        return failure
     }
 
     private func wornItem(in zone: Zone) -> ClothingItem? {
@@ -644,6 +739,23 @@ struct FullScreenTryOnView: View {
 
     private func clear(_ zone: Zone) {
         model.withoutWornHistory { clearUnbatched(zone) }
+    }
+
+    /// `model.worn` as it will be after `clear(zone)`.
+    private func wornAfterClearing(_ zone: Zone) -> [ClothingCategory: ClothingItem] {
+        var worn = model.worn
+        switch zone {
+        case .hat:
+            if worn[.accessories]?.isHeadwearLike == true { worn[.accessories] = nil }
+        case .shirt:
+            for category in zone.categories { worn[category] = nil }
+            if let accessory = worn[.accessories], accessory.isScarfLike || accessory.isTorsoAccessoryLike {
+                worn[.accessories] = nil
+            }
+        default:
+            for category in zone.categories { worn[category] = nil }
+        }
+        return worn
     }
 
     private func clearUnbatched(_ zone: Zone) {
@@ -682,9 +794,15 @@ struct FullScreenTryOnView: View {
     private func pick(_ item: ClothingItem) {
         let zone = Zone.wearing(item)
         let category = zone.categories.contains(item.category) ? item.category : zone.category
+        let base = tryOn.alignedOutfitSwapBase()
         if model.worn[category]?.id == item.id {
             cancelGeneration()
-            clear(zone)
+            let proposed = wornAfterClearing(zone)
+            if needsAlignedOutfitGeneration(garmentIds: TryOnEditorModel.alignedCacheGarmentIds(from: proposed)) {
+                wearWhenReady(proposed, base: base) { clear(zone) }
+            } else {
+                clear(zone)
+            }
             return
         }
         var placed = item
@@ -692,7 +810,17 @@ struct FullScreenTryOnView: View {
         var proposed = model.worn
         for covered in zone.categories { proposed[covered] = nil }
         proposed[category] = placed
-        wearWhenReady(proposed) { wear(placed, in: zone) }
+        cancelGeneration()
+        let ids = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
+        tryOn.updateAlignedCacheContext(closet: items) { id in
+            guard let item = items.first(where: { $0.id == id }) else { return nil }
+            return photo(for: item)
+        }
+        if needsAlignedOutfitGeneration(garmentIds: ids) {
+            wearWhenReady(proposed, base: base) { wear(placed, in: zone) }
+        } else {
+            wear(placed, in: zone)
+        }
     }
 
     private func pick(_ outfit: Outfit) {

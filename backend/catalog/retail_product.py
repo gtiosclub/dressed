@@ -34,7 +34,7 @@ def from_candidate(candidate, observed_at):
         result["evidence"]["photos"]["method"] = "serpapi.immersive_product.thumbnails"
     for raw in candidate.get("offers", []) + candidate.get("pendingOffers", []):
         offer = empty_offer(observed_at)
-        for key in ("merchant", "productURL", "redirectURL", "priceText", "availability", "variantVerified"):
+        for key in ("merchant", "productURL", "redirectURL", "priceText", "amount", "currency", "availability", "variantVerified"):
             if key in raw:
                 offer[key] = raw[key]
         result["evidence"][f"offers.{len(result['offers'])}"] = {

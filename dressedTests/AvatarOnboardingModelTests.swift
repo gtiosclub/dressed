@@ -84,6 +84,13 @@ final class AvatarOnboardingModelTests: XCTestCase {
         XCTAssertTrue(message.contains("credits"))
     }
 
+    func testRejectedKeyExplainsOpenAIKey() {
+        let message = AvatarOnboardingModel.message(for: TryOnImageError.rejectedKey)
+        XCTAssertTrue(message.localizedCaseInsensitiveContains("OpenAI"))
+        XCTAssertTrue(message.localizedCaseInsensitiveContains("rejected"))
+        XCTAssertFalse(message.localizedCaseInsensitiveContains("unavailable right now"))
+    }
+
     func testCompletingHidesOnboardingForThatOwnerOnly() {
         XCTAssertTrue(AvatarOnboardingStore.needsOnboarding(ownerId: ownerId, arguments: []))
         AvatarOnboardingModel(ownerId: ownerId, creator: PreviewAvatarCreator()).complete()

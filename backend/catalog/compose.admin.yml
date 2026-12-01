@@ -1,0 +1,23 @@
+services:
+  admin:
+    build:
+      context: .
+      dockerfile: Dockerfile.admin
+    environment:
+      DRESSED_ADMIN_OPERATORS: ${DRESSED_ADMIN_OPERATORS:?Set the operator token mapping}
+      DRESSED_IMPORT_MODE: ${DRESSED_IMPORT_MODE:-fixture}
+      DRESSED_IMPORT_DB: /data/imports.sqlite
+    ports:
+      - "127.0.0.1:8769:8769"
+    volumes:
+      - import-data:/data
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  import-data:

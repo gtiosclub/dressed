@@ -1,0 +1,2 @@
+# Linux server entrypoint; the local preview and admin tests use the standard library.
+gunicorn==23.0.0

@@ -37,7 +37,7 @@ After a closet save, `ClosetCloudSync` uploads the JPEG to [ImgBB](https://api.i
 
 ## OpenAI key for avatar and try-on (Debug only)
 
-Avatar onboarding and closet try-on call the OpenAI Images API directly from Debug builds. Do not put the key in source, a plist or the shared scheme. Duplicate the `dressed` scheme (Product > Scheme > Manage Schemes), untick **Shared** so it is saved under the ignored `xcuserdata/`, then add `OPENAI_API_KEY` under Run > Arguments > Environment Variables. The variable exists only when Xcode launches the app; opening the app from the home screen runs without a key. Release builds never have a key. Without one, onboarding shows "isn't turned on in this build yet" and the Avatar tab shows its empty state. Use `-mockAvatarCreator` to check the onboarding UI without a key. Each launch allows 40 paid image requests (`TryOnRequestBudget`); set `OPENAI_MAX_REQUESTS` in the same scheme to change it, and watch the Xcode console for `[TryOn] OpenAI image request n of 40`. Only test with your own photo or a consented test photo.
+Avatar onboarding and closet try-on call the OpenAI Images API directly from Debug builds. With `FIREBASE_BLAZE_PREFETCH=1`, aligned-outfit cache can render on Blaze using the server secret; **avatar onboarding still requires `OPENAI_API_KEY` in the Run scheme** (or skip onboarding when a cloud avatar restores on sign-in). Do not put the key in source, a plist or the shared scheme. Duplicate the `dressed` scheme (Product > Scheme > Manage Schemes), untick **Shared** so it is saved under the ignored `xcuserdata/`, then add `OPENAI_API_KEY` under Run > Arguments > Environment Variables. The variable exists only when Xcode launches the app; opening the app from the home screen runs without a key. Release builds never have a key. Without one, onboarding shows "isn't turned on in this build yet" and the Avatar tab shows its empty state. Use `-mockAvatarCreator` to check the onboarding UI without a key. Each launch allows 40 paid image requests (`TryOnRequestBudget`); set `OPENAI_MAX_REQUESTS` in the same scheme to change it, and watch the Xcode console for `[TryOn] OpenAI image request n of 40`. Only test with your own photo or a consented test photo.
 
 ## On-device recognition and speed test
 
@@ -183,3 +183,24 @@ Quit InjectionNext and run `defaults delete com.johnholdsworth.InjectionNext mcp
 - The app also built and launched on the iOS 27.0 iPhone 17 Pro simulator (`FD33AE58-4F68-4424-9D01-5BC234410D90`). Real test-account sign-in succeeded there, and an agent screenshot showed the My Closet screen. This is the newest runtime installed with Xcode 27.0 on this Mac; Apple's latest public iOS patch release at the time was [27.0.1](https://support.apple.com/en-us/100100).
 
 On October 18, an app installed from a `CODE_SIGNING_ALLOWED=NO` build reproduced Firebase Auth's `SecItemCopyMatching (-34018)` startup error on that simulator. The unsigned output identified itself as `dressed` and had no usable signing identity. Rebuilding without that override produced the expected `gtiosclub.dressed` identifier; after installation, Firebase restored the existing test session and the startup Keychain error was absent. This checks session restoration, not a fresh credential submission or a physical-device build.
+
+## Account and catalog checks (December 1)
+
+Normal Debug and Release accounts start empty. Do not use `-skipDemoCloset` to
+claim this works: no opt-out flag should be needed. Demo clothing now requires
+`-mockSignedIn -seedDemoCloset`, and fictional Friends posts require
+`-mockSignedIn -seedFriendsFixture`. Existing `-seedClosetFixture` UI tests still
+work in mocked sessions even when `-skipDemoCloset` is present.
+
+Normal catalog browsing uses Firestore and reads all pages; the bundle is only
+a cutout/vector cache. Use the normal Firebase sign-in to verify it.
+
+December 1 verification: the original empty-account regression failed with 10
+clothing items and 2 outfits before the seeding guard changed. The corrected
+account-default, Firestore-catalog, catalog-matching and post-publication suites
+pass 22 tests. Firebase emulator access checks pass 22 tests, including pagination
+past 200 records, guest denial and author impersonation denial. The app builds and
+launches on the iOS simulator without mock launch flags. A fresh-account signup
+walkthrough has not been completed; unit tests are not a substitute for that UI check.
+SwiftLint is unavailable in this environment. Existing actor-isolation warnings
+remain outside this change.

@@ -77,6 +77,7 @@ struct Authentication: View {
         .padding(DSSpacing.lg)
         .frame(maxHeight: .infinity)
         .background(DSColor.background.contentShape(Rectangle()).onTapGesture { focus = nil })
+        .preferredColorScheme(.light)
         .animation(.snappy(duration: 0.25), value: errorMessage)
         .enableInjection()
     }

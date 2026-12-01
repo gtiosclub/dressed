@@ -19,6 +19,19 @@ permissions:
   contents: read
 
 jobs:
+  catalog:
+    name: Product Import and Catalog Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Test catalog and shared imports
+        run: python3 -m unittest discover -s backend/catalog -p 'test_*.py'
+      - name: Test existing product link reader
+        run: python3 -m unittest discover -s backend/links -p 'test_*.py'
+
   build:
     name: Build iOS App
     runs-on: macos-latest

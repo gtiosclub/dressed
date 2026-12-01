@@ -2,7 +2,7 @@
 
 Builds the catalog the app ships in `dressed/Resources/CatalogPack.bundle`: clean product
 cutouts on a transparent background, a matching vector and a colour for each, plus the
-Firestore `catalogProducts` records and Discovery demo posts. The quality bar and the
+Firestore `catalogProducts` records. Account-owned posts are managed separately. The quality bar and the
 decisions behind it are in [docs/cutout-catalog-plan.md](../../../docs/cutout-catalog-plan.md).
 
 Runs on a Mac only (Apple Vision). Python needs Pillow, NumPy and SciPy, so use a
@@ -40,13 +40,12 @@ Keep downloaded feeds and images outside the repository.
 
    ```sh
    venv/bin/python publish_firestore.py --project out-fitted \
-       --manifest OUT/catalog-manifest.json --demo demo_posts.json [--apply]
+       --manifest OUT/catalog-manifest.json [--apply]
    ```
 
-   `catalogProducts` becomes exactly the manifest (other records are deleted). Demo posts
-   in `demo_posts.json` are written under `dressed_demo`; their photos ship in the app
-   (asset catalog or `dressed/Resources/DemoPosts.bundle/<id>.jpg`) and their pieces are
-   catalog products shown as cutouts.
+   Catalog records are upserted without deleting products outside the manifest.
+   This command never creates, modifies or deletes posts. Existing demo posts remain
+   unchanged until the owner provides real-author mappings; no arbitrary reassignment.
 
 ## Adding to the existing pack
 
@@ -73,3 +72,13 @@ their https URLs; `RetailCatalogRecord` already accepts that.
 
 Product images come from public retailer feeds. The owner accepted this for the
 prototype; review image-use rights before any public release.
+
+## Firestore source of truth (December 1, 2026)
+
+All 287 live catalog product IDs were verified against Firestore. Normal launches
+read `catalogProducts` in bounded 200-document pages until exhausted. The bundled
+287-product pack caches cutout pixels and matching vectors only; it cannot add a
+product to the live catalog or keep a removed product in import suggestions.
+Relative `cutouts/<id>.webp` references resolve to the bundled cache. Future hosted
+HTTPS cutout URLs remain supported. Image bytes do not belong in Firestore documents.
+The separate 100 unreviewed imports are not published catalog products.

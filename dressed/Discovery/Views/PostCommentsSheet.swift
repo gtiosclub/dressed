@@ -100,6 +100,7 @@ struct PostCommentsSheet: View {
             }
         }
         .tint(DSColor.brand)
+        .preferredColorScheme(.light)
     }
 
     private func commentRow(_ comment: PostComment) -> some View {
@@ -155,8 +156,15 @@ struct PostCommentsSheet: View {
     private var composer: some View {
         VStack(alignment: .trailing, spacing: DSSpacing.xs) {
             HStack(alignment: .bottom, spacing: DSSpacing.sm) {
-                TextField("Add a comment…", text: $model.draft, axis: .vertical)
+                TextField(
+                    "",
+                    text: $model.draft,
+                    prompt: Text("Add a comment…").foregroundStyle(DSColor.textMuted),
+                    axis: .vertical
+                )
                     .font(DSFont.body)
+                    .foregroundStyle(DSColor.textPrimary)
+                    .tint(DSColor.textPrimary)
                     .lineLimit(1...4)
                     .padding(.horizontal, DSSpacing.md)
                     .frame(minHeight: 50)

@@ -32,8 +32,10 @@ struct DSLabeledField: View {
         let placeholder = Text(prompt).foregroundStyle(DSColor.textMuted)
         if isSecure {
             SecureField("", text: $text, prompt: placeholder)
+                .foregroundStyle(DSColor.textPrimary)
         } else {
             TextField("", text: $text, prompt: placeholder)
+                .foregroundStyle(DSColor.textPrimary)
         }
     }
 }

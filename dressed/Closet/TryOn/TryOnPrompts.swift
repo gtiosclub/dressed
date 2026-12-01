@@ -210,15 +210,19 @@ enum TryOnPrompts {
         The figure must face the camera squarely (front view); no turned hips, no over-the-shoulder, no profile.
 
         WORN GARMENTS
-        Additional images are cutouts or photos of a person wearing each exact piece (backgrounds may be transparent). \
-        Match colors, patterns, logos, construction, fit, and natural drape on this avatar body. \
+        Additional images are cutouts or photos of a person wearing each exact piece (backgrounds may be transparent), \
+        one reference image per listed slot in list order after image 1. Each garment must match its own reference \
+        image — same color, pattern, cut, logos, construction, fit, and natural drape on this avatar body. \
+        Do not redesign, recolor, restyle, or swap a garment. Changing one slot (e.g. shoes) must not alter any other \
+        piece; keep every unchanged garment identical to its reference. \
         Wear all slots together — top, bottom, shoes, and headwear when listed.
         \(garmentLine)
 
         CONTINUITY (when avatar already shows an outfit)
         Do not change anything about garment pieces that stay the same as on the canonical avatar — same colors, folds, \
         wrinkles, hem lines, and fit. Only update the slot(s) you are replacing from the reference images; leave every \
-        unchanged slot visually identical to image 1, including fine wrinkles and fabric detail.
+        unchanged slot visually identical to its own reference image (and to image 1 where it already matches), \
+        including fine wrinkles and fabric detail.
 
         OUTPUT
         One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, \
@@ -229,6 +233,46 @@ enum TryOnPrompts {
         Return flat overlays, cropped regions, missing face, or cleared white rectangles above or below the torso.
         Do not draw props from the source photos (phones, bags, cups, accessories not listed as worn garments, pets, etc.). \
         Empty hands unless a listed garment requires otherwise.
+        """
+    }
+
+    /// Edits the outfit already on the avatar: only the listed slots change.
+    static func alignedOutfitSwap(
+        changed: [(slot: TryOnBodySlot, category: ClothingCategory, label: String)],
+        removed: [TryOnBodySlot],
+        kept: [(slot: TryOnBodySlot, category: ClothingCategory, label: String)],
+        avatarImageIndex: Int?
+    ) -> String {
+        let changedLines = changed.enumerated().map { index, piece in
+            "• \(piece.slot.displayName): put on \(piece.label) (\(piece.category.rawValue)) from image \(index + 2)"
+        }
+        let removedLines = removed.map { slot in
+            if let avatarImageIndex {
+                return "• \(slot.displayName): take it off and show what the bare avatar in image \(avatarImageIndex) wears there"
+            }
+            return "• \(slot.displayName): take it off"
+        }
+        let keptLine = kept.isEmpty
+            ? "Everything else in image 1."
+            : kept.map { "\($0.slot.displayName) (\($0.label))" }.joined(separator: ", ")
+        return """
+        TASK
+        Edit image 1, a dressed full-body figure. Change only these clothing slots:
+        \((changedLines + removedLines).joined(separator: "\n"))
+
+        KEEP EXACTLY AS IN IMAGE 1
+        \(keptLine). Same colors, fabric, folds, wrinkles, hems, fit, and position. Also keep the face, hair, skin, \
+        body shape, pose, framing, scale, and canvas position identical. Do not restyle, recolor, or redraw anything \
+        outside the slots being changed.
+
+        NEW PIECES
+        Each new piece must match its reference image: colors, patterns, logos, construction, and silhouette, \
+        fitted naturally to this body. Where a new piece meets a kept piece (tucked hem, waistband, cuffs over shoes), \
+        blend the boundary naturally without changing the kept piece.
+
+        OUTPUT
+        One 1024 wide by 1536 tall PNG of the same figure, transparent background, facing front, face visible, \
+        both feet on canvas. No text, props, or extra accessories.
         """
     }
 

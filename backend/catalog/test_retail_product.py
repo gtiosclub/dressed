@@ -14,6 +14,35 @@ def markup(value):
 
 
 class RetailProductTests(unittest.TestCase):
+    def test_nested_description_and_explicit_offer_fields_survive(self):
+        response = {'shopping_results': [{'product_id': '1', 'title': 'Jeans', 'immersive_product_page_token': 't'}]}
+        detail = {'product_results': {'about_the_product': {'description': 'Cotton denim'},
+                  'stores': [{'name': 'Store', 'link': URL, 'price': 'USD 49.95',
+                              'extracted_price': 49.95, 'currency': 'USD'}]}}
+        product = from_candidate(normalize_search(response, lambda _: detail, 1)[0], '2026-11-24T00:00:00Z')
+        self.assertEqual(product['description'], 'Cotton denim')
+        self.assertEqual(product['offers'][0]['amount'], '49.95')
+        self.assertEqual(product['offers'][0]['currency'], 'USD')
+
+    def test_dollar_symbol_does_not_invent_currency_and_installment_is_not_item_price(self):
+        response = {'shopping_results': [{'product_id': '1', 'title': 'Jeans', 'immersive_product_page_token': 't'}]}
+        detail = {'product_results': {'stores': [{'name': 'Store', 'link': URL, 'price': '$10/mo',
+                  'extracted_price': 10, 'monthly_payment_duration': 12}]}}
+        product = from_candidate(normalize_search(response, lambda _: detail, 1)[0], '2026-11-24T00:00:00Z')
+        self.assertIsNone(product['offers'][0]['amount'])
+        self.assertIsNone(product['offers'][0]['currency'])
+
+    def test_target_source_gets_detail_budget_before_other_merchants(self):
+        response = {'shopping_results': [
+            {'product_id': 'other', 'title': 'Other', 'source': 'Other store', 'immersive_product_page_token': 'other'},
+            {'product_id': 'target', 'title': 'Jeans', 'source': 'Hollister Co - Official', 'immersive_product_page_token': 'target'}]}
+        seen = []
+        def resolve(token):
+            seen.append(token)
+            return {'product_results': {'stores': []}}
+        normalize_search(response, resolve, 1, preferred_sources=['Hollister Co - Official'])
+        self.assertEqual(seen, ['target'])
+
     def test_detail_gallery_and_options_are_retained_without_selecting_variant(self):
         response = {"shopping_results": [{"product_id": "1", "title": "Jeans", "immersive_product_page_token": "token"}]}
         detail = {"product_results": {"brand": "Example", "thumbnails": ["https://img.example/front.jpg", "https://img.example/back.jpg"],

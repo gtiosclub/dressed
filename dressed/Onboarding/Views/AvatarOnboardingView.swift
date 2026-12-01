@@ -185,11 +185,19 @@ struct AvatarOnboardingView: View {
                     .accessibilityLabel("Your full-body photo")
             }
         } actions: {
+            if !TryOnAPIKey.canCreateAvatarOnDevice {
+                Text(AvatarOnboardingModel.message(for: TryOnImageError.missingAPIKey))
+                    .font(DSFont.body)
+                    .foregroundStyle(DSColor.textMuted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button { model.createAvatar() } label: {
                 Label("Create Avatar", tabler: "TablerSparkles").frame(maxWidth: .infinity)
             }
             .buttonStyle(.ds(.primary))
             .accessibilityIdentifier("onboarding.createAvatar")
+            .disabled(!TryOnAPIKey.canCreateAvatarOnDevice)
 
             Button { model.retake() } label: {
                 Text("Choose Another Photo").frame(maxWidth: .infinity)

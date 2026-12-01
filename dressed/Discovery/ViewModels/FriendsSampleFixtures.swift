@@ -2,7 +2,7 @@ import Foundation
 
 #if DEBUG
 /// Ten sample posts from made-up friends, shown in Friends (Debug builds only) while the signed-in
-/// account has no real friends' posts, so the rail can be demoed. They use bundled demo photos, never
+/// account has no real friends' posts and `-seedFriendsFixture` explicitly enables them in a mocked session. They use bundled demo photos, never
 /// reach the backend, and disappear as soon as a real followed or own post exists.
 enum FriendsSampleFixtures {
     static let idPrefix = "friends_sample_"

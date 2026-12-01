@@ -1,4 +1,6 @@
 import XCTest
+import UIKit
+import FirebaseFirestore
 @testable import dressed
 
 @MainActor
@@ -37,6 +39,59 @@ final class SocialFullFeaturesTests: XCTestCase {
             upsertedProfiles.append(profile)
             stored[profile.id] = profile
         }
+    }
+
+    func testProfileUpdatePreservesExactFirestoreCreationTimestamp() throws {
+        let original = Timestamp(seconds: 1_795_811_863, nanoseconds: 595_295_000)
+        let roundTripped = Timestamp(date: original.dateValue())
+        XCTAssertNotEqual(original, roundTripped, "Fixture must reproduce Date precision loss")
+        let update = FirebaseUserProfileFunctions.preservingCreationTimestamp(
+            ["createdAt": roundTripped, "avatarPath": "profilePhotos/alice/new.jpg"],
+            existing: ["createdAt": original]
+        )
+        XCTAssertEqual(update["createdAt"] as? Timestamp, original)
+        XCTAssertEqual(update["avatarPath"] as? String, "profilePhotos/alice/new.jpg")
+    }
+
+    private final class MockProfilePhotos: ProfilePhotoFunctions {
+        var uploaded: [String] = []
+        var deleted: [String] = []
+        func upload(_ jpeg: Data, ownerId: String, photoId: String) async throws -> String {
+            let path = "profilePhotos/\(ownerId)/\(photoId).jpg"
+            uploaded.append(path)
+            return path
+        }
+        func delete(path: String) async throws { deleted.append(path) }
+        func load(path: String) async throws -> UIImage? { nil }
+    }
+
+    func testProfilePhotoSavePersistsReferenceAndDeletesPreviousPhoto() async throws {
+        let service = MockUserProfileService()
+        let photos = MockProfilePhotos()
+        let store = UserProfileStore(service: service, photos: photos)
+        try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Alice", photoJPEG: Data([1]))
+        let first = try XCTUnwrap(store.profile(for: "alice")?.avatarPath)
+        XCTAssertEqual(first, photos.uploaded.first)
+        try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Alice", photoJPEG: Data([2]))
+        XCTAssertEqual(photos.deleted, [first])
+        XCTAssertEqual(service.stored["alice"]?.avatarPath, photos.uploaded.last)
+        XCTAssertNotEqual(first, photos.uploaded.last)
+    }
+
+    func testProfilePhotoFailedSaveCleansUploadAndPreservesProfile() async throws {
+        let service = MockUserProfileService()
+        let photos = MockProfilePhotos()
+        let store = UserProfileStore(service: service, photos: photos)
+        try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Alice", photoJPEG: Data([1]))
+        let original = store.profile(for: "alice")?.avatarPath
+        service.upsertError = StubError.failed
+        do {
+            try await store.saveOwnProfile(userId: "alice", username: "alice", displayName: "Changed", photoJPEG: Data([2]))
+            XCTFail("Expected failed save")
+        } catch {}
+        XCTAssertEqual(store.profile(for: "alice")?.avatarPath, original)
+        XCTAssertEqual(store.profile(for: "alice")?.displayName, "Alice")
+        XCTAssertEqual(photos.deleted, [try XCTUnwrap(photos.uploaded.last)])
     }
 
     private final class MockFollowService: FollowFunctions {

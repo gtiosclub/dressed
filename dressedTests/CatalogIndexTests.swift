@@ -40,6 +40,37 @@ final class CatalogIndexTests: XCTestCase {
             .write(to: directory.appendingPathComponent("vectors.bin"))
     }
 
+    @MainActor
+    func testMatcherUsesCloudMembershipAndMetadata() async throws {
+        try writePack([("removed", "tops", [1, 0]), ("active", "tops", [0, 1])])
+        let index = try CatalogIndex(directory: directory)
+        let cached = try XCTUnwrap(index.entries.last?.product)
+        let active = CatalogProduct(id: cached.id, sourceId: cached.sourceId, sourceName: cached.sourceName,
+            externalId: cached.externalId, title: "Updated cloud title", productURL: cached.productURL,
+            category: cached.category, brand: nil, imageURL: nil, priceCents: nil, currency: nil,
+            availability: "unknown", status: "active", lastCheckedAt: "", cutoutImageURL: cached.cutoutImageURL)
+        let catalog = CatalogFixture(products: [active])
+        let matcher = CatalogIndexMatcher(index: index, embedding: EmbeddingFixture(), catalog: catalog)
+        let matches = try await matcher.matches(for: Data(), category: .tops)
+        XCTAssertEqual(matches.map(\.id), ["active"])
+        XCTAssertEqual(matches.first?.product.title, "Updated cloud title")
+        let emptyMatcher = CatalogIndexMatcher(index: index, embedding: EmbeddingFixture(),
+                                               catalog: CatalogFixture(products: []))
+        let empty = try await emptyMatcher.matches(for: Data(), category: .tops)
+        XCTAssertTrue(empty.isEmpty, "A local vector must not resurrect an absent cloud product")
+    }
+
+    private struct EmbeddingFixture: PieceEmbedding {
+        func vector(for cutout: Data) async throws -> [Float] { [1, 0] }
+    }
+
+    private struct CatalogFixture: CatalogSearching {
+        let products: [CatalogProduct]
+        func search(query: String, category: ClothingCategory?) async throws -> CatalogSearchResponse {
+            CatalogSearchResponse(products: products, total: products.count, nextOffset: nil)
+        }
+    }
+
     func testNearestSearchesCategoryFirstThenFillsFromOthers() throws {
         try writePack([("far", "tops", [0, 1]), ("shoe", "shoes", [1, 0]),
                        ("near", "tops", [0.9, 0.436]), ("hat", "accessories", [0.8, 0.6])])

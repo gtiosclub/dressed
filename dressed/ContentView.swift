@@ -30,6 +30,7 @@ private struct SignedInRoot: View {
     let userId: String
 
     @State private var showsOnboarding: Bool
+    @State private var isSignInBootstrapComplete = false
 
     init(session: SessionViewModel, userId: String) {
         self.session = session
@@ -40,25 +41,34 @@ private struct SignedInRoot: View {
     var body: some View {
         Group {
             if showsOnboarding {
-                AvatarOnboardingView(
-                    ownerId: userId,
-                    creator: AvatarOnboardingStore.creator(ownerId: userId),
-                    onFinish: {
-                        withAnimation(.easeOut(duration: 0.25)) { showsOnboarding = false }
-                    }
-                )
-                .transition(.opacity)
+                if isSignInBootstrapComplete {
+                    AvatarOnboardingView(
+                        ownerId: userId,
+                        creator: AvatarOnboardingStore.creator(ownerId: userId),
+                        onFinish: {
+                            withAnimation(.easeOut(duration: 0.25)) { showsOnboarding = false }
+                        }
+                    )
+                    .transition(.opacity)
+                } else {
+                    ProgressView("Syncing your avatar and outfits…")
+                }
             } else {
                 AppTabs(session: session, userId: userId)
                     .transition(.opacity)
             }
         }
         .task(id: userId) {
-            guard showsOnboarding else { return }
-            if await TryOnCloudSync.hasCloudAvatar(ownerId: userId) {
+            isSignInBootstrapComplete = false
+            defer { isSignInBootstrapComplete = true }
+            AlignedOutfitCloudCache.resetSessionHydrateGate(ownerId: userId)
+            _ = await TryOnCloudSync.restoreLocalAvatarIfNeeded(ownerId: userId)
+            let hasLocalAvatar = await TryOnLibrary(ownerId: userId).snapshot().avatar != nil
+            if hasLocalAvatar {
                 AvatarOnboardingStore(ownerId: userId).markComplete()
-                showsOnboarding = false
+                withAnimation(.easeOut(duration: 0.25)) { showsOnboarding = false }
             }
+            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2(ownerId: userId, reason: "sign-in")
         }
     }
 }
@@ -224,7 +234,7 @@ private struct AppTabs: View {
                             for placement in outfit.placements {
                                 if let item = closet.item(id: placement.itemId) { worn[item.category] = item }
                             }
-                            studio.worn = worn
+                            studio.replaceWornFromClosetTryOn(worn)
                             selectedTab = 3
                         }
                     )
@@ -381,7 +391,7 @@ private struct AppTabs: View {
         .animation(.easeOut(duration: 0.2), value: isSearchingCloset)
         #if DEBUG
         .task {
-            if ProcessInfo.processInfo.arguments.contains("-seedClosetFixture") {
+            if DemoDataPolicy.allows("-seedClosetFixture") {
                 try? ClosetFixture.seed(into: closet)
             }
             DemoClosetSeeder.seedIfNeeded(closet: closet, outfits: outfits)

@@ -29,8 +29,11 @@ final class GarmentBodyPartCoordinator {
         self.tryOn = tryOn
     }
 
+    /// Body-part tiles are only drawn when tile compositing is on; otherwise generating them is wasted OpenAI work.
+    private static var generationEnabled: Bool { TryOnVersions.bodyPartTileCompositingEnabled }
+
     func itemSaved(_ item: ClothingItem, image: UIImage?) {
-        guard let image else { return }
+        guard Self.generationEnabled, let image else { return }
         if let tryOn {
             enqueue([item], photos: [item.id: image], tryOn: tryOn)
             return
@@ -55,6 +58,7 @@ final class GarmentBodyPartCoordinator {
     }
 
     func backfillFromCloset(items: [ClothingItem], imageLoader: @escaping (ClothingItem) -> UIImage?) {
+        guard Self.generationEnabled else { return }
         backfillTask?.cancel()
         backfillTask = Task {
             let pending = store.itemsNeedingGeneration(from: items, avatar: await currentAvatar())
@@ -73,6 +77,7 @@ final class GarmentBodyPartCoordinator {
 
     private func enqueue(_ items: [ClothingItem], photos: [String: UIImage], tryOn: TryOnEditorModel) {
         registerCachedBodyParts(items: items, tryOn: tryOn)
+        guard Self.generationEnabled else { return }
         let pending = store.itemsNeedingGeneration(from: items, avatar: tryOn.avatar)
         guard !pending.isEmpty else { return }
         Task {

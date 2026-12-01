@@ -16,6 +16,9 @@ enum TryOnAPIKey {
     static var isConfigured: Bool {
         !openAI.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    /// Outfit prefetch may use Blaze (`FIREBASE_BLAZE_PREFETCH=1`); avatar onboarding always uses the device key.
+    static var canCreateAvatarOnDevice: Bool { isConfigured }
 }
 
 enum TryOnImageError: LocalizedError {
@@ -77,7 +80,8 @@ struct TryOnImageClient: Sendable {
         prompt: String,
         images: [Data],
         quality: String,
-        ownerId: String
+        ownerId: String,
+        mask: Data? = nil
     ) async throws -> Data {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw TryOnImageError.missingAPIKey }
@@ -114,6 +118,14 @@ struct TryOnImageClient: Sendable {
             )
             body.append("Content-Type: image/png\r\n\r\n".data(using: .utf8)!)
             body.append(image)
+            body.append("\r\n".data(using: .utf8)!)
+        }
+        // Transparent pixels mark where the first image may change; OpenAI treats it as guidance.
+        if let mask {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"mask\"; filename=\"mask.png\"\r\n".data(using: .utf8)!)
+            body.append("Content-Type: image/png\r\n\r\n".data(using: .utf8)!)
+            body.append(mask)
             body.append("\r\n".data(using: .utf8)!)
         }
         body.append("--\(boundary)--\r\n".data(using: .utf8)!)

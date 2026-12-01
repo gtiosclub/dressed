@@ -157,7 +157,8 @@ struct AuthorProfileView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: DSSpacing.lg) {
-                    ProfileHeader(
+                    StoredProfileHeader(
+                        path: userProfiles.profile(for: authorId)?.avatarPath,
                         name: userProfiles.displayName(for: authorId),
                         username: userProfiles.handle(for: authorId)
                     )

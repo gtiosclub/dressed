@@ -734,3 +734,59 @@ Photo-library selection and manual name/category entry come first. Views display
 ## Live retailer catalog
 
 `FirebaseCatalogService` reads at most 200 `catalogProducts` documents for authenticated Discovery browsing. `RetailCatalogRecord` maps the catalog envelope into `CatalogProduct` while preserving nested `RetailProduct` photos, descriptions, options and offers. The For You feed adds a retailer shelf and a searchable full catalog without changing outfit/Friends routing. Catalog records remain separate from owned clothing and wishlist confirmation. Client catalog writes are denied. See [retailer implementation](retailer-import-implementation.md).
+
+## December 1: catalog and account-data boundaries
+
+Firestore `catalogProducts` is the normal app catalog source. The client reads
+all pages (200 records per request, ordered by document ID), filters active records
+and resolves cutout references against the local asset cache or an HTTPS URL. The
+287-product bundled pack is an image/vector cache, not an account seed or an
+authoritative membership list. Photo matching consults Firestore membership before
+returning locally indexed suggestions; manual product search uses cloud metadata.
+A cloud error is surfaced rather than silently falling back to fixture products.
+
+New accounts start with empty closets, outfits and follow lists. Debug builds do
+not seed data automatically. `-seedDemoCloset`, `-seedClosetFixture` and
+`-seedFriendsFixture` require an explicitly mocked session; normal Firebase
+authentication never activates them. Existing user data is not deleted.
+
+New posts use the authenticated Firebase UID through `FirebasePostPublisher`;
+Firestore rules reject author impersonation and allow only the author to delete
+a post. Catalog publishing no longer manufactures posts or prunes unrelated
+products. By Neal's explicit instruction, existing demo posts remain untouched
+until real-author mappings are supplied. The shared public feed may therefore
+still contain those historical demo posts; they are not newly seeded account data.
+
+## Custom profile photos (December 1, 2026)
+
+The profile editor selects an image through PhotosPicker and previews it before
+Save. `ProfilePhotoModel` re-encodes it as an orientation-corrected, metadata-free
+JPEG with an 800 px maximum dimension. `UserProfileStore` uploads through the
+injected `ProfilePhotoFunctions` service, then persists the returned Storage path
+in the existing `users/{uid}.avatarPath` field. No Auth photoURL or external image
+hosting is used. Own and author profile headers load that path with the authenticated
+Firebase Storage SDK and fall back to initials when unavailable.
+
+Profile media lives at `profilePhotos/{uid}/{UUID}.jpg`, separate from private
+closet images and try-on avatars. Storage rules allow only the owner to upload or
+delete, allow signed-in members to read, and limit uploads to nonempty JPEGs of at
+most 2 MiB. Each replacement gets a new path; a failed Firestore save triggers
+best-effort cleanup of the new image, and a successful save triggers best-effort
+cleanup of the previous image. Failed cleanup can leave an orphan object; there is
+no server cleanup job yet. Photo selection and dismissing without Save never upload.
+
+The Storage rule was deployed to `out-fitted` on December 1, 2026 after confirming
+it was the only difference from the live Storage rules. Emulator checks reproduce
+the old permission denial and pass with the new rule. Live testing also exposed
+Firestore's immutable `createdAt` check rejecting a timestamp re-encoded through
+Swift `Date` because its nanoseconds changed. Profile upserts now use a transaction
+that preserves the exact existing Firestore timestamp, without relaxing the rules.
+
+A normally signed iOS 27 simulator run with the existing real test-account session
+selected a sample landscape photo, saved it successfully, displayed it on the profile,
+and loaded the same photo after terminating and relaunching the app. A server read
+confirmed the new `avatarPath` and unchanged original `createdAt`. All 12 profile/social
+regression tests pass, including timestamp precision, replacement and failed-save
+cleanup; the 23 emulator rules tests passed before deployment. Cross-account UI
+rendering and physical-device upload remain untested. SwiftLint is not installed on
+the verification machine.

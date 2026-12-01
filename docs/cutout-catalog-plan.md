@@ -1,5 +1,7 @@
 # Cutout-only catalog, demo posts and catalog-based import
 
+> December 1 update: the current implementation uses Firestore for catalog membership, with bundled cutouts/vectors as a cache. New accounts start empty. The demo-post seeding and catalog-pruning steps below are historical plans and are superseded: existing demo posts stay unchanged pending actual-author mappings; catalog publishing must not create or delete posts. See [architecture](architecture.md#december-1-catalog-and-account-data-boundaries).
+
 Plan, November 29, 2026. Owner: `lead`.
 
 ## Status (November 29, 2026): implemented on branch `feature/cutout-catalog`

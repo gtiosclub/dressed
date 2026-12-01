@@ -61,8 +61,12 @@ async function storageHasOutfitPng(bucket, storagePath) {
   }
 }
 
-/** Any ready composite for this garment set + avatar (pv in lookback window). */
-async function findReadyComposite(db, bucket, uid, sorted, avatarVersion) {
+/**
+ * Any ready composite for this garment set + avatar (pv in lookback window).
+ * Records tagged with a different avatarId were rendered on an earlier avatar and do not count;
+ * untagged legacy records are accepted.
+ */
+async function findReadyComposite(db, bucket, uid, sorted, avatarVersion, avatarId) {
   for (let version = avatarVersion; version >= Math.max(1, avatarVersion - 8); version -= 1) {
     for (let pv = ALIGNED_OUTFIT_PV; pv >= Math.max(1, ALIGNED_OUTFIT_PV - PV_LOOKBACK); pv -= 1) {
       const key = cacheKey(sorted, version, pv);
@@ -71,6 +75,7 @@ async function findReadyComposite(db, bucket, uid, sorted, avatarVersion) {
       const data = doc.data();
       if (data?.status !== "ready") continue;
       if (!garmentIdsEqual(data.garmentIds, sorted)) continue;
+      if (avatarId && data.avatarId && data.avatarId !== avatarId) continue;
       if (!data.storagePath) continue;
       if (await storageHasOutfitPng(bucket, data.storagePath)) {
         return { key, storagePath: data.storagePath };
@@ -84,7 +89,7 @@ export async function renderOne({ uid, garmentIds, closet, avatarBuf, avatarVers
   const sorted = [...new Set(garmentIds)].sort();
   if (sorted.length < 2) return { key: null, skipped: true };
   const key = cacheKey(sorted, avatarVersion);
-  const existing = await findReadyComposite(db, bucket, uid, sorted, avatarVersion);
+  const existing = await findReadyComposite(db, bucket, uid, sorted, avatarVersion, avatarId);
   if (existing) return { key: existing.key, skipped: true };
 
   const missingIds = sorted.filter((id) => !closet.find((c) => c.id === id));

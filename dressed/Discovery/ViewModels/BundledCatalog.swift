@@ -2,8 +2,8 @@ import Foundation
 import ImageIO
 import UIKit
 
-/// The curated catalog shipped in the app: studio cutouts plus matching vectors, built and reviewed by
-/// `backend/catalog/cutouts`. Every signed-in user sees the same products; nothing is downloaded.
+/// Local cutout and vector cache built by `backend/catalog/cutouts`.
+/// Normal browsing and matching validate membership/metadata against Firestore.
 enum BundledCatalog {
     /// `CatalogPack.bundle` in the app, or in Debug the folder at `-catalogPackPath <folder>`.
     static let index: CatalogIndex? = {

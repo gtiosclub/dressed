@@ -288,15 +288,7 @@ struct AvatarStudioView: View {
             if model.worn[category]?.id == item.id {
                 model.worn[category] = nil
             } else {
-                var proposed = model.worn
-                proposed[category] = item
-                if !tryOn.canApplyStudioWorn(proposed) {
-                    #if DEBUG
-                    NSLog("[TryOn] tray skipped — aligned combo not cached")
-                    #endif
-                    return
-                }
-                // Replace whatever is currently worn in this category.
+                // Replace whatever is currently worn in this category; `syncFits` generates uncached combos.
                 model.worn[category] = item
             }
         }

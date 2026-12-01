@@ -79,17 +79,23 @@ enum TryOnCloudSync {
 
     /// Avatar version for outfit cache keys (local library, restore from cloud, or Firestore profile).
     static func resolveAvatarVersionForCache(ownerId: String) async -> Int? {
+        await resolveAvatarForCache(ownerId: ownerId)?.version
+    }
+
+    /// Avatar identity that outfit cache entries are keyed against (local avatar first, then the cloud profile).
+    static func resolveAvatarForCache(ownerId: String) async -> (id: String?, version: Int)? {
         guard Auth.auth().currentUser?.uid == ownerId else { return nil }
         await restoreLocalAvatarIfNeeded(ownerId: ownerId)
         let library = TryOnLibrary(ownerId: ownerId)
         let snapshot = await library.snapshot()
-        if let version = snapshot.avatar?.version { return version }
+        if let avatar = snapshot.avatar { return (avatar.id, avatar.version) }
         do {
             let doc = try await Firestore.firestore()
                 .collection("users").document(ownerId)
                 .collection("tryOn").document(profileDoc)
                 .getDocument(source: .server)
-            return doc.data()?["avatarVersion"] as? Int
+            guard let version = doc.data()?["avatarVersion"] as? Int else { return nil }
+            return (doc.data()?["avatarId"] as? String, version)
         } catch {
             return nil
         }

@@ -57,17 +57,29 @@ final class AlignedOutfitPrefetchCoordinator {
     _ = resolvePhoto
   }
 
+  /// True while a `requestCache` task exists for this combo (dedupe by sorted garment ids).
+  func isCacheRequestInFlight(garmentIds: [String]) -> Bool {
+    let sorted = Array(Set(garmentIds)).sorted()
+    guard sorted.count >= 2 else { return false }
+    let key = AlignedOutfitGenerationTracker.comboKey(sorted)
+    return cacheTasks[key] != nil
+  }
+
   /// Renders one garment-id combo when missing from L1/L2 (parallel with other combos).
+  /// `base` is the outfit on screen; when set, a miss edits that image instead of rendering from the bare avatar.
   func requestCache(
     garmentIds: [String],
     closet: [ClothingItem],
-    resolvePhoto: ((String) -> UIImage?)?
+    resolvePhoto: ((String) -> UIImage?)?,
+    base: AlignedOutfitSwapBase? = nil
   ) {
     guard Self.canRunRendering else { return }
     let sorted = Array(Set(garmentIds)).sorted()
     guard sorted.count >= 2 else { return }
     let key = AlignedOutfitGenerationTracker.comboKey(sorted)
-    if cacheTasks[key] != nil { return }
+    if cacheTasks[key] != nil || tracker.isGenerating(garmentIds: sorted) {
+      return
+    }
 
     cacheTasks[key] = Task { [weak self] in
       guard let self else { return }
@@ -89,7 +101,8 @@ final class AlignedOutfitPrefetchCoordinator {
       await self.runGarmentComboPrefetch(
         sorted: sorted,
         closet: closet,
-        resolvePhoto: resolvePhoto
+        resolvePhoto: resolvePhoto,
+        base: base
       )
 
       if await self.isSatisfiedInL1(garmentIds: sorted) {
@@ -109,11 +122,12 @@ final class AlignedOutfitPrefetchCoordinator {
   func prefetchGarmentComboAndWait(
     garmentIds: [String],
     closet: [ClothingItem],
-    resolvePhoto: ((String) -> UIImage?)?
+    resolvePhoto: ((String) -> UIImage?)?,
+    base: AlignedOutfitSwapBase? = nil
   ) async {
     let sorted = Array(Set(garmentIds)).sorted()
     guard sorted.count >= 2 else { return }
-    requestCache(garmentIds: sorted, closet: closet, resolvePhoto: resolvePhoto)
+    requestCache(garmentIds: sorted, closet: closet, resolvePhoto: resolvePhoto, base: base)
     let key = AlignedOutfitGenerationTracker.comboKey(sorted)
     await cacheTasks[key]?.value
   }
@@ -132,22 +146,22 @@ final class AlignedOutfitPrefetchCoordinator {
     }
   }
 
-  /// Renders a combo the user is waiting on, ahead of any queued background work. The render finishes
-  /// and is cached even if the caller stops waiting. Returns nil on success, otherwise a message.
+  /// Waits until this combo is cached (Blaze callable or on-device OpenAI). Returns nil on success.
   func generate(
     garmentIds: [String],
     closet: [ClothingItem],
-    resolvePhoto: ((String) -> UIImage?)?
+    resolvePhoto: ((String) -> UIImage?)?,
+    base: AlignedOutfitSwapBase? = nil
   ) async -> String? {
-    let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else {
-      return "Outfit generation isn’t set up on this build."
+    guard Self.canRunRendering else {
+      return "Outfit generation isn’t available on this build."
     }
-    let photo = makePhotoResolver(closet: closet, primaryItem: nil, primaryImage: nil, resolvePhoto: resolvePhoto)
-    let service = service
-    return await Task {
-      await service.prefetch(garmentIds: garmentIds, closet: closet, photo: photo, apiKey: apiKey)
-    }.value
+    let sorted = Array(Set(garmentIds)).sorted()
+    guard sorted.count >= 2 else { return nil }
+    if await isSatisfiedInL1(garmentIds: sorted) { return nil }
+    await prefetchGarmentComboAndWait(garmentIds: sorted, closet: closet, resolvePhoto: resolvePhoto, base: base)
+    if await isSatisfiedInL1(garmentIds: sorted) { return nil }
+    return "Outfit couldn’t be generated. Check connection or OpenAI credits."
   }
 
   func prefetchVisibleWornIfNeeded(
@@ -158,23 +172,27 @@ final class AlignedOutfitPrefetchCoordinator {
   }
 
   private func isSatisfiedInL1(garmentIds: [String]) async -> Bool {
-    guard let avatarVersion = await TryOnCloudSync.resolveAvatarVersionForCache(ownerId: ownerId) else {
+    guard let avatar = await TryOnCloudSync.resolveAvatarForCache(ownerId: ownerId) else {
       return false
     }
     let library = TryOnLibrary(ownerId: ownerId)
     return await library.findAlignedOutfitCacheRelative(
       garmentIds: garmentIds,
-      avatarVersion: avatarVersion
+      avatarVersion: avatar.version,
+      avatarId: avatar.id
     ) != nil
   }
 
   private func runGarmentComboPrefetch(
     sorted: [String],
     closet: [ClothingItem],
-    resolvePhoto: ((String) -> UIImage?)?
+    resolvePhoto: ((String) -> UIImage?)?,
+    base: AlignedOutfitSwapBase?
   ) async {
+    let deviceKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
+    let hasDeviceKey = TryOnAPIKey.isConfigured && !deviceKey.isEmpty
     if PrefetchDefaultOutfitsFunctions.isEnabled {
-      guard let avatarVersion = await TryOnCloudSync.resolveAvatarVersionForCache(ownerId: self.ownerId) else {
+      guard let avatar = await TryOnCloudSync.resolveAvatarForCache(ownerId: self.ownerId) else {
         #if DEBUG
         NSLog("[TryOn] requestCache aborted — no avatar version")
         #endif
@@ -182,15 +200,32 @@ final class AlignedOutfitPrefetchCoordinator {
       }
       var missing = await AlignedOutfitCloudCache.filterCombosNeedingServerRender(
         ownerId: self.ownerId,
-        avatarVersion: avatarVersion,
+        avatarVersion: avatar.version,
+        avatarId: avatar.id,
         combos: [sorted]
       )
       let library = TryOnLibrary(ownerId: self.ownerId)
       if missing.isEmpty,
-         await library.findAlignedOutfitCacheRelative(garmentIds: sorted, avatarVersion: avatarVersion) == nil {
+         await library.findAlignedOutfitCacheRelative(
+           garmentIds: sorted,
+           avatarVersion: avatar.version,
+           avatarId: avatar.id
+         ) == nil {
         missing = [sorted]
       }
       guard !missing.isEmpty else { return }
+
+      // The server only renders whole outfits; a piece swap edits the on-screen image on device instead.
+      if base != nil, hasDeviceKey {
+        await service.prefetch(
+          garmentIds: sorted,
+          closet: closet,
+          photo: makePhotoResolver(closet: closet, primaryItem: nil, primaryImage: nil, resolvePhoto: resolvePhoto),
+          apiKey: deviceKey,
+          base: base
+        )
+        return
+      }
 
       if ClosetCloudSync.canSync(ownerId: self.ownerId) {
         let needed = Set(missing.flatMap { $0 })
@@ -205,13 +240,18 @@ final class AlignedOutfitPrefetchCoordinator {
       let stats = await PrefetchDefaultOutfitsFunctions.prefetch(ownerId: self.ownerId, combos: missing)
       _ = await AlignedOutfitCloudCache.filterCombosNeedingServerRender(
         ownerId: self.ownerId,
-        avatarVersion: avatarVersion,
+        avatarVersion: avatar.version,
+        avatarId: avatar.id,
         combos: [sorted]
       )
-      if await library.findAlignedOutfitCacheRelative(garmentIds: sorted, avatarVersion: avatarVersion) != nil {
+      if await library.findAlignedOutfitCacheRelative(
+        garmentIds: sorted,
+        avatarVersion: avatar.version,
+        avatarId: avatar.id
+      ) != nil {
         return
       }
-      if stats.rendered > 0 { return }
+      if stats.rendered > 0, !Self.serverOpenAIAuthFailed(stats) { return }
       await fallbackDevicePrefetch(
         sorted: sorted,
         closet: closet,
@@ -221,8 +261,7 @@ final class AlignedOutfitPrefetchCoordinator {
       return
     }
 
-    let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return }
+    guard hasDeviceKey else { return }
     await self.service.prefetch(
       garmentIds: sorted,
       closet: closet,
@@ -232,8 +271,19 @@ final class AlignedOutfitPrefetchCoordinator {
         primaryImage: nil,
         resolvePhoto: resolvePhoto
       ),
-      apiKey: apiKey
+      apiKey: deviceKey,
+      base: base
     )
+  }
+
+  private static func serverOpenAIAuthFailed(_ stats: PrefetchDefaultOutfitsFunctions.PrefetchStats) -> Bool {
+    stats.errorMessages.contains { message in
+      let lower = message.lowercased()
+      return lower.contains("401")
+        || lower.contains("token_invalidated")
+        || lower.contains("invalid api key")
+        || lower.contains("incorrect api key")
+    }
   }
 
   private func fallbackDevicePrefetch(
@@ -242,8 +292,11 @@ final class AlignedOutfitPrefetchCoordinator {
     resolvePhoto: ((String) -> UIImage?)?,
     stats: PrefetchDefaultOutfitsFunctions.PrefetchStats
   ) async {
-    let billingBlocked = stats.errorMessages.contains { $0.localizedCaseInsensitiveContains("credit") }
-    if billingBlocked { return }
+    let billingBlocked = stats.errorMessages.contains {
+      let lower = $0.lowercased()
+      return lower.contains("credit") || lower.contains("billing")
+    }
+    if billingBlocked, !Self.serverOpenAIAuthFailed(stats) { return }
     let apiKey = TryOnAPIKey.openAI.trimmingCharacters(in: .whitespacesAndNewlines)
     guard TryOnAPIKey.isConfigured, !apiKey.isEmpty else { return }
     await service.prefetch(
