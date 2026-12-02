@@ -2,16 +2,19 @@
   "name": "dressed-functions",
   "description": "Outfit composite prefetch on closet item upload (parallel OpenAI)",
   "type": "module",
-  "engines": { "node": "22" },
+  "engines": {
+    "node": "22"
+  },
   "main": "index.js",
   "scripts": {
-    "lint": "node --check index.js && node --check prefetchCore.js && node --check openai.js && node --check combinations.js",
-    "test": "npm run lint"
+    "lint": "node --check index.js && node --check prefetchCore.js && node --check openai.js && node --check combinations.js && node --check catalogMatching.js && node --check catalogMatchingCore.js",
+    "test": "npm run lint && node --test tests/*.test.js"
   },
   "dependencies": {
     "firebase-admin": "^12.7.0",
     "firebase-functions": "^6.3.0",
     "form-data": "^4.0.2",
+    "google-auth-library": "9.15.1",
     "p-limit": "^6.2.0"
   }
 }

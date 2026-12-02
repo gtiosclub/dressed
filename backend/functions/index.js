@@ -131,3 +131,5 @@ export const prefetchOutfitsOnClosetItemCreated = onDocumentCreated(
     console.log(`Prefetch done: rendered=${rendered} skipped=${skipped} errors=${results.filter((r) => r?.error).length}`);
   }
 );
+// Uses the same initialized Firebase app and server credentials as the other callables.
+export { matchCatalogProducts, catalogMatchingConfiguration } from './catalogMatching.js';

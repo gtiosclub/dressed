@@ -1,0 +1,1442 @@
+{
+  "model": "hf-hub:Marqo/marqo-fashionSigLIP",
+  "revision": "c56244cc94f92419e8369fa71efdaf403b124ce8",
+  "indexTime": "2026-12-02T02:51:09.832531+00:00",
+  "products": [
+    {
+      "id": "3sixteen-10305462337777",
+      "category": "pants",
+      "sourceSHA256": "420b0c5fb4cb8f4bca3e1a16508cafab88a7c0db2c770ee2e17f52dfb584f9e9"
+    },
+    {
+      "id": "3sixteen-10305469219057",
+      "category": "tops",
+      "sourceSHA256": "edbf7ed5b81b025a29da2c83b69682c5f10f24ac04ecc00d8db87444bb39da26"
+    },
+    {
+      "id": "3sixteen-10305470628081",
+      "category": "pants",
+      "sourceSHA256": "fad06e61cb2d5299a0eabc502b99b9ae3dc8d5728dc69f4d83f1f188e7d8525c"
+    },
+    {
+      "id": "3sixteen-10305471283441",
+      "category": "pants",
+      "sourceSHA256": "faa60427ff8e594ad2b5067c69f3ba1b0fd7b5b404f2a5f3a6eacaf710c8357a"
+    },
+    {
+      "id": "3sixteen-10305471578353",
+      "category": "pants",
+      "sourceSHA256": "3534555addfc75aacc8e393be2a21afd675c34ca7254bc17154fb69360836466"
+    },
+    {
+      "id": "3sixteen-6839366254745",
+      "category": "pants",
+      "sourceSHA256": "c956e7ad6c7660c0f2ffecb4d08847c12bc0d3b8983974493325db72c04be8de"
+    },
+    {
+      "id": "3sixteen-9461044084977",
+      "category": "tops",
+      "sourceSHA256": "2ee1dfb6683129436045d2c8008d3f6de660320ec80183aeaf2318dc67550d4f"
+    },
+    {
+      "id": "3sixteen-9461044576497",
+      "category": "tops",
+      "sourceSHA256": "1e294d5abb0e810a72408b36f7d01db8a66a3d967c6c3e1d6272891d359288cf"
+    },
+    {
+      "id": "3sixteen-9682866700529",
+      "category": "tops",
+      "sourceSHA256": "edfab4e8734772b91ca146ed95c3129827d272be301bb047699848b25c738483"
+    },
+    {
+      "id": "3sixteen-9682866798833",
+      "category": "tops",
+      "sourceSHA256": "6c0614bc59f90539ef09d2eaf5397864af66d8a1423597b8eccefb3fb4dac225"
+    },
+    {
+      "id": "3sixteen-9738533175537",
+      "category": "tops",
+      "sourceSHA256": "bae83321288ef309b77607f40e62daab5e23f43af50971e098fe1860b30e3c16"
+    },
+    {
+      "id": "3sixteen-9789144334577",
+      "category": "pants",
+      "sourceSHA256": "0d1da9e5db16d1c144b76611b6e04db7d165acefbedf839ebb2e5a368edf9df5"
+    },
+    {
+      "id": "3sixteen-9796529193201",
+      "category": "pants",
+      "sourceSHA256": "1d151c6abb7e4a54d7d1dfb1fb3b8cd6c08207b74eacd92b1b30196d1528efaf"
+    },
+    {
+      "id": "a-ma-maniere-10411532091573",
+      "category": "shoes",
+      "sourceSHA256": "956b43694af05c832a71a426e2c85042546ad9a3c0f538ef53a24f30db96429f"
+    },
+    {
+      "id": "a-ma-maniere-10436455432373",
+      "category": "shoes",
+      "sourceSHA256": "6de89fd68ee7209e2b6aea53585b7b184e31bca408532f4b3c6f67fc35a03648"
+    },
+    {
+      "id": "a-ma-maniere-10583313580213",
+      "category": "shoes",
+      "sourceSHA256": "5d1edc464b2a95dae81908e16d8059326e305db273a1d63c208bdc303cb2bef5"
+    },
+    {
+      "id": "a-ma-maniere-10664239005877",
+      "category": "shoes",
+      "sourceSHA256": "4397eed65c973b8860fdc8868376ffe1491fa3a76379b78bd397aa0600da1e76"
+    },
+    {
+      "id": "a-ma-maniere-10667729191093",
+      "category": "shoes",
+      "sourceSHA256": "f63b438b559452feb60c4323e2ccfa6fb75be17144e35466bb696ff1b8dd927d"
+    },
+    {
+      "id": "aime-leon-dore-7384754978913",
+      "category": "outerwear",
+      "sourceSHA256": "b8ba467bb4ec262d38fe37a28d672c2fe470be66090e9659d4dbd9b83aca2251"
+    },
+    {
+      "id": "aime-leon-dore-7384755044449",
+      "category": "tops",
+      "sourceSHA256": "02d4a8223209d2315913461d657adf399d371c021b8b6d4472e2361b18f7cbed"
+    },
+    {
+      "id": "aime-leon-dore-7651465986145",
+      "category": "outerwear",
+      "sourceSHA256": "bcc3232a4c9e71ec781f084844d9d091e16c10d1cf0c077d48c2b442a0c6fac6"
+    },
+    {
+      "id": "aime-leon-dore-7651493576801",
+      "category": "tops",
+      "sourceSHA256": "c7b59a41748cd7d899c9380f88ed152f07f3d329f201655efd005ce41d4cd9ca"
+    },
+    {
+      "id": "aime-leon-dore-9484940017761",
+      "category": "outerwear",
+      "sourceSHA256": "3966c3a8883887d8fe7c71bfab72616b3f5a51f13fa26362e235bfeeb8388372"
+    },
+    {
+      "id": "aime-leon-dore-9484941656161",
+      "category": "outerwear",
+      "sourceSHA256": "b9bf68721cfbfe2cfda3c6b6a477d36624edc1dbef88e93b8e14efef7a1c86e2"
+    },
+    {
+      "id": "aime-leon-dore-9484944375905",
+      "category": "outerwear",
+      "sourceSHA256": "0fb9bb8ebd43c0f0e16969f05434759113ee0e8c883e85a694316bf0ba3274f2"
+    },
+    {
+      "id": "aime-leon-dore-9485023543393",
+      "category": "outerwear",
+      "sourceSHA256": "2f086d4a543c2330f1df76638b686b689587944600dcf15a3ffa21f3e03b6a61"
+    },
+    {
+      "id": "aime-leon-dore-9485064175713",
+      "category": "accessories",
+      "sourceSHA256": "54cad4ed0613c30ca7e4cf64b824ced4f3dc523663f405c22534c7cd2a3513b2"
+    },
+    {
+      "id": "aime-leon-dore-9503146279009",
+      "category": "outerwear",
+      "sourceSHA256": "d8bdbbbda0800bb24394ae2f1e6286146c8603991ebdb81db4ab3bc9165498a0"
+    },
+    {
+      "id": "aime-leon-dore-9517453770849",
+      "category": "tops",
+      "sourceSHA256": "c8ae5083cc532fa8b6a312024bde97fe45e885d62282323606f87814b12aabc4"
+    },
+    {
+      "id": "aime-leon-dore-9517453836385",
+      "category": "tops",
+      "sourceSHA256": "c8b6f88a89c677149c7bea6e78d3c6a60485054f1213a0f2f3667aedc63d789d"
+    },
+    {
+      "id": "aime-leon-dore-9517453967457",
+      "category": "tops",
+      "sourceSHA256": "2cfd1468970f62d0a776eb56799a555552ac1f70cd8f14e9d69629c7ea4ed743"
+    },
+    {
+      "id": "aime-leon-dore-9517454065761",
+      "category": "outerwear",
+      "sourceSHA256": "72f105b2bbc6409ff905ed0d4813c4d4fdba9189abafd9ad19a1a0d23b45f329"
+    },
+    {
+      "id": "aime-leon-dore-9517454098529",
+      "category": "tops",
+      "sourceSHA256": "c0b8139183dc5196ff8bb5e735450f69f1b540c3c5e33bdb986834ae6b33d323"
+    },
+    {
+      "id": "aime-leon-dore-9517454229601",
+      "category": "outerwear",
+      "sourceSHA256": "268a1e5736ace3acc6d777b78ec17fccef393aca48d35f273d120515a2849e5e"
+    },
+    {
+      "id": "aime-leon-dore-9517454655585",
+      "category": "pants",
+      "sourceSHA256": "f4ce4c2edcc8c9c3aa77f41f39f1849376b7427771981d85e90c379139536f33"
+    },
+    {
+      "id": "aime-leon-dore-9517454983265",
+      "category": "outerwear",
+      "sourceSHA256": "3a1002af7a5a9f52b8746190be1d79d3699cd5f7b8b2a13bfa3f0fe2f3cf3a23"
+    },
+    {
+      "id": "aime-leon-dore-9517455147105",
+      "category": "outerwear",
+      "sourceSHA256": "34293e05e0df385c3f1f3b09e77c3451511ba8cb4c59968ac6541d037483f63c"
+    },
+    {
+      "id": "aime-leon-dore-9517455278177",
+      "category": "pants",
+      "sourceSHA256": "39c241be1e9d4821828e7844b85a8eb22c6192536d1411016d02c4a0f8645c43"
+    },
+    {
+      "id": "aime-leon-dore-9517455343713",
+      "category": "pants",
+      "sourceSHA256": "0f15667e911203dfed884d8a57a98410d7457eaa5c88e0e84cd734e4acdd4984"
+    },
+    {
+      "id": "aime-leon-dore-9517455376481",
+      "category": "pants",
+      "sourceSHA256": "7f773ebb32bea05133233632a56fda38409f15f8edebd88ebbc2fcb002e0f1b2"
+    },
+    {
+      "id": "aime-leon-dore-9517455540321",
+      "category": "pants",
+      "sourceSHA256": "d436f51a862f82966c69806ee28af8a2bd3168f51ba600b867e425d1a5539c9e"
+    },
+    {
+      "id": "aime-leon-dore-9517473136737",
+      "category": "outerwear",
+      "sourceSHA256": "0be23a7386deb7a2fd410df4fc8cd7d69a2ead9b6fffc950ec152d0aed408c92"
+    },
+    {
+      "id": "aime-leon-dore-9517473693793",
+      "category": "shoes",
+      "sourceSHA256": "27d96c1cfa9d5f73ad25ba56c73d84bd163e0d37c49ec9a4d1f4416ee1c15ea8"
+    },
+    {
+      "id": "aime-leon-dore-9517473726561",
+      "category": "shoes",
+      "sourceSHA256": "24a60874138b269c42964f9e847f6a81ab81ae0229d1fd671c42f5ebab910ea5"
+    },
+    {
+      "id": "aime-leon-dore-9517473792097",
+      "category": "accessories",
+      "sourceSHA256": "e671d0522bc8a929fa9a37d3170fd7b93f63bff6b57c8e2ceaf38c08af37b2a4"
+    },
+    {
+      "id": "aime-leon-dore-9517473857633",
+      "category": "accessories",
+      "sourceSHA256": "89a1127f46cd0d0017f74bdec0c753ee6957e70868c30179a8eafd20b01b695d"
+    },
+    {
+      "id": "aime-leon-dore-9517474283617",
+      "category": "shoes",
+      "sourceSHA256": "b1581ef41a7277a45dc91e516e1e57dc85cf9428543e7a5692ef953b8dfdaca9"
+    },
+    {
+      "id": "aime-leon-dore-9517474381921",
+      "category": "accessories",
+      "sourceSHA256": "db5063434bb4c11f52d9e44479c786ca77dfa8ee300c9bbb926fab8bcf6383c6"
+    },
+    {
+      "id": "aime-leon-dore-9517517897825",
+      "category": "outerwear",
+      "sourceSHA256": "2be811cdf0c0bd95652f0962a9dfec65a50ae22b55d65ed03a0944eaafd88f00"
+    },
+    {
+      "id": "aime-leon-dore-9560747901025",
+      "category": "tops",
+      "sourceSHA256": "fd98e07a1afe5ea7ba582e3e598b0fa6cfd9fc1bf18f267152a084ffc5ac4671"
+    },
+    {
+      "id": "aime-leon-dore-9560749801569",
+      "category": "tops",
+      "sourceSHA256": "7f4ad155e93e4c01ea2630958b56ab21b6d1f812a22ecd63f51df64e98ae250d"
+    },
+    {
+      "id": "aime-leon-dore-9560752554081",
+      "category": "tops",
+      "sourceSHA256": "903ae270b4206c5ad0f5f481ee7db320520c3b58bab673508b585fc752a9bb8e"
+    },
+    {
+      "id": "aime-leon-dore-9560753078369",
+      "category": "pants",
+      "sourceSHA256": "1eb9e1fda2f68d82f20d52f76820ffb9c4470aba184d991baf2dd9129269cb95"
+    },
+    {
+      "id": "aime-leon-dore-9560753176673",
+      "category": "pants",
+      "sourceSHA256": "696cea768383c31e2bb273cf9a12139392c26d8547853de3e113a0589e02deac"
+    },
+    {
+      "id": "aime-leon-dore-9560753766497",
+      "category": "pants",
+      "sourceSHA256": "58edfc51799d58a1d3d8146322fe6a226fb88a508322df7a93c6535877c10892"
+    },
+    {
+      "id": "aime-leon-dore-9560760778849",
+      "category": "accessories",
+      "sourceSHA256": "b9435f5d55bd20dffd437ec4bf4fc9ba0fc5f2e6d55148dc4b161f0473230dd1"
+    },
+    {
+      "id": "aime-leon-dore-9560764088417",
+      "category": "accessories",
+      "sourceSHA256": "e42fdad3fa17c7f10fc5cc8fa0db88781a79b9364f8fdf9ebfbf8a6a8d5ab4bd"
+    },
+    {
+      "id": "aime-leon-dore-9581530873953",
+      "category": "outerwear",
+      "sourceSHA256": "61f216ae065d2ac17b6ae0fa07c548028b34f98ff40400a82e26fa46dd8f0c4d"
+    },
+    {
+      "id": "aime-leon-dore-9581531529313",
+      "category": "shoes",
+      "sourceSHA256": "f1438dc0b7d98f6c4b3f9f80a85fdfa82f014180c864d6ca856dbb984b737d53"
+    },
+    {
+      "id": "corridor-15059643761003",
+      "category": "tops",
+      "sourceSHA256": "3b5d05caa7f3ea979a8229705267bddad0f5a06f24c1bb4821025cc55375b1f4"
+    },
+    {
+      "id": "corridor-15312496820587",
+      "category": "tops",
+      "sourceSHA256": "a2df1428c3158a14c69e6828bab828e3dd0abe2b5b71c5decf11076463a345f2"
+    },
+    {
+      "id": "cuyana-14637746946414",
+      "category": "pants",
+      "sourceSHA256": "870c1f1c32a346a3e49fd9c61cbd1ca90dcf962e41f5fd1debc84f1ea82cb667"
+    },
+    {
+      "id": "cuyana-14637746979182",
+      "category": "skirts",
+      "sourceSHA256": "e6af509137cbbc078e5efb2dfb7638bfc2d3c7025254b6a937f1cb4b402124ed"
+    },
+    {
+      "id": "cuyana-14884517708142",
+      "category": "tops",
+      "sourceSHA256": "38455670225b8916cfcc5755c43bf9001a60f195b4a46ca08759def8d664faec"
+    },
+    {
+      "id": "cuyana-14884518396270",
+      "category": "skirts",
+      "sourceSHA256": "359789559b1ae27bf8f8ff29ab2f4e39e9113a2ba25670c7f288ba9f97f90906"
+    },
+    {
+      "id": "cuyana-15090059739502",
+      "category": "outerwear",
+      "sourceSHA256": "75fa13cc4d82c340cc417ce364c49ea3896e61dea2b4608ba2d4b00c31b74ff2"
+    },
+    {
+      "id": "cuyana-15090059772270",
+      "category": "outerwear",
+      "sourceSHA256": "41f443f86233aa8a94ee8ab215d50f25a2b988898d99d428b55fc363b7e46800"
+    },
+    {
+      "id": "cuyana-15219773735278",
+      "category": "accessories",
+      "sourceSHA256": "425e7a00843aef3f8957bbeea8b06d018dd3b0db17a68afb6b421a773f407e55"
+    },
+    {
+      "id": "cuyana-15219773800814",
+      "category": "accessories",
+      "sourceSHA256": "6ae32b2f75704f21546aa9493daffc64f9e873080fead669017d0c87fca50ef6"
+    },
+    {
+      "id": "cuyana-15219773931886",
+      "category": "accessories",
+      "sourceSHA256": "7053e2d6308bbe5c2dedc17df106c309bd08a9ed82fc7a09a8d46d050e574bcb"
+    },
+    {
+      "id": "cuyana-8126258086203",
+      "category": "accessories",
+      "sourceSHA256": "3eb5f27b20d304cc7cc379381e3f4afc20b0faecd3f21d6ba431c7813f4af23f"
+    },
+    {
+      "id": "cuyana-8126258151739",
+      "category": "accessories",
+      "sourceSHA256": "4cb8601f0b49f282126f557040e6ed14ca38205d0556fc1cc907c2f73357682c"
+    },
+    {
+      "id": "cuyana-8126260478267",
+      "category": "accessories",
+      "sourceSHA256": "f157574bb91ae95b4676bd681b7718c7f0c83ad9d4a6c9e7b3947327ca1041f8"
+    },
+    {
+      "id": "cuyana-8127415550267",
+      "category": "outerwear",
+      "sourceSHA256": "150ea241d249ab1de385cb90242418b19a440ed369fdfe1fa7d993685dba3a1b"
+    },
+    {
+      "id": "cuyana-9317165695291",
+      "category": "outerwear",
+      "sourceSHA256": "c26ea24d81eff2fe41fa8871986183af306c1841eaae7d04c102d825f4eba867"
+    },
+    {
+      "id": "everlane-10326525935702",
+      "category": "skirts",
+      "sourceSHA256": "cdd10005f38c86e28003bef49be7410e2f7685cbcbdc48c8cd514801fdf7420f"
+    },
+    {
+      "id": "everlane-10370302378070",
+      "category": "dresses",
+      "sourceSHA256": "32c7ac947f21f8c8228ed129c075adbbadeb0b52ba4e334ca841136a72388c8c"
+    },
+    {
+      "id": "everlane-10383532228694",
+      "category": "outerwear",
+      "sourceSHA256": "72c9ee1f22912942efaf83cf075eadb99b5006fd5a61a484b00c967e4d1f799f"
+    },
+    {
+      "id": "everlane-10407216808022",
+      "category": "dresses",
+      "sourceSHA256": "47020fb6145775ce210888b5efd9f945ef6f618df7cd8174cfaf1c5656cf97b4"
+    },
+    {
+      "id": "everlane-7539365707862",
+      "category": "shoes",
+      "sourceSHA256": "3698003a6bf8cd41c2bfcbfd52802228571a936ba353d574aeac26249b5e60f8"
+    },
+    {
+      "id": "everlane-7539371540566",
+      "category": "shoes",
+      "sourceSHA256": "cbbf7cbaf3e4ac86056120f57701ea180730d4c8a00c6dc013c4a2b51c73dbc3"
+    },
+    {
+      "id": "everlane-7539377111126",
+      "category": "dresses",
+      "sourceSHA256": "e226c7d6bc528a60f3a2fbe879a9d0570f759e9c4736b1e5817ce062dbfebd92"
+    },
+    {
+      "id": "everlane-7539415154774",
+      "category": "pants",
+      "sourceSHA256": "a85d12a7ca813e48dabf07e5ed820c7d143e3b110910e9ebe80895a7dc854bf6"
+    },
+    {
+      "id": "everlane-7539419807830",
+      "category": "dresses",
+      "sourceSHA256": "c394622d28f55c9dfd825270ce80cba64817ed34077817682d7705f5d9783135"
+    },
+    {
+      "id": "everlane-7539420168278",
+      "category": "dresses",
+      "sourceSHA256": "d44969acd5a34a4db5f0ffb97836d889a18f8f25a0a0058521741060238752d1"
+    },
+    {
+      "id": "everlane-7539426492502",
+      "category": "dresses",
+      "sourceSHA256": "9ef6d9422c361f23470d8473b0efd7002d17ac477e7d89cf2564eb29f993118f"
+    },
+    {
+      "id": "everlane-7575975592022",
+      "category": "skirts",
+      "sourceSHA256": "205910e9bb2011cb8deb08d6baf1d3a48ef11f3cbdafdc4fb02b0b90c2372f2e"
+    },
+    {
+      "id": "everlane-7577704530006",
+      "category": "pants",
+      "sourceSHA256": "62a1dc6fa66f22cde5c8c980353933d6dc34e42b29a6dc2254942348a3a14ec2"
+    },
+    {
+      "id": "everlane-7590538444886",
+      "category": "skirts",
+      "sourceSHA256": "2ed9bd907e4aeff35e798116432ef89534b5babb83e0ae4f3e8bec32633a897d"
+    },
+    {
+      "id": "everlane-7590538543190",
+      "category": "skirts",
+      "sourceSHA256": "6df1192a01df880bfdaadd1b246dffaacf50dfc4ac8bf3967229be0f677a9386"
+    },
+    {
+      "id": "everlane-7590538739798",
+      "category": "dresses",
+      "sourceSHA256": "0f914f7231dcb378b825233be5af56867c766bbe31899c2e02fd7caaa43f1ac4"
+    },
+    {
+      "id": "everlane-7590538936406",
+      "category": "outerwear",
+      "sourceSHA256": "eecafc57d4103955c3513344d48d8ad9c60d9268f6ebb8847a156206ff5f54df"
+    },
+    {
+      "id": "everlane-7590539264086",
+      "category": "tops",
+      "sourceSHA256": "8612b5f7d9b285d0bd4095578369d526681941155339b9b5976a0aff189d20c8"
+    },
+    {
+      "id": "everlane-7597959053398",
+      "category": "shoes",
+      "sourceSHA256": "14ec2f63df613f6d7df6c9fde1bb6aab89425acc0049862184bfa86aabfb50e1"
+    },
+    {
+      "id": "everlane-7614941954134",
+      "category": "tops",
+      "sourceSHA256": "47ed858d02ebdb11840b4da9eac37dda5d1c9e1477c51c65c18662449f37dec7"
+    },
+    {
+      "id": "everlane-7615170969686",
+      "category": "pants",
+      "sourceSHA256": "40e3b353953398517d633a986dec6f6a66c6d5f92d8676c5aab458e466101075"
+    },
+    {
+      "id": "everlane-7615185649750",
+      "category": "tops",
+      "sourceSHA256": "4925c5978d37c64effcface4f7dedae8aa0544278b5003b2b6ce62a98da451db"
+    },
+    {
+      "id": "everlane-7615308857430",
+      "category": "tops",
+      "sourceSHA256": "e9e025d1e7628400c7b542becaaca63bdc70facb8666cb8ed5d4215d7fdc12a9"
+    },
+    {
+      "id": "everlane-7615313903702",
+      "category": "tops",
+      "sourceSHA256": "4a6e33afe1cf39c4570e13cf2f91945994b8101940d7d8de719d18bb1df8098a"
+    },
+    {
+      "id": "everlane-7619625582678",
+      "category": "skirts",
+      "sourceSHA256": "04c5739b67789279a4c75e65a2c67f6377f9abf34a452ba4da164d342069e657"
+    },
+    {
+      "id": "everlane-7625322954838",
+      "category": "outerwear",
+      "sourceSHA256": "b8b2c649bc0e7ab1f248e2f3962eb443e01bedf90e15a12099ae1230508d79dc"
+    },
+    {
+      "id": "everlane-7626392830038",
+      "category": "pants",
+      "sourceSHA256": "d53b69499ad5b2e6bc34250f103597133e0355760ece445c26014518970ca0a0"
+    },
+    {
+      "id": "everlane-7648928235606",
+      "category": "tops",
+      "sourceSHA256": "e7de4d03664cf9a70c3dba53bb7188bb779c3327f699de59be8000413960d931"
+    },
+    {
+      "id": "everlane-7648929054806",
+      "category": "tops",
+      "sourceSHA256": "f951f4c585d69d2f482547bf78445435e2fb4fc0db23ff8800f7099b1e832b7f"
+    },
+    {
+      "id": "everlane-7649109934166",
+      "category": "tops",
+      "sourceSHA256": "64c45a3c57dcaec3517e2a548dfe86e789b36091a2d2fb3fd9316d2cfe9fd3c7"
+    },
+    {
+      "id": "everlane-7658496327766",
+      "category": "outerwear",
+      "sourceSHA256": "fb7b7f863dcee0a2d2dbc95f4e07abbb3dd070395a02f9253910ba32c480541b"
+    },
+    {
+      "id": "everlane-7672962187350",
+      "category": "tops",
+      "sourceSHA256": "5303431f51e8f04be005f362af3143a3c4286a0e9b37caab446b9157efa96ef0"
+    },
+    {
+      "id": "everlane-7677638541398",
+      "category": "tops",
+      "sourceSHA256": "a5a0d950f282036749de367bdc8dc6ea2ffde3c98688f6a82610261b85c03767"
+    },
+    {
+      "id": "everlane-7760664985686",
+      "category": "tops",
+      "sourceSHA256": "9b25c5386da6bd0caf44f3fbab143a247f2db9328b745a38a8a944cfaf499164"
+    },
+    {
+      "id": "everlane-7841450885206",
+      "category": "skirts",
+      "sourceSHA256": "7a42b1d80c0cc4c1dcdb554c67c0092e2414f9fb5047b1ffba24319c8d8fca0f"
+    },
+    {
+      "id": "everlane-7859023741014",
+      "category": "skirts",
+      "sourceSHA256": "d29edd977baa58cf4d4418830e924bc601ec035986f11cf624130a0c1d99a70a"
+    },
+    {
+      "id": "everlane-7994244923478",
+      "category": "tops",
+      "sourceSHA256": "d3cc63c84b08d91a6dc996e3a52a4a73387378fb72e4598d577c9bc97abead74"
+    },
+    {
+      "id": "everlane-7994253541462",
+      "category": "tops",
+      "sourceSHA256": "8be74d287d505ed91ebb26b1f7c1f6bb9cba5df5ac375e2e2b7ecd3580b7b700"
+    },
+    {
+      "id": "everlane-7994253705302",
+      "category": "tops",
+      "sourceSHA256": "36640fd85472e7af74252ccb338167bb1db483c7710f779f30f5b10bed9c93cb"
+    },
+    {
+      "id": "gorjana-15466151870595",
+      "category": "accessories",
+      "sourceSHA256": "d64ad686270d96c90835250c5e2cadfbd16e2db98665fcce669db43f6fb20caa"
+    },
+    {
+      "id": "gorjana-15466152231043",
+      "category": "accessories",
+      "sourceSHA256": "029d9f8ebe7130abdee35f545f783d453b2eaec4c9ee681ebbef29ad4bd76a55"
+    },
+    {
+      "id": "gorjana-15466152427651",
+      "category": "accessories",
+      "sourceSHA256": "52686d6fa7ca1ed8fc7251f6f64d880089f5e7e2266778cdcee95982878c8c74"
+    },
+    {
+      "id": "gorjana-15508057587843",
+      "category": "accessories",
+      "sourceSHA256": "a9a36e47af13c061d5d460f41c7a12ecd1fafd2e6551479664be131aff414695"
+    },
+    {
+      "id": "hill-house-7046414106667",
+      "category": "dresses",
+      "sourceSHA256": "5fe659c423d576b6e529e32e031183d2d00278543a246740a684e8f85c3fe25d"
+    },
+    {
+      "id": "hill-house-7364201283627",
+      "category": "skirts",
+      "sourceSHA256": "710a8f88046570d92ef46d8f5d96c104ec0c236af578c07ef89e9bea33003f41"
+    },
+    {
+      "id": "hill-house-7747618439211",
+      "category": "dresses",
+      "sourceSHA256": "ce12e9ff95f5dd694d67e10255c42deebd365621011692995293213e179d1e5e"
+    },
+    {
+      "id": "hill-house-7813158961195",
+      "category": "skirts",
+      "sourceSHA256": "33709a8c3a22a1b67917975fc435d97842302e5ef2f33577b5d667c51b901d4f"
+    },
+    {
+      "id": "hill-house-7917226065963",
+      "category": "skirts",
+      "sourceSHA256": "8313794bed25abbe002b5ad777e866093ef3a19f5d95aadc896c472fa53c8af4"
+    },
+    {
+      "id": "hill-house-7917226524715",
+      "category": "skirts",
+      "sourceSHA256": "d820d5316520109ead9f3625804ba4249ca5b164f28da82373b292c9f7fdf0e8"
+    },
+    {
+      "id": "hill-house-7917226688555",
+      "category": "skirts",
+      "sourceSHA256": "7085d0f117e3332d98fa6ebb5b114e6355c98d51f52a85a3b0fa4ebf8f39be13"
+    },
+    {
+      "id": "hill-house-7917227016235",
+      "category": "skirts",
+      "sourceSHA256": "a1285f525c67dc4b8597be7f482311ef215854edd31eef82819e657e53723987"
+    },
+    {
+      "id": "hill-house-7917228195883",
+      "category": "skirts",
+      "sourceSHA256": "86a0ae8228f8beb5b44583d8c9947b537ae23d89e9efe6be8cb83cff0c2b46f1"
+    },
+    {
+      "id": "hill-house-8085930573867",
+      "category": "skirts",
+      "sourceSHA256": "6aa452e290908368c9e8bab0128a88cbfd7472a7ec206cbb6ed759d0038bb6f4"
+    },
+    {
+      "id": "hill-house-8085931229227",
+      "category": "skirts",
+      "sourceSHA256": "e0ee0832f31941ba31cb379e1bb7f1cd74ef0d3d3eb71a60fd20b10475458755"
+    },
+    {
+      "id": "hill-house-8087522836523",
+      "category": "dresses",
+      "sourceSHA256": "7991fbd7e26a9e5781af7d4497842e57c624151ce6ca4f2fa58cf0104354ef0a"
+    },
+    {
+      "id": "hill-house-8092456386603",
+      "category": "dresses",
+      "sourceSHA256": "4966af59e8e53b05774cf0bdc6781d5d23c1c3d455f6504b95fe6352b764c63c"
+    },
+    {
+      "id": "hill-house-8092456615979",
+      "category": "skirts",
+      "sourceSHA256": "73d0d7dc798fa770305ca6dfaa6b73baf2f2eba06315c7beffde6c14fce7faca"
+    },
+    {
+      "id": "hill-house-8092456681515",
+      "category": "dresses",
+      "sourceSHA256": "c2b40bebd437af64834616ec080c33b7d1fe792ad7561f848db4f7355de4e9c3"
+    },
+    {
+      "id": "hill-house-8092456845355",
+      "category": "dresses",
+      "sourceSHA256": "a1427a8a18a19662854ee2a730dd491471f08aea8c9b3263c24e721d77e9aaec"
+    },
+    {
+      "id": "hill-house-8092457041963",
+      "category": "dresses",
+      "sourceSHA256": "63380d51ec5411783b71033e570acc8d3f110f9197569e712852c8dcd3ba22a5"
+    },
+    {
+      "id": "hill-house-8092457271339",
+      "category": "dresses",
+      "sourceSHA256": "6df7297a0fac44a7d9ed7d12ad74b767c4bd02d539b03a3b61f16fb12d263d70"
+    },
+    {
+      "id": "hill-house-8092457336875",
+      "category": "skirts",
+      "sourceSHA256": "8646f8d36205607c4fd1a0737ce08c2d22d8e8bc29052067684066f3612069a8"
+    },
+    {
+      "id": "hill-house-8092457402411",
+      "category": "dresses",
+      "sourceSHA256": "6c81ef02a9a4196f6fe62aa47001f06ec83e0e9ef19e67f851155b45c841167f"
+    },
+    {
+      "id": "hill-house-8092457435179",
+      "category": "dresses",
+      "sourceSHA256": "24f1fb5fd2dd01926eef8ce1cc5a4c4c24ddb08ad836835722723df2dde3ecc1"
+    },
+    {
+      "id": "hill-house-8092457533483",
+      "category": "dresses",
+      "sourceSHA256": "92526a3f9a39f78aedbec14733399a456830c3a46ec91c6a31dfad7362b4faf7"
+    },
+    {
+      "id": "hill-house-8092457566251",
+      "category": "dresses",
+      "sourceSHA256": "30b6e36d0816c12c65ffe502eb023aa71d8356405c52a3010357709c82177f08"
+    },
+    {
+      "id": "hill-house-8092457730091",
+      "category": "dresses",
+      "sourceSHA256": "306e20ea50216bd84f687b072dd8f08c6f488017036278fc683128a8dde08906"
+    },
+    {
+      "id": "hill-house-8092457795627",
+      "category": "dresses",
+      "sourceSHA256": "bc5b6ae190129f0a1cfc5483f848cae21955af0cd447add1773ffb6aaf52cd2b"
+    },
+    {
+      "id": "hill-house-8092457861163",
+      "category": "skirts",
+      "sourceSHA256": "063b962892afae432650135e8b06993afc90b1f28c782cae22f6c51be5b1bac8"
+    },
+    {
+      "id": "hm-1341392001",
+      "category": "tops",
+      "sourceSHA256": "ac52ba44e95eebff237cfb675f630436666d15a5b6c92bd8f0898d5865b675c6"
+    },
+    {
+      "id": "kith-8287037030528",
+      "category": "skirts",
+      "sourceSHA256": "c9538506ec43cb256732d12a6a55a114c90faece4c02af1a2fac5e79fc8440b1"
+    },
+    {
+      "id": "kith-8287038898304",
+      "category": "skirts",
+      "sourceSHA256": "e196c41f8a9ac0caad51618103575b072cdfa8b650a9342a7879cb9c260fb4e8"
+    },
+    {
+      "id": "kith-8287039717504",
+      "category": "skirts",
+      "sourceSHA256": "ed3aefef009d6c1255bd6a0760033a1a7702e0da5ae6e2feef5cf9988f0c78cc"
+    },
+    {
+      "id": "kith-8287041028224",
+      "category": "skirts",
+      "sourceSHA256": "c1706894ec98e3687ac8b7d09c818ecd3482eae897e85044d1ac577d19a53d1a"
+    },
+    {
+      "id": "kith-8287042666624",
+      "category": "shoes",
+      "sourceSHA256": "1c5bdc4d129863fb9ca674f55fc0cc7a2f2fe8d92486b3203d6dc54887b20e6c"
+    },
+    {
+      "id": "kith-8287042699392",
+      "category": "shoes",
+      "sourceSHA256": "7bebd47e4f56bf6191386c2a4189e8dcb8741478c79ffb324a49e97b394ce917"
+    },
+    {
+      "id": "left-field-10224209199174",
+      "category": "pants",
+      "sourceSHA256": "01fd4bb0ef37b3ef712a76ddeec96dd3df24858cc97b56e08615f6d2b621f6c0"
+    },
+    {
+      "id": "left-field-10229894971462",
+      "category": "pants",
+      "sourceSHA256": "44ede6ff5c3cd4e6198a6a794aad2640a27afa7918ac25867c2c77e1faa4388c"
+    },
+    {
+      "id": "left-field-10261307228230",
+      "category": "pants",
+      "sourceSHA256": "4b3d62a48600094fe1f87ba0a5f122f3efe56a7345076c0da3e9b003e46e467d"
+    },
+    {
+      "id": "left-field-10261352775750",
+      "category": "pants",
+      "sourceSHA256": "8e04b01c259746ec6278f5e1c8913f048b0701c93ae898280ffd7c0f02791ce5"
+    },
+    {
+      "id": "left-field-10360573820998",
+      "category": "pants",
+      "sourceSHA256": "48c1ba09dd9a533fa21d5cb0d9c16d62d619707a2d5039e5aee48c5f944637f0"
+    },
+    {
+      "id": "left-field-10360592924742",
+      "category": "pants",
+      "sourceSHA256": "aaed6a8d5fdcec82305c58ff4b62c9f644c474e2705939c0d48da52f5a256813"
+    },
+    {
+      "id": "left-field-7129729564742",
+      "category": "pants",
+      "sourceSHA256": "5530945c488d11aed7f58b2056d5e279af59f5563c77e90c9e21d8376e2f5c9b"
+    },
+    {
+      "id": "left-field-8284948168774",
+      "category": "tops",
+      "sourceSHA256": "cb76ec326667dd6acab4d5436d7d0b4cede6f20cecb36922b96389fdbf7dfc08"
+    },
+    {
+      "id": "mansur-gavriel-15347402276937",
+      "category": "shoes",
+      "sourceSHA256": "1d06313ded99f677c2048df4637c6ec8ee3eb52b8d89d908f0cfdcb0025f9998"
+    },
+    {
+      "id": "mansur-gavriel-15347479183433",
+      "category": "shoes",
+      "sourceSHA256": "43e0d5cbc2766794f0c385b9e211605c02e9ced39a7763d5f4863eb906c61936"
+    },
+    {
+      "id": "mansur-gavriel-15398009176137",
+      "category": "accessories",
+      "sourceSHA256": "f5dc637bdfd07733b62597ed5502ffb0107a26b1129d04da24a284811842dfd5"
+    },
+    {
+      "id": "mansur-gavriel-15469713326153",
+      "category": "accessories",
+      "sourceSHA256": "011ec7cf4d169b0a407ddeca1792ab01c880be5326674f1a633597d033d10a42"
+    },
+    {
+      "id": "mansur-gavriel-15469717717065",
+      "category": "shoes",
+      "sourceSHA256": "3830e59e0f711209ea3c8b34a7430ef9366494d7b95e70a1280c455953b6141a"
+    },
+    {
+      "id": "mansur-gavriel-15532968509513",
+      "category": "shoes",
+      "sourceSHA256": "1383e928594f084203b6b567482420de459913c18175b1c65927f909dd58e326"
+    },
+    {
+      "id": "mansur-gavriel-15532972343369",
+      "category": "shoes",
+      "sourceSHA256": "ee31ad6274305d432d2e5a0c6518bbae9d7ea1673ec1d32766864b88e146f643"
+    },
+    {
+      "id": "mansur-gavriel-15532972441673",
+      "category": "shoes",
+      "sourceSHA256": "01d2840c5705e284361691c7b5ebb58bf80978deed7bd9e8270e72cc1a45566d"
+    },
+    {
+      "id": "mansur-gavriel-15558744342601",
+      "category": "shoes",
+      "sourceSHA256": "e1341aa69bfb633d619e3632d0470846bba3a7a4f561688caf09502ac4700ea0"
+    },
+    {
+      "id": "mansur-gavriel-15558754697289",
+      "category": "accessories",
+      "sourceSHA256": "aaefa2a2db8d680f976c2d7f94ef15a3d7cbf51240c746e801daf34002ce9b6b"
+    },
+    {
+      "id": "mansur-gavriel-15558757285961",
+      "category": "shoes",
+      "sourceSHA256": "ea4250bb5a43bfb24d9ac58c516b3ca267b456bc62131ebde82a20ae56fcb9e3"
+    },
+    {
+      "id": "mansur-gavriel-15558765772873",
+      "category": "accessories",
+      "sourceSHA256": "9b5333423f3e3f8a1158f57f0d9495dbb73a92027dccb46ee272981e9930414c"
+    },
+    {
+      "id": "mansur-gavriel-15558812205129",
+      "category": "accessories",
+      "sourceSHA256": "42e98f1fed4b4755cf29f0938660c957db1573b35e66b20e40d5c5a984cfcaff"
+    },
+    {
+      "id": "mansur-gavriel-15558834225225",
+      "category": "accessories",
+      "sourceSHA256": "29e43f055ef2b326e23e4650792fcecf19e293165c20000bb840e6a39aae2e92"
+    },
+    {
+      "id": "mansur-gavriel-15558852018249",
+      "category": "shoes",
+      "sourceSHA256": "5314cedc55d3c95de44c52542ee7cf03667e8e6269352b80f5a584aed24db445"
+    },
+    {
+      "id": "mansur-gavriel-15558856736841",
+      "category": "shoes",
+      "sourceSHA256": "80f93744cd17605f61abe10cb337a2cb0ee7d7cde6c6ddfdc21f3efd7de4a334"
+    },
+    {
+      "id": "mansur-gavriel-15558863618121",
+      "category": "shoes",
+      "sourceSHA256": "477187418732442464593f976e03b8937762b49f11ccdc0e65067ac967730b7e"
+    },
+    {
+      "id": "mansur-gavriel-15899563917385",
+      "category": "accessories",
+      "sourceSHA256": "3a1a8628ef6dd8c5f3ed3867d746ee7b26ff8ba5f0512ce5eda40673f270d5be"
+    },
+    {
+      "id": "nike-416355-102",
+      "category": "shoes",
+      "sourceSHA256": "04f3ee5ca2edbe1a515323ff8821273e94302830fb90195cf66b71421f4f8f1b"
+    },
+    {
+      "id": "notre-15527846379631",
+      "category": "shoes",
+      "sourceSHA256": "98f32f552af8779c966e9134f8a169d5e04e6ef5ad9ee28e98279e0103817e38"
+    },
+    {
+      "id": "notre-7877040144495",
+      "category": "shoes",
+      "sourceSHA256": "03cf7f17a99ffa6147f79016276d3d9d831f52d724eb294faae8e7d8bfeb88d2"
+    },
+    {
+      "id": "notre-7880599666799",
+      "category": "shoes",
+      "sourceSHA256": "f011eabcc994c8ad7e17d9d803e1e15912c65422059ac10a4fcf84320c6b879d"
+    },
+    {
+      "id": "notre-7984272670831",
+      "category": "shoes",
+      "sourceSHA256": "676299db877eaf3b912dc2b448c6088db696158bd6468c03ffc8086edcb0099e"
+    },
+    {
+      "id": "outdoor-voices-7585341964366",
+      "category": "skirts",
+      "sourceSHA256": "16337a5da487142e5dd701298f73a7b15e91bc67990c5b71503b67c3cfefc716"
+    },
+    {
+      "id": "shoe-palace-8822994862286",
+      "category": "shoes",
+      "sourceSHA256": "bb79cef3e051819319774136107be76a42f99c3693053b117d3de7e7f737da4b"
+    },
+    {
+      "id": "shoe-palace-8826501529806",
+      "category": "shoes",
+      "sourceSHA256": "8b5138c9a77c6d4cbc177940c2cc07a45f56c5b8a0316eade11608dedcf0b04b"
+    },
+    {
+      "id": "shoe-palace-8836709023950",
+      "category": "shoes",
+      "sourceSHA256": "8239d6426b1a06d4d7a2ee7d4ae2551f66fd44692514615577c0278046795438"
+    },
+    {
+      "id": "social-status-7811653468202",
+      "category": "shoes",
+      "sourceSHA256": "714da7229a2f4469b1006c1812499a325ec83b30e69a1c63fd5c22a0c1f0f372"
+    },
+    {
+      "id": "stussy-15451792015456",
+      "category": "tops",
+      "sourceSHA256": "c79a4f73681ef1611417393125b1fa0d01841328e82ce20313c8b9259e5588b0"
+    },
+    {
+      "id": "stussy-6877858922592",
+      "category": "tops",
+      "sourceSHA256": "636827e1ab3c151f40f454a9f034795602dd454a890d7c5a7489043e66169310"
+    },
+    {
+      "id": "stussy-6939304525920",
+      "category": "outerwear",
+      "sourceSHA256": "739fa0028105c4e5b16396f1f7d0e450972eef93fad55898eb2e9c84a252a95b"
+    },
+    {
+      "id": "stussy-7164240199776",
+      "category": "pants",
+      "sourceSHA256": "4bfce6a289ade8579aba6aa2e6652052c5472db5e0c793ab04ad2d9b55b0755e"
+    },
+    {
+      "id": "stussy-7354888487008",
+      "category": "outerwear",
+      "sourceSHA256": "9b153a63a52172139a78931fe79cc643189d2b5849698ba5e5d0bc7614576cc4"
+    },
+    {
+      "id": "stussy-7354892550240",
+      "category": "outerwear",
+      "sourceSHA256": "90c3ce7e8ed80f5f2b0a9fdd6a670f2d9159cfc1fea42d9d8ffd8f3b298071cb"
+    },
+    {
+      "id": "stussy-7515835793504",
+      "category": "accessories",
+      "sourceSHA256": "18584b1018127d9ddd193636dc2f1dd82ce95faa1303fda691f0c82745442b74"
+    },
+    {
+      "id": "stussy-7677802348640",
+      "category": "outerwear",
+      "sourceSHA256": "f817ca76f0a7fe697d24640a400f5a44c7aa5cfcb8ba8a25dacdf91be1cbf025"
+    },
+    {
+      "id": "stussy-7677802741856",
+      "category": "tops",
+      "sourceSHA256": "a8329da76d9e11c877349149c97f9efbf0e1ecd12e6c0210e77afd56b2cf24d9"
+    },
+    {
+      "id": "stussy-7677805527136",
+      "category": "tops",
+      "sourceSHA256": "37f7cee4c3a91cd04449a622ba41e8b82be19cadf695b646fbe35cbdecff73f8"
+    },
+    {
+      "id": "stussy-7677808377952",
+      "category": "outerwear",
+      "sourceSHA256": "309e511b8c0c589e3beadb8c503467d9cd96648c0019f6559cd361be2df47a7f"
+    },
+    {
+      "id": "stussy-7677808574560",
+      "category": "outerwear",
+      "sourceSHA256": "b8b37498318fa3fb680a2731e8c41eefa54393d50214dcc4bce9793cc7b2102a"
+    },
+    {
+      "id": "stussy-7677808935008",
+      "category": "outerwear",
+      "sourceSHA256": "17a32ba01e838b9d7ab0df42a5088c70c147cf7544d4b63344041c3ae56cefd4"
+    },
+    {
+      "id": "stussy-7677810540640",
+      "category": "outerwear",
+      "sourceSHA256": "0593b7327541efd6290ed027989f585511f23a74615160607a36006174eadbf0"
+    },
+    {
+      "id": "stussy-7677810868320",
+      "category": "outerwear",
+      "sourceSHA256": "f92b33e28416de84453619c37533aae0fd2e64acb17f9ae1c0699c0b3ececf39"
+    },
+    {
+      "id": "stussy-7677811359840",
+      "category": "pants",
+      "sourceSHA256": "e9b220d66026ff2caddc46e8b28092fdcfe78a2b10e311288752048d1e2f4001"
+    },
+    {
+      "id": "stussy-7677811785824",
+      "category": "tops",
+      "sourceSHA256": "16f0fd446787557dd6e7acd1cdc810aba9b5dea6c8b0f30b7da9a144638ed655"
+    },
+    {
+      "id": "stussy-7677812932704",
+      "category": "accessories",
+      "sourceSHA256": "085e2a901a7873c3c1e0f66955dfca20f0e141a1f4ce812ff6116806562edf68"
+    },
+    {
+      "id": "stussy-7688851816544",
+      "category": "accessories",
+      "sourceSHA256": "373195e6b532b76a89a2987c3e56d1f9e2fd16d0457ad91669e99203052a4a64"
+    },
+    {
+      "id": "stussy-7721247834208",
+      "category": "accessories",
+      "sourceSHA256": "0e58d2bbbf6ce0bf4083d8a23cae9d8f1f34bb2a356ebc792dc52df952922205"
+    },
+    {
+      "id": "stussy-7721270378592",
+      "category": "accessories",
+      "sourceSHA256": "04866bda485e3b4b9ab43959e722252c0e0767b1c64b1fb7c94f2674e2caab02"
+    },
+    {
+      "id": "stussy-7721286369376",
+      "category": "accessories",
+      "sourceSHA256": "ed391eca97a31be228c523b6b3647549d391c6de99c0034ce7643248864c1c71"
+    },
+    {
+      "id": "stussy-7749872648288",
+      "category": "accessories",
+      "sourceSHA256": "ef3fee04527cc9aa9357af9cc7db9355baaf3fcb8214b584db975805ad2b6354"
+    },
+    {
+      "id": "stussy-7749873401952",
+      "category": "tops",
+      "sourceSHA256": "a82ad3ca1ef464d501fb7097e2e677203900687d9f3deffb442ca13ee922bb11"
+    },
+    {
+      "id": "stussy-7749874188384",
+      "category": "tops",
+      "sourceSHA256": "645a7453c2c725691f678f52eb9d68eb08cf484a227e8c715dc4a480c547ed70"
+    },
+    {
+      "id": "stussy-7749875302496",
+      "category": "tops",
+      "sourceSHA256": "52488f841ee02f5020e3d5663402b93aab0f5b39c92ddb6e7ea3f463b6ed8e07"
+    },
+    {
+      "id": "stussy-7749880152160",
+      "category": "pants",
+      "sourceSHA256": "2fb86407276db6a45593e608192760711c489de2e9a187b935e053bffee4624c"
+    },
+    {
+      "id": "taylor-stitch-7645557456973",
+      "category": "outerwear",
+      "sourceSHA256": "ef3a8fd4ef73b33f9880c3266fc8b6c738d04e484c87e3a880a4e88718f76a20"
+    },
+    {
+      "id": "taylor-stitch-7645557555277",
+      "category": "outerwear",
+      "sourceSHA256": "f009464a7eed186a34f0f2884c85faed205ae873b3f57ad9c33e7492889ddc54"
+    },
+    {
+      "id": "taylor-stitch-7645560242253",
+      "category": "outerwear",
+      "sourceSHA256": "c51d70ab366d108fcafc8c2debd4c431255b45fba78168005290dfbc1025613f"
+    },
+    {
+      "id": "taylor-stitch-7759502213197",
+      "category": "outerwear",
+      "sourceSHA256": "ee02c86bff44f04e0755abfe3320c5e0f019b690fb02286b3163b16858ee399e"
+    },
+    {
+      "id": "taylor-stitch-7759506309197",
+      "category": "outerwear",
+      "sourceSHA256": "83a65687dfa7958a454e78d998f98dc659c5d4eb0cf173174fa38e1687a498ce"
+    },
+    {
+      "id": "taylor-stitch-7759506440269",
+      "category": "outerwear",
+      "sourceSHA256": "b15f74811db5ea080f198f8643dd562d40be0a6474f642f96bc0f8b67f5a50fa"
+    },
+    {
+      "id": "taylor-stitch-7759506473037",
+      "category": "outerwear",
+      "sourceSHA256": "cf4cd878ff4cf0290594b015703a2fc6bfd119fc702800071c537a85018e18d4"
+    },
+    {
+      "id": "toteme-14630394036602",
+      "category": "outerwear",
+      "sourceSHA256": "aa246b525fd7812bf12980a4076fe6fbcca9cbb80e47abf40658fdf6afe3fe63"
+    },
+    {
+      "id": "toteme-14630394102138",
+      "category": "accessories",
+      "sourceSHA256": "d73a58c46e89d53d1f43e191c635097e5dcbe119c122d80943b4e244f9f30de3"
+    },
+    {
+      "id": "toteme-14630396330362",
+      "category": "shoes",
+      "sourceSHA256": "d794f3b2deb8af00e1dd1b4cfb046c2c14fc25d2cef4eb62fe401f70fdd8a614"
+    },
+    {
+      "id": "toteme-14878216094074",
+      "category": "outerwear",
+      "sourceSHA256": "641819516b0f705ffed28b9085c3761d6aa82743b4da7b0b2f052fe99f859535"
+    },
+    {
+      "id": "toteme-14878218781050",
+      "category": "tops",
+      "sourceSHA256": "5d92bef8fd3a952bb5ae102413c2acf806f5793ffcd1b237921ee40b8f21b974"
+    },
+    {
+      "id": "toteme-14878220386682",
+      "category": "outerwear",
+      "sourceSHA256": "ffb6b8d0cf4eaea39db191801ab6bf6e30c265f1612939df8b60c2a7bd7b4998"
+    },
+    {
+      "id": "toteme-14878222221690",
+      "category": "accessories",
+      "sourceSHA256": "428c17f19a98f0881c5842202b4cd7a6d74def07c4c5c0680914980abb14c4c1"
+    },
+    {
+      "id": "toteme-15172774953338",
+      "category": "outerwear",
+      "sourceSHA256": "7d4171868d377a5e59dca8ae9f7ea01f089370c8e0b7beb743d7f368d635ef6e"
+    },
+    {
+      "id": "toteme-15172776493434",
+      "category": "outerwear",
+      "sourceSHA256": "49c5dbe6e9323e5ac95a0d21fb13478e96e7ad29146299a71638b5725d435a2d"
+    },
+    {
+      "id": "toteme-15172776526202",
+      "category": "outerwear",
+      "sourceSHA256": "eb2f38fa01b68f32b6313cbcf531d95421d053bfae4152d8fd217e791a8a00ad"
+    },
+    {
+      "id": "toteme-15172776690042",
+      "category": "pants",
+      "sourceSHA256": "19cbd77e74da62e895f1421eb465d85c43cacf7642c31a0dae8043e7f05a2f85"
+    },
+    {
+      "id": "toteme-15172777476474",
+      "category": "outerwear",
+      "sourceSHA256": "cc84134ffe58427ed06785a65dcc50c89648061c5fb7cc549b28ed24ea187a97"
+    },
+    {
+      "id": "toteme-15388650832250",
+      "category": "pants",
+      "sourceSHA256": "a573e1548fa28c9f8e87e1619a99df560c60f691d6b6fe7515d56b367c6e8181"
+    },
+    {
+      "id": "toteme-15388650897786",
+      "category": "pants",
+      "sourceSHA256": "bc27dbca53863500c9f9a20cbe6d1fe4c89730105bcedcac72f00838d1b13d5a"
+    },
+    {
+      "id": "toteme-15388650930554",
+      "category": "pants",
+      "sourceSHA256": "47c11d2a27b8fa186c497b09c784fa77e7a7560699d67c21a500bc048f7c3d5f"
+    },
+    {
+      "id": "toteme-15388650963322",
+      "category": "shoes",
+      "sourceSHA256": "4a5a66a78ef7d2f64232b71fc8d970fd8ae28ebb20cc2bc34aa3c92324d3c54c"
+    },
+    {
+      "id": "toteme-15388651258234",
+      "category": "pants",
+      "sourceSHA256": "c9449f6367f383a9555b2ea6b229217a27cb41615676ead321100f3cc626858f"
+    },
+    {
+      "id": "toteme-15388651422074",
+      "category": "skirts",
+      "sourceSHA256": "a209802729659979edefc0fdda16c045f60a319f888975a876a4854a1d1402fc"
+    },
+    {
+      "id": "toteme-15388651553146",
+      "category": "skirts",
+      "sourceSHA256": "c41ee409e4d73d26e5642ade4b5e9deda9254abd5d3f1c58ff99ef945379fe36"
+    },
+    {
+      "id": "toteme-15388651585914",
+      "category": "dresses",
+      "sourceSHA256": "73078c12260aa4dc3631f7de5b39b31e3e34d16601c817664ffa5a2bd7b5ef44"
+    },
+    {
+      "id": "toteme-15388651618682",
+      "category": "pants",
+      "sourceSHA256": "a6fcab943426dcd2feb4100463f94329c73b9d3fbac5021618ce57e4defec43d"
+    },
+    {
+      "id": "toteme-15388651651450",
+      "category": "dresses",
+      "sourceSHA256": "983da4a19f49710d4e7b3263d3e25c369396cb76cf27ac823dad5599232ffb23"
+    },
+    {
+      "id": "toteme-15388651684218",
+      "category": "shoes",
+      "sourceSHA256": "dcce3ee7f8d41b69ab689d6dc7612f7a4bdbd2333a09cdd5f869e355b356138e"
+    },
+    {
+      "id": "toteme-15388651815290",
+      "category": "skirts",
+      "sourceSHA256": "a53ae4a429ce1782729b5166b14c5243126f2d0805e20987888b60d81d21550a"
+    },
+    {
+      "id": "toteme-15388651913594",
+      "category": "pants",
+      "sourceSHA256": "ff7ca3ff308ce1a53d79b21fe16b671ad8e6b69bdaa8c13b82387bfa0cf51229"
+    },
+    {
+      "id": "toteme-15388652339578",
+      "category": "pants",
+      "sourceSHA256": "58d6d522368e2c98683914c1cacdae2fd8afbd67a174e67edca5e9c3a8c08e0e"
+    },
+    {
+      "id": "toteme-15388652372346",
+      "category": "skirts",
+      "sourceSHA256": "80c346976984b2f3ef4569b9c91c8d375898790cfb32810d03ca5bc91c9f8514"
+    },
+    {
+      "id": "toteme-15388652667258",
+      "category": "shoes",
+      "sourceSHA256": "0f8453113e4f1e4c9160794a873872d01a56d7cc870623c94177dd5af4260798"
+    },
+    {
+      "id": "toteme-15388652798330",
+      "category": "skirts",
+      "sourceSHA256": "3c7fd9ab27221c43b0bcaadd5e2b12365b3b7eb1fd2eb4c301da856e75341ed7"
+    },
+    {
+      "id": "toteme-15388652863866",
+      "category": "pants",
+      "sourceSHA256": "b07b0edaf66bb8117165d5560c59713435c2d50516fa9a93ee831f05a690e4f1"
+    },
+    {
+      "id": "toteme-15388653126010",
+      "category": "skirts",
+      "sourceSHA256": "b20cb6a8e348eb87763c2d7d6c787a8a1365e8a439d9d926db0fbac863e37267"
+    },
+    {
+      "id": "toteme-15388653322618",
+      "category": "shoes",
+      "sourceSHA256": "39cfe39090ac6c3b746e837fa76faafe1eff4a2f254449b373202388ffd39773"
+    },
+    {
+      "id": "toteme-15388653420922",
+      "category": "shoes",
+      "sourceSHA256": "d04b71f7cc1824adc01be54ec10ad9da563e0cf6a1361126c288360e4c8b23cb"
+    },
+    {
+      "id": "toteme-15388653977978",
+      "category": "skirts",
+      "sourceSHA256": "16cb298502447587d91394069dca7d292bdb52e7aa02772d9ebe7afa6e9cd2b3"
+    },
+    {
+      "id": "toteme-15388654043514",
+      "category": "shoes",
+      "sourceSHA256": "3fc0056749935e2aa8505aa780b35cd80ea6963b2f4c2ea56b1857c65f4a909c"
+    },
+    {
+      "id": "toteme-15388654928250",
+      "category": "shoes",
+      "sourceSHA256": "c2aacbd5860f98fe69aa11e0e1da05dd656915ccf1f4b00e0339648263d97bda"
+    },
+    {
+      "id": "toteme-15388655288698",
+      "category": "dresses",
+      "sourceSHA256": "83cf93620e6876be445ae0f40667f1104c67dd6991a157af9dcc2978c41606dd"
+    },
+    {
+      "id": "toteme-15388655452538",
+      "category": "dresses",
+      "sourceSHA256": "e69e5d2c8b27b4b97e8d00c021f260e65215bf6a4efc0ed26c08dc261facf236"
+    },
+    {
+      "id": "toteme-15388655550842",
+      "category": "dresses",
+      "sourceSHA256": "dbf1586632913ffea4f43f919a4fdbd77063f798548b94524ef11fcd93966f00"
+    },
+    {
+      "id": "toteme-15388655649146",
+      "category": "dresses",
+      "sourceSHA256": "00c4a7e814245b657d993103b19c250f5d6ed882fcb41720b70c4ce37f6c2170"
+    },
+    {
+      "id": "toteme-15388655812986",
+      "category": "dresses",
+      "sourceSHA256": "5b9032df46edd681f17d94a90a7ee60cb8a684889fe4ea4ae34bc0b1a62eee0c"
+    },
+    {
+      "id": "toteme-15388655878522",
+      "category": "dresses",
+      "sourceSHA256": "78bad3998d315f6fb3e4b9d6307ac845657d1549f144f7b26ad19e513b36a21a"
+    },
+    {
+      "id": "toteme-15388655976826",
+      "category": "dresses",
+      "sourceSHA256": "1ec6c70dfc9e74b2c798f647a1351ab56dfe51668d9f7d27f5412d32c1d985b4"
+    },
+    {
+      "id": "toteme-15388661842298",
+      "category": "accessories",
+      "sourceSHA256": "9dd42082842b2a7f656701580bd9f6829a56033eee0010f49d81d576e38da7ba"
+    },
+    {
+      "id": "toteme-15477734441338",
+      "category": "skirts",
+      "sourceSHA256": "43f8c2448c5aea3b57835240c840f7cb7f1d0878ec6257c090229610c0d53e81"
+    },
+    {
+      "id": "toteme-15560415412602",
+      "category": "tops",
+      "sourceSHA256": "eb4e1f8e5d569d57ae5c9eb2248633cebfad579a156da774686b03c2c8714889"
+    },
+    {
+      "id": "toteme-16128335970682",
+      "category": "shoes",
+      "sourceSHA256": "0723d35c5a00d2c94fe6eec9ebf691a52b95fedd05e70cf214eae14c587d33fd"
+    },
+    {
+      "id": "toteme-16214790504826",
+      "category": "skirts",
+      "sourceSHA256": "a54cd2f00610206ef56de2180fe969759e43c27990dc00d3834588855dce2b78"
+    },
+    {
+      "id": "toteme-16214794469754",
+      "category": "dresses",
+      "sourceSHA256": "6834365fadc3d36ce449915529f35cd0ff5844b0e51b4874f0740335ae22f13a"
+    },
+    {
+      "id": "toteme-16214796370298",
+      "category": "skirts",
+      "sourceSHA256": "ad4d31fd398b19951ddcb688287fe784564f215c1bb7d8b545c1fd7f78ec43a7"
+    },
+    {
+      "id": "toteme-16214796534138",
+      "category": "skirts",
+      "sourceSHA256": "d98457269b14aeae795b7375a58f3f9ef71b442c4f3d13c045ffa785896417b9"
+    },
+    {
+      "id": "toteme-6067110936727",
+      "category": "pants",
+      "sourceSHA256": "56742bb9bbc2642e10fd3a4e043792e013b8c8a8c98d6039ea064ff81e53136b"
+    },
+    {
+      "id": "toteme-7372590842007",
+      "category": "tops",
+      "sourceSHA256": "2cf307bf96ae75b738c3cfbe59e5499de3f013a438d022e71815d815afd1370d"
+    },
+    {
+      "id": "toteme-7692981862551",
+      "category": "outerwear",
+      "sourceSHA256": "8b1f9e36fe89a5dfc67c555fa825d59029bc7737a99b811db76185951acb5c1c"
+    },
+    {
+      "id": "toteme-7822572355735",
+      "category": "accessories",
+      "sourceSHA256": "811d8bde276f64fbc9784bbc2c82493efe714aa60175f69bbd64d87eb7bc3da8"
+    },
+    {
+      "id": "toteme-7882891296919",
+      "category": "outerwear",
+      "sourceSHA256": "af4cf82995219496083093b33e4d17efd4a6d43ccb70a1c3f6ef4a785ff5a6fb"
+    },
+    {
+      "id": "toteme-8358740164946",
+      "category": "shoes",
+      "sourceSHA256": "f8eb73190ca10debae676ea7e9a88b2e7de30e5ce32692cec5c1d0f251b5293f"
+    },
+    {
+      "id": "toteme-8608441696594",
+      "category": "shoes",
+      "sourceSHA256": "2d87e4f7e1c9c28bdc1e4e5cd8c6d8fa861e2e3b0c6d805172caefa6c968079e"
+    },
+    {
+      "id": "toteme-8714787488082",
+      "category": "tops",
+      "sourceSHA256": "e670af7c2d8f9a7f4e12a61cf8bd586f7a8954fb1ecf58e35fca742174a8dd59"
+    },
+    {
+      "id": "toteme-8714788569426",
+      "category": "tops",
+      "sourceSHA256": "20cc4991c8e4fdbf5650efd610dbd17fa50fb73b959fb29c31cae9347e730bec"
+    },
+    {
+      "id": "toteme-8823966826834",
+      "category": "dresses",
+      "sourceSHA256": "7b1f10a57d297c6aaaa1482bf9089172446079b5db3caea087c8d35664c886bf"
+    },
+    {
+      "id": "toteme-8844635046226",
+      "category": "tops",
+      "sourceSHA256": "f7f73342ebd341f3f69a6d73cd7a49a1aa1bde2cf936e760bc298466131d4c15"
+    },
+    {
+      "id": "toteme-9313178845522",
+      "category": "accessories",
+      "sourceSHA256": "e8a0b08d77c2d29b97acd10550abe263a2ee4ac0dd56661dc030e9fbd7becd68"
+    },
+    {
+      "id": "toteme-9313179074898",
+      "category": "accessories",
+      "sourceSHA256": "ff829a8724e3f98e3853da8bb31655ccb254bc8c7428244028d39ee96db42e96"
+    },
+    {
+      "id": "toteme-9313180025170",
+      "category": "shoes",
+      "sourceSHA256": "a9d7f0e1b6b2a26e69187564b3b2109afa3d01644053e3ed61d53f748bb8e826"
+    },
+    {
+      "id": "toteme-9313185497426",
+      "category": "accessories",
+      "sourceSHA256": "1e78e0765440e2e1c4d138a01218cd7ba1ba032ae592800b929dc84ea787faaa"
+    }
+  ]
+}

@@ -1,3 +1,7 @@
+## Catalog matching integration (December 1, 2026)
+
+`RemoteCatalogMatcher` sends reviewed on-device garment crops through authenticated Firebase callables to a private Marqo FashionSigLIP worker. The worker searches a versioned 287-product index; the backend and client recheck active Firestore catalog membership. Server-controlled rollout requires no teammate keys or client environment flags. Google Product Search onboarding was attempted but the API rejected new projects, so it is not the runtime provider. No new Core ML segmentation weights are bundled. A 21-photo catalog-source diagnostic favors fashion embeddings over Apple feature prints, but held-out outfit accuracy and no-match calibration remain unverified. [Catalog matching setup, evidence and limits](../backend/recognition/PRODUCT_MATCHING.md).
+
 ## Avatar onboarding (November 28, 2026, branch `viz-avatar-onboarding`)
 
 After sign-in, each account sees `AvatarOnboardingView` once on each device (`dressed/Onboarding`):
