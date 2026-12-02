@@ -1,0 +1,14 @@
+{
+  "anonymousStatus": 401,
+  "configuration": {
+    "matchingEnabled": true,
+    "provider": "marqo-fashionSigLIP"
+  },
+  "top": {
+    "id": "3sixteen-10305462337777",
+    "score": 1
+  },
+  "indexTime": "2026-12-02T02:51:09.832531+00:00",
+  "seconds": 2.84,
+  "scope": "Disposable synthetic account preloaded with 20000 searches today; catalog reference query, no user media."
+}
