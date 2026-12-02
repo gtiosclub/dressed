@@ -83,34 +83,66 @@ extension DSSearchSheet where Accessory == EmptyView {
     }
 }
 
-/// One person in a search sheet's People section: initial circle, display name and @handle.
+/// One person in a search sheet's People section: avatar or initial circle, display name, @handle, and optional follow action.
 struct DSPersonRow: View {
     let displayName: String
     let handle: String
+    var avatarPath: String? = nil
+    var relationshipLabel: String? = nil
+    var isFollowing: Bool = false
+    var followsYou: Bool = false
+    var isFollowPending: Bool = false
+    var rowIdentifier: String? = nil
+    var followIdentifier: String? = nil
+    var onToggleFollow: (() -> Void)? = nil
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: DSSpacing.md) {
-                Text(String(displayName.prefix(1)).uppercased())
-                    .font(DSFont.button)
-                    .foregroundStyle(DSColor.textMuted)
-                    .frame(width: 32, height: 32)
-                    .background(Circle().fill(DSColor.tile))
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(displayName).font(DSFont.button).foregroundStyle(DSColor.textPrimary)
-                    Text(handle).font(DSFont.search).foregroundStyle(DSColor.textMuted)
+        HStack(spacing: DSSpacing.sm) {
+            Button(action: action) {
+                HStack(spacing: DSSpacing.md) {
+                    if let avatarPath {
+                        StoredAvatarCircle(path: avatarPath, name: displayName, size: 36)
+                    } else {
+                        Text(String(displayName.prefix(1)).uppercased())
+                            .font(DSFont.button)
+                            .foregroundStyle(DSColor.textMuted)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(DSColor.tile))
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: DSSpacing.xs) {
+                            Text(displayName).font(DSFont.button).foregroundStyle(DSColor.textPrimary)
+                            if let relationshipLabel {
+                                Text("· \(relationshipLabel)")
+                                    .font(DSFont.search)
+                                    .foregroundStyle(DSColor.brand)
+                            }
+                        }
+                        Text(handle).font(DSFont.search).foregroundStyle(DSColor.textMuted)
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            .buttonStyle(.dsPress(0.98))
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(displayName), \(handle)")
+            .accessibilityHint("Opens profile")
+            .accessibilityIdentifier(rowIdentifier ?? "")
+
+            if let onToggleFollow {
+                CompactFollowButton(
+                    isFollowing: isFollowing,
+                    followsYou: followsYou,
+                    isPending: isFollowPending,
+                    action: onToggleFollow
+                )
+                .accessibilityIdentifier(followIdentifier ?? "")
+            }
         }
-        .buttonStyle(.dsPress(0.98))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(displayName), \(handle)")
-        .accessibilityHint("Opens profile")
     }
 }
 

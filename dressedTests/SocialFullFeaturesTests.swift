@@ -96,21 +96,29 @@ final class SocialFullFeaturesTests: XCTestCase {
 
     private final class MockFollowService: FollowFunctions {
         var following: Set<String> = []
+        var followingByUser: [String: Set<String>] = [:]
+        var followersByUser: [String: Set<String>] = [:]
         var followerCounts: [String: Int] = [:]
         var followingCounts: [String: Int] = [:]
         var setFollowingError: Error?
+        var removeFollowerError: Error?
         private(set) var setCalls: [(ownerId: String, targetUserId: String, isFollowing: Bool)] = []
+        private(set) var removeFollowerCalls: [(ownerId: String, followerUserId: String)] = []
 
         func fetchFollowingIds(ownerId: String) async throws -> Set<String> {
-            following
+            followingByUser[ownerId] ?? following
+        }
+
+        func fetchFollowerIds(userId: String) async throws -> Set<String> {
+            followersByUser[userId] ?? []
         }
 
         func fetchFollowerCount(userId: String) async throws -> Int {
-            followerCounts[userId] ?? 0
+            followerCounts[userId] ?? (followersByUser[userId]?.count ?? 0)
         }
 
         func fetchFollowingCount(userId: String) async throws -> Int {
-            followingCounts[userId] ?? 0
+            followingCounts[userId] ?? (followingByUser[userId]?.count ?? following.count)
         }
 
         func setFollowing(ownerId: String, targetUserId: String, isFollowing: Bool) async throws {
@@ -118,9 +126,20 @@ final class SocialFullFeaturesTests: XCTestCase {
             if let setFollowingError { throw setFollowingError }
             if isFollowing {
                 following.insert(targetUserId)
+                followingByUser[ownerId, default: following].insert(targetUserId)
+                followersByUser[targetUserId, default: []].insert(ownerId)
             } else {
                 following.remove(targetUserId)
+                followingByUser[ownerId, default: following].remove(targetUserId)
+                followersByUser[targetUserId, default: []].remove(ownerId)
             }
+        }
+
+        func removeFollower(ownerId: String, followerUserId: String) async throws {
+            removeFollowerCalls.append((ownerId, followerUserId))
+            if let removeFollowerError { throw removeFollowerError }
+            followersByUser[ownerId, default: []].remove(followerUserId)
+            followingByUser[followerUserId, default: []].remove(ownerId)
         }
     }
 
@@ -357,6 +376,68 @@ final class SocialFullFeaturesTests: XCTestCase {
         XCTAssertEqual(afterUnfollow, Set(["alex", "riley"]))
         let janeFollowersAfter = try await service.fetchFollowerCount(userId: "jane")
         XCTAssertEqual(janeFollowersAfter, 0)
+
+        let followers = try await service.fetchFollowerIds(userId: "preview_user")
+        XCTAssertEqual(followers, Set(["jane", "sam"]))
+
+        try await service.removeFollower(ownerId: "preview_user", followerUserId: "sam")
+        let followersAfterRemove = try await service.fetchFollowerIds(userId: "preview_user")
+        XCTAssertEqual(followersAfterRemove, Set(["jane"]))
+        let samFollowing = try await service.fetchFollowingIds(ownerId: "sam")
+        XCTAssertFalse(samFollowing.contains("preview_user"))
+    }
+
+    func testFollowViewModelTracksMutualFriendsFetchesListsAndRemovesFollowerWithRevert() async throws {
+        let service = MockFollowService()
+        service.followingByUser["me"] = ["jane", "alex"]
+        service.followersByUser["me"] = ["jane", "sam"]
+        service.followingByUser["sam"] = ["me", "riley"]
+        service.followingCounts["sam"] = 2
+
+        let viewModel = FollowViewModel(ownerId: "me", service: service)
+        await viewModel.loadFollowing()
+
+        XCTAssertTrue(viewModel.hasLoadedFollowing)
+        XCTAssertTrue(viewModel.hasLoadedFollowers)
+        XCTAssertTrue(viewModel.isMutualFriend("jane"))
+        XCTAssertFalse(viewModel.isMutualFriend("alex"))
+        XCTAssertTrue(viewModel.isFollower("sam"))
+        XCTAssertEqual(viewModel.mutualFriendIds, Set(["jane"]))
+        XCTAssertEqual(viewModel.followerCounts["me"], 2)
+
+        let fetchedFollowers = try await viewModel.fetchFollowersList(for: "me")
+        XCTAssertEqual(fetchedFollowers, ["jane", "sam"])
+
+        await viewModel.loadCounts(for: "sam")
+        XCTAssertEqual(viewModel.followingCounts["sam"], 2)
+
+        await viewModel.removeFollower(userId: "sam")
+        XCTAssertFalse(viewModel.isFollower("sam"))
+        XCTAssertEqual(viewModel.followerCounts["me"], 1)
+        XCTAssertEqual(viewModel.followingCounts["sam"], 1)
+
+        service.removeFollowerError = StubError.failed
+        await viewModel.removeFollower(userId: "jane")
+        XCTAssertTrue(viewModel.isFollower("jane"))
+        XCTAssertEqual(viewModel.followerCounts["me"], 1)
+        XCTAssertEqual(viewModel.errorMessage, StubError.failed.localizedDescription)
+
+        viewModel.clearError()
+        XCTAssertNil(viewModel.errorMessage)
+
+        await viewModel.unfollow(targetUserId: "nobody")
+        XCTAssertTrue(service.setCalls.isEmpty)
+        await viewModel.unfollow(targetUserId: "alex")
+        XCTAssertFalse(viewModel.isFollowing("alex"))
+        XCTAssertEqual(service.setCalls.count, 1)
+    }
+
+    func testDemoPostFunctionsFetchPostsByAuthorIdsFiltersAuthors() async throws {
+        let posts = try await DemoPostFunctions().fetchPosts(authorIds: ["alex", "riley"])
+        XCTAssertFalse(posts.isEmpty)
+        XCTAssertTrue(posts.allSatisfy { $0.authorId == "alex" || $0.authorId == "riley" })
+        let empty = try await DemoPostFunctions().fetchPosts(authorIds: [])
+        XCTAssertTrue(empty.isEmpty)
     }
 
     // MARK: - ModerationViewModel

@@ -513,6 +513,61 @@ try {
     }));
   });
 
+  await test('follows enforce ownership, block self-follow, and allow target to remove a follower', async () => {
+    await env.clearFirestore();
+    const charlie = env.authenticatedContext('charlie');
+    const followingPath = 'users/alice/following/bob';
+    const followerPath = 'users/bob/followers/alice';
+    const followingRecord = {
+      id: 'bob', schemaVersion: 1, ownerId: 'alice', targetUserId: 'bob', createdAt,
+    };
+    const followerRecord = {
+      id: 'alice', schemaVersion: 1, ownerId: 'alice', targetUserId: 'bob', createdAt,
+    };
+
+    // Alice can follow Bob.
+    await assertSucceeds(setDoc(doc(alice.firestore(), followingPath), followingRecord));
+    await assertSucceeds(setDoc(doc(alice.firestore(), followerPath), followerRecord));
+
+    // Signed-in members can read/list follows; guests cannot.
+    await assertSucceeds(getDoc(doc(charlie.firestore(), followingPath)));
+    await assertSucceeds(getDocs(collection(charlie.firestore(), 'users/alice/following')));
+    await assertSucceeds(getDocs(collection(charlie.firestore(), 'users/bob/followers')));
+    await assertFails(getDoc(doc(guest.firestore(), followingPath)));
+    await assertFails(getDocs(collection(guest.firestore(), 'users/bob/followers')));
+
+    // Reject self-follow, impersonation, and bad fields.
+    await assertFails(setDoc(doc(alice.firestore(), 'users/alice/following/alice'), {
+      id: 'alice', schemaVersion: 1, ownerId: 'alice', targetUserId: 'alice', createdAt,
+    }));
+    await assertFails(setDoc(doc(bob.firestore(), 'users/alice/following/charlie'), {
+      id: 'charlie', schemaVersion: 1, ownerId: 'alice', targetUserId: 'charlie', createdAt,
+    }));
+    await assertFails(setDoc(doc(alice.firestore(), 'users/alice/following/charlie'), {
+      id: 'wrong', schemaVersion: 1, ownerId: 'alice', targetUserId: 'charlie', createdAt,
+    }));
+    await assertFails(setDoc(doc(alice.firestore(), 'users/alice/following/charlie'), {
+      id: 'charlie', schemaVersion: 1, ownerId: 'alice', targetUserId: 'charlie', createdAt, extra: true,
+    }));
+
+    // Third party cannot delete either side of Alice -> Bob follow.
+    await assertFails(deleteDoc(doc(charlie.firestore(), followingPath)));
+    await assertFails(deleteDoc(doc(charlie.firestore(), followerPath)));
+    await assertFails(deleteDoc(doc(guest.firestore(), followingPath)));
+
+    // Alice can unfollow Bob.
+    await assertSucceeds(deleteDoc(doc(alice.firestore(), followingPath)));
+    await assertSucceeds(deleteDoc(doc(alice.firestore(), followerPath)));
+
+    // Re-follow, then Bob (the target) can remove Alice as a follower from both collections.
+    await assertSucceeds(setDoc(doc(alice.firestore(), followingPath), followingRecord));
+    await assertSucceeds(setDoc(doc(alice.firestore(), followerPath), followerRecord));
+    await assertSucceeds(deleteDoc(doc(bob.firestore(), followerPath)));
+    await assertSucceeds(deleteDoc(doc(bob.firestore(), followingPath)));
+    assert.equal((await getDoc(doc(alice.firestore(), followingPath))).exists(), false);
+    assert.equal((await getDoc(doc(bob.firestore(), followerPath))).exists(), false);
+  });
+
   await test('recent posts query fails for an unauthenticated user', async () => {
     await env.clearFirestore();
 

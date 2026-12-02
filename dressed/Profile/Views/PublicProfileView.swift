@@ -108,6 +108,7 @@ struct AuthorProfileView: View {
     @ObservedObject var moderation: ModerationViewModel
     var postService: any PostFunctions = DiscoveryPostSource.current
     var onSelectPost: ((Post) -> Void)? = nil
+    var onOpenConnections: ((FollowListTab) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var postsState: PostsState = .loading
@@ -127,6 +128,13 @@ struct AuthorProfileView: View {
 
     private var postCount: Int? {
         if case .loaded(let posts) = postsState { return posts.count }
+        return nil
+    }
+
+    private var relationshipDetail: String? {
+        guard !isOwnProfile, !isBlocked else { return nil }
+        if follows.isMutualFriend(authorId) { return "Friends" }
+        if follows.isFollower(authorId) { return "Follows you" }
         return nil
     }
 
@@ -160,7 +168,8 @@ struct AuthorProfileView: View {
                     StoredProfileHeader(
                         path: userProfiles.profile(for: authorId)?.avatarPath,
                         name: userProfiles.displayName(for: authorId),
-                        username: userProfiles.handle(for: authorId)
+                        username: userProfiles.handle(for: authorId),
+                        detail: relationshipDetail
                     )
                     .padding(.horizontal, DSSpacing.lg)
                     .accessibilityIdentifier("authorProfile.header")
@@ -169,22 +178,36 @@ struct AuthorProfileView: View {
                         postCount: postCount,
                         followerCount: follows.followerCounts[authorId],
                         followingCount: follows.followingCounts[authorId],
-                        idPrefix: "authorProfile"
+                        idPrefix: "authorProfile",
+                        onTapFollowers: isBlocked ? nil : onOpenConnections.map { cb in { cb(.followers) } },
+                        onTapFollowing: isBlocked ? nil : onOpenConnections.map { cb in { cb(.following) } }
                     )
 
                     if !isOwnProfile, !isBlocked {
                         let isFollowing = follows.isFollowing(authorId)
+                        let followsYou = follows.isFollower(authorId)
                         let isPending = follows.pendingTargetIds.contains(authorId)
-                        Button {
-                            Task { await follows.toggleFollow(targetUserId: authorId) }
-                        } label: {
-                            Text(isFollowing ? "Following" : "Follow")
-                                .frame(maxWidth: .infinity)
+                        let buttonTitle = isFollowing ? "Following" : (followsYou ? "Follow Back" : "Follow")
+                        VStack(alignment: .leading, spacing: DSSpacing.xs) {
+                            Button {
+                                Task { await follows.toggleFollow(targetUserId: authorId) }
+                            } label: {
+                                Text(buttonTitle)
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.ds(isFollowing ? .secondary : .primary))
+                            .disabled(isPending)
+                            .accessibilityIdentifier("authorProfile.followButton")
+
+                            if let followError = follows.errorMessage {
+                                Text(followError)
+                                    .font(DSFont.search)
+                                    .foregroundStyle(DSColor.destructive)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("authorProfile.followError")
+                            }
                         }
-                        .buttonStyle(.ds(isFollowing ? .secondary : .primary))
-                        .disabled(isPending)
                         .padding(.horizontal, DSSpacing.lg)
-                        .accessibilityIdentifier("authorProfile.followButton")
                     }
 
                     postsSection
@@ -206,8 +229,13 @@ struct AuthorProfileView: View {
             Button("Block User", role: .destructive) {
                 Task {
                     await moderation.block(userId: authorId)
-                    if moderation.isBlocked(authorId), follows.isFollowing(authorId) {
-                        await follows.toggleFollow(targetUserId: authorId)
+                    if moderation.isBlocked(authorId) {
+                        if follows.isFollowing(authorId) {
+                            await follows.unfollow(targetUserId: authorId)
+                        }
+                        if follows.isFollower(authorId) {
+                            await follows.removeFollower(userId: authorId)
+                        }
                     }
                 }
             }

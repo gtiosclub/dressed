@@ -35,6 +35,11 @@ struct DSPostCard<Photo: View>: View {
     var onDelete: (() -> Void)? = nil
     var onReport: (() -> Void)? = nil
     var onBlockAuthor: (() -> Void)? = nil
+    var isFollowingAuthor = false
+    var followsYou = false
+    var isFollowPending = false
+    var showInlineFollow = false
+    var onToggleFollow: (() -> Void)? = nil
     @ViewBuilder let photo: () -> Photo
 
     static var defaultPhotoAspectRatio: CGFloat { 361 / 475 }
@@ -47,7 +52,7 @@ struct DSPostCard<Photo: View>: View {
     }
 
     private var hasMenuActions: Bool {
-        (isOwnPost && onDelete != nil) || (!isOwnPost && (onReport != nil || onBlockAuthor != nil))
+        (isOwnPost && onDelete != nil) || (!isOwnPost && (onToggleFollow != nil || onReport != nil || onBlockAuthor != nil))
     }
 
     var body: some View {
@@ -75,6 +80,16 @@ struct DSPostCard<Photo: View>: View {
 
                 Spacer(minLength: 0)
 
+                if showInlineFollow, !isOwnPost, let onToggleFollow {
+                    CompactFollowButton(
+                        isFollowing: isFollowingAuthor,
+                        followsYou: followsYou,
+                        isPending: isFollowPending,
+                        action: onToggleFollow
+                    )
+                    .accessibilityIdentifier("postCard.followButton")
+                }
+
                 if hasMenuActions {
                     // A plain button and dialog: the Friends rail's shader cannot draw a `Menu`.
                     Button { isShowingOptions = true } label: {
@@ -91,6 +106,12 @@ struct DSPostCard<Photo: View>: View {
                                 Button("Delete Post", role: .destructive, action: onDelete)
                             }
                         } else {
+                            if let onToggleFollow {
+                                Button(
+                                    isFollowingAuthor ? "Unfollow \(handle)" : "Follow \(handle)",
+                                    action: onToggleFollow
+                                )
+                            }
                             if let onReport {
                                 Button("Report Post", action: onReport)
                             }

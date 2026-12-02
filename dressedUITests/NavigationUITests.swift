@@ -257,6 +257,55 @@ final class DiscoverySearchUITests: XCTestCase {
             || app.staticTexts["authorProfile.header"].waitForExistence(timeout: 2))
     }
 
+    func testFriendsConnectionsFollowAndUnfollowFlow() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]
+        app.launch()
+
+        // Open own profile and tap Following stat to inspect FollowListView.
+        let profileButton = app.buttons["app.profileButton"]
+        XCTAssertTrue(profileButton.waitForExistence(timeout: 10))
+        profileButton.tap()
+
+        let followingStat = app.buttons["profile.stat.following"]
+        XCTAssertTrue(followingStat.waitForExistence(timeout: 5))
+        followingStat.tap()
+
+        // Seeded following includes alex; tap row to push into Alex's profile.
+        let alexRow = app.buttons["followList.row.alex"]
+        XCTAssertTrue(alexRow.waitForExistence(timeout: 5))
+        let listShot = XCTAttachment(screenshot: app.screenshot())
+        listShot.name = "Following list"
+        listShot.lifetime = .keepAlways
+        add(listShot)
+
+        // Toggle unfollow and re-follow inline from the list.
+        let alexFollowBtn = app.buttons["followList.follow.alex"]
+        XCTAssertTrue(alexFollowBtn.waitForExistence(timeout: 5))
+        XCTAssertEqual(alexFollowBtn.label, "Following")
+        alexFollowBtn.tap()
+        XCTAssertTrue(NSPredicate(format: "label == 'Follow'").evaluate(with: alexFollowBtn)
+            || app.buttons["Follow"].waitForExistence(timeout: 3))
+        alexFollowBtn.tap()
+        XCTAssertTrue(NSPredicate(format: "label == 'Following'").evaluate(with: alexFollowBtn)
+            || app.buttons["Following"].waitForExistence(timeout: 3))
+
+        // Switch to Followers tab and verify seeded follower appears.
+        let followersTab = app.buttons["Followers"]
+        XCTAssertTrue(followersTab.waitForExistence(timeout: 5))
+        followersTab.tap()
+        XCTAssertTrue(app.buttons["followList.row.jane"].waitForExistence(timeout: 5))
+
+        // Open Jane's profile from Followers list and verify deep navigation + follow button.
+        app.buttons["followList.row.jane"].tap()
+        let authorFollow = app.buttons["authorProfile.followButton"]
+        XCTAssertTrue(authorFollow.waitForExistence(timeout: 5))
+        let profileShot = XCTAttachment(screenshot: app.screenshot())
+        profileShot.name = "Friend profile from connections"
+        profileShot.lifetime = .keepAlways
+        add(profileShot)
+    }
+
     func testSearchButtonAlsoShowsOnFriends() {
         let app = XCUIApplication()
         app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showDiscovery"]

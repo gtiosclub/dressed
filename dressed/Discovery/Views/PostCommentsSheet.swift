@@ -9,16 +9,22 @@ struct PostCommentsSheet: View {
     private let postId: String
     private let hasProfiles: Bool
     private let moderationEnabled: Bool
+    private let follows: FollowViewModel?
+    private let onOpenProfile: ((String) -> Void)?
 
     init(
         postId: String,
         service: any CommentService,
         userProfiles: UserProfileStore? = nil,
-        moderation: ModerationViewModel? = nil
+        moderation: ModerationViewModel? = nil,
+        follows: FollowViewModel? = nil,
+        onOpenProfile: ((String) -> Void)? = nil
     ) {
         self.postId = postId
         self.hasProfiles = userProfiles != nil
         self.moderationEnabled = moderation != nil
+        self.follows = follows
+        self.onOpenProfile = onOpenProfile
         _userProfiles = ObservedObject(wrappedValue: userProfiles ?? UserProfileStore(service: DemoUserProfileFunctions()))
         _moderation = ObservedObject(wrappedValue: moderation ?? ModerationViewModel(ownerId: "preview_user", service: DemoModerationFunctions()))
         _model = StateObject(wrappedValue: CommentsViewModel(postId: postId, service: service))
@@ -108,22 +114,49 @@ struct PostCommentsSheet: View {
         let authorName = isYou ? "You" : (hasProfiles ? userProfiles.displayName(for: comment.authorId) : "Member")
         let initial = authorName.first.map { String($0).uppercased() } ?? "M"
         let hasMenu = isYou || moderationEnabled
+        let openAuthor: (() -> Void)? = (!isYou && onOpenProfile != nil) ? {
+            dismiss()
+            onOpenProfile?(comment.authorId)
+        } : nil
         return HStack(alignment: .top, spacing: DSSpacing.md) {
-            Text(initial)
-                .font(DSFont.button)
-                .foregroundStyle(isYou ? Color.white : DSColor.iconMuted)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(isYou ? DSColor.brand : DSColor.tile))
-                .accessibilityHidden(true)
+            Group {
+                if let openAuthor {
+                    Button(action: openAuthor) {
+                        Text(initial)
+                            .font(DSFont.button)
+                            .foregroundStyle(DSColor.iconMuted)
+                            .frame(width: 40, height: 40)
+                            .background(Circle().fill(DSColor.tile))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("View \(authorName) profile")
+                } else {
+                    Text(initial)
+                        .font(DSFont.button)
+                        .foregroundStyle(isYou ? Color.white : DSColor.iconMuted)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(isYou ? DSColor.brand : DSColor.tile))
+                        .accessibilityHidden(true)
+                }
+            }
             VStack(alignment: .leading, spacing: DSSpacing.xs) {
                 HStack(spacing: DSSpacing.sm) {
-                    Text(authorName).font(DSFont.bodyEmphasis)
+                    if let openAuthor {
+                        Button(action: openAuthor) {
+                            Text(authorName)
+                                .font(DSFont.bodyEmphasis)
+                                .foregroundStyle(DSColor.textPrimary)
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Text(authorName).font(DSFont.bodyEmphasis)
+                    }
                     Text(comment.createdAt, style: .relative)
                         .font(DSFont.search).foregroundStyle(DSColor.textMuted)
                 }
                 Text(comment.text).font(DSFont.body).textSelection(.enabled)
             }
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .contain)
             Spacer(minLength: 0)
             if hasMenu {
                 DSMoreMenu(accessibilityLabel: "Comment options") {
@@ -143,7 +176,15 @@ struct PostCommentsSheet: View {
                             }
                         }
                         Button("Block User", role: .destructive) {
-                            Task { await moderation.block(userId: comment.authorId) }
+                            Task {
+                                await moderation.block(userId: comment.authorId)
+                                if moderation.isBlocked(comment.authorId), let follows {
+                                    await follows.unfollow(targetUserId: comment.authorId)
+                                    if follows.isFollower(comment.authorId) {
+                                        await follows.removeFollower(userId: comment.authorId)
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -39,6 +39,11 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     @State private var unavailablePostIds: Set<String> = []
     private let externalDeletedPostIds: Binding<Set<String>>?
     @State private var refreshGeneration = 0
+    @State private var dedicatedFriendsPosts: [Post] = []
+    @State private var isLoadingFriendsPosts = false
+    @State private var hasLoadedFriendsPosts = false
+    @State private var friendsPostsError: String?
+    @State private var friendsRefreshGeneration = 0
     @State private var exposureTracker = FeedExposureTracker()
     @State private var appliedPostExposureCounts: [String: Int] = [:]
     @State private var appliedAuthorExposureCounts: [String: Int] = [:]
@@ -176,19 +181,48 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         visiblePreviewPosts + ranker.rank(remainingPosts, context: effectiveRankingContext).map(\.post)
     }
 
+    private var friendsAuthorIds: [String] {
+        var ids = follows.followingIds
+        if let authorId { ids.insert(authorId) }
+        if moderationEnabled {
+            ids = ids.filter { !moderation.isBlocked($0) }
+        }
+        return ids.sorted()
+    }
+
+    private var friendsQueryKey: String {
+        "\(hasFollowsFilter)|\(follows.hasLoadedFollowing)|\(friendsAuthorIds.joined(separator: ","))|\(friendsRefreshGeneration)"
+    }
+
     private var realFriendsPosts: [Post] {
-        let all = visiblePreviewPosts + remainingPosts
-        guard hasFollowsFilter, follows.hasLoadedFollowing else { return all }
-        return all.filter { post in
-            follows.isFollowing(post.authorId) || (authorId != nil && post.authorId == authorId)
+        guard hasFollowsFilter else {
+            return visiblePreviewPosts + remainingPosts
+        }
+        guard follows.hasLoadedFollowing else { return [] }
+        let allowedAuthors = Set(friendsAuthorIds)
+        let deleted = allDeletedPostIds
+        var byId: [String: Post] = [:]
+        for post in remainingPosts + dedicatedFriendsPosts + visiblePreviewPosts {
+            guard allowedAuthors.contains(post.authorId),
+                  !deleted.contains(post.id),
+                  !unavailablePostIds.contains(post.id),
+                  !(moderationEnabled && moderation.isBlocked(post.authorId)) else { continue }
+            byId[post.id] = post
+        }
+        return byId.values.sorted {
+            if $0.createdAt == $1.createdAt { return $0.id < $1.id }
+            return $0.createdAt > $1.createdAt
         }
     }
 
     private var friendsPosts: [Post] {
         let real = realFriendsPosts
         #if DEBUG
+        let postsSettled = postService != nil
+            ? (hasLoadedFriendsPosts && !isLoadingFriendsPosts && friendsPostsError == nil)
+            : (model.hasLoaded && !model.isLoading && model.errorMessage == nil)
         // Explicit mocked-session fixture only; real accounts keep an honest empty state.
-        if DemoDataPolicy.allows("-seedFriendsFixture"), real.isEmpty, model.hasLoaded, !model.isLoading, model.errorMessage == nil,
+        if DemoDataPolicy.allows("-seedFriendsFixture"), real.isEmpty, postsSettled,
            !hasFollowsFilter || follows.hasLoadedFollowing {
             return FriendsSampleFixtures.posts
         }
@@ -218,15 +252,16 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     }
 
     private var loadedAuthorIds: [String] {
-        (previewPosts + model.posts).map(\.authorId)
+        (previewPosts + model.posts + dedicatedFriendsPosts).map(\.authorId)
     }
 
     private var showFriendsEmptyState: Bool {
-        section == 1
+        let postsSettled = postService != nil
+            ? (hasLoadedFriendsPosts && !isLoadingFriendsPosts && friendsPostsError == nil)
+            : (model.hasLoaded && !model.isLoading && model.errorMessage == nil)
+        return section == 1
             && friendsPosts.isEmpty
-            && model.hasLoaded
-            && !model.isLoading
-            && model.errorMessage == nil
+            && postsSettled
             && hasFollowsFilter
             && follows.hasLoadedFollowing
     }
@@ -253,6 +288,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadInitial() }
         .task { catalog.search(query: "", category: nil) }
+        .task(id: friendsQueryKey) { await loadFriendsPosts() }
         .task(id: loadedAuthorIds) {
             await userProfiles.loadIfNeeded(userIds: loadedAuthorIds)
         }
@@ -260,6 +296,12 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             if newSection == 0 {
                 appliedPostExposureCounts = exposureTracker.postCounts
                 appliedAuthorExposureCounts = exposureTracker.authorCounts
+            } else if newSection == 1, hasFollowsFilter {
+                if !follows.hasLoadedFollowing, !follows.isLoadingFollowing {
+                    Task { await follows.loadFollowing() }
+                } else if friendsPostsError != nil {
+                    friendsRefreshGeneration += 1
+                }
             }
         }
         .overlay(alignment: .bottom) {
@@ -301,7 +343,14 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
                 postId: post.id,
                 service: comments(for: post),
                 userProfiles: userProfiles,
-                moderation: moderationEnabled ? moderation : nil
+                moderation: moderationEnabled ? moderation : nil,
+                follows: hasFollowsFilter ? follows : nil,
+                onOpenProfile: onOpenProfile.map { cb in
+                    { userId in
+                        previewToReopen = nil
+                        cb(userId)
+                    }
+                }
             )
         }
         .fullScreenCover(item: $selectedPost, onDismiss: showPendingPreviewSheet) { post in
@@ -438,13 +487,66 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
     /// Friends only swipes sideways, so there is no vertical scroll view around the rail.
     @ViewBuilder
     private func friendsPage(viewport: CGSize) -> some View {
-        if showFriendsEmptyState {
+        if hasFollowsFilter, !follows.hasLoadedFollowing {
+            if let error = follows.errorMessage, !follows.isLoadingFollowing {
+                DSEmptyState(
+                    icon: "TablerAlertTriangle",
+                    title: "Couldn’t load friends",
+                    message: error,
+                    actionTitle: "Try Again"
+                ) {
+                    Task { await follows.loadFollowing() }
+                }
+                .accessibilityIdentifier("friends.error")
+                .padding(DSSpacing.lg)
+            } else {
+                ProgressView("Loading friends…")
+                    .font(DSFont.search)
+                    .foregroundStyle(DSColor.textMuted)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("friends.loading")
+            }
+        } else if isLoadingFriendsPosts, friendsPosts.isEmpty {
+            ProgressView("Loading outfits…")
+                .font(DSFont.search)
+                .foregroundStyle(DSColor.textMuted)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityIdentifier("friends.loading")
+        } else if let error = friendsPostsError, friendsPosts.isEmpty {
             DSEmptyState(
-                icon: "TablerUsers",
-                title: "No friends' posts yet",
-                message: "Follow people from For You to see their outfits here."
-            )
+                icon: "TablerAlertTriangle",
+                title: "Couldn’t load friends’ posts",
+                message: error,
+                actionTitle: "Try Again"
+            ) {
+                friendsRefreshGeneration += 1
+            }
+            .accessibilityIdentifier("friends.error")
             .padding(DSSpacing.lg)
+        } else if showFriendsEmptyState {
+            if follows.followingIds.isEmpty {
+                DSEmptyState(
+                    icon: "TablerUsers",
+                    title: "No friends yet",
+                    message: "Follow people to see their outfits here.",
+                    actionTitle: "Find People"
+                ) {
+                    isSearching = true
+                }
+                .accessibilityIdentifier("friends.empty")
+                .padding(DSSpacing.lg)
+            } else {
+                DSEmptyState(
+                    icon: "TablerUsers",
+                    title: "No friends’ posts yet",
+                    message: "When people you follow share outfits, they’ll appear here.",
+                    actionTitle: "Refresh"
+                ) {
+                    friendsRefreshGeneration += 1
+                }
+                .accessibilityIdentifier("friends.empty")
+                .padding(DSSpacing.lg)
+            }
         } else if !friendsPosts.isEmpty {
             friendsRail(viewport: viewport)
                 .padding(.top, DSSpacing.xs)
@@ -572,6 +674,7 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         let commentCount = commentCounts[post.id] ?? 0
         let isOwnPost = authorId != nil && post.authorId == authorId
         let canModerate = !isOwnPost && moderationEnabled && !sample
+        let canFollow = !isOwnPost && hasFollowsFilter && !sample
         return DSPostCard(
             handle: userProfiles.handle(for: post.authorId),
             date: Self.dateLabel(post.createdAt),
@@ -619,6 +722,13 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
             } : nil,
             onBlockAuthor: canModerate ? {
                 if inPreview { previewAuthorPendingBlock = post.authorId } else { authorPendingBlock = post.authorId }
+            } : nil,
+            isFollowingAuthor: follows.isFollowing(post.authorId),
+            followsYou: follows.isFollower(post.authorId),
+            isFollowPending: follows.pendingTargetIds.contains(post.authorId),
+            showInlineFollow: inPreview && canFollow,
+            onToggleFollow: canFollow ? {
+                Task { await toggleFollowFromCard(authorId: post.authorId) }
             } : nil
         ) {
             postArtwork(post)
@@ -684,11 +794,49 @@ struct InfiniteDiscoveryFeed<Artwork: View>: View {
         }
     }
 
+    private func loadFriendsPosts() async {
+        guard hasFollowsFilter, follows.hasLoadedFollowing, let postService else { return }
+        let authorIds = friendsAuthorIds
+        guard !authorIds.isEmpty else {
+            dedicatedFriendsPosts = []
+            friendsPostsError = nil
+            hasLoadedFriendsPosts = true
+            return
+        }
+        isLoadingFriendsPosts = true
+        friendsPostsError = nil
+        defer { isLoadingFriendsPosts = false }
+        do {
+            let fetched = try await postService.fetchPosts(authorIds: authorIds)
+            guard !Task.isCancelled else { return }
+            dedicatedFriendsPosts = fetched
+            hasLoadedFriendsPosts = true
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            friendsPostsError = "Friends’ posts couldn’t load. Check your connection and try again."
+        }
+    }
+
+    private func toggleFollowFromCard(authorId targetUserId: String) async {
+        guard hasFollowsFilter else { return }
+        await follows.toggleFollow(targetUserId: targetUserId)
+        if let error = follows.errorMessage {
+            actionFeedback = error
+        }
+    }
+
     private func block(userId targetUserId: String) async {
         guard moderationEnabled else { return }
         await moderation.block(userId: targetUserId)
-        if moderation.isBlocked(targetUserId), hasFollowsFilter, follows.isFollowing(targetUserId) {
-            await follows.toggleFollow(targetUserId: targetUserId)
+        if moderation.isBlocked(targetUserId), hasFollowsFilter {
+            if follows.isFollowing(targetUserId) {
+                await follows.unfollow(targetUserId: targetUserId)
+            }
+            if follows.isFollower(targetUserId) {
+                await follows.removeFollower(userId: targetUserId)
+            }
         }
         if selectedPost?.authorId == targetUserId {
             selectedPost = nil
