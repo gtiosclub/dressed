@@ -38,15 +38,19 @@ struct OOTDCreatePostView: View {
             Button {
                 shareTask = Task { await model.submit(onShare: onShare) }
             } label: {
-                HStack {
-                    if model.isSharing { ProgressView().tint(DSColor.background) }
-                    Text(model.pendingDraft == nil ? "Share" : "Try Again")
+                Group {
+                    if model.isSharing {
+                        ProgressView().tint(DSColor.background)
+                    } else {
+                        Text(model.pendingDraft == nil ? "Share" : "Try Again")
+                    }
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(.ds(.primary))
-            .disabled(!canShare || !model.canSubmit)
-            .opacity(canShare && model.canSubmit ? 1 : 0.5)
+            .disabled(!canShare || (!model.canSubmit && !model.isSharing))
+            .opacity(canShare && (model.canSubmit || model.isSharing) ? 1 : 0.5)
+            .accessibilityLabel(model.isSharing ? "Sharing" : (model.pendingDraft == nil ? "Share" : "Try Again"))
             .accessibilityIdentifier("ootd.sharePreview")
         }
         .padding(DSSpacing.lg)

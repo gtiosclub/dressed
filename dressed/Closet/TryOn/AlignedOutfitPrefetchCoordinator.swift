@@ -264,7 +264,8 @@ final class AlignedOutfitPrefetchCoordinator {
       }
       guard !missing.isEmpty else { return }
 
-      // The server only renders whole outfits; a piece swap edits the on-screen image on device instead.
+      // Prefer a full render from the original avatar. Editing a previous AI image made quality drift.
+      // A `base` is only used when a caller still opts into on-device masked edits.
       if base != nil, hasDeviceKey {
         failureReasons[key] = await service.prefetch(
           garmentIds: sorted,

@@ -169,28 +169,10 @@ struct FullScreenTryOnView: View {
             .background(DSColor.background.ignoresSafeArea())
             // The figure's canvas paints opaque white, so the grid multiplies over it instead of sitting behind.
             .overlay {
-                ZStack {
-                    // A soft lilac glow behind the figure and a pool under the feet, for depth.
-                    GeometryReader { geo in
-                        RadialGradient(
-                            colors: [DSColor.brand.opacity(0.30), DSColor.brand.opacity(0.10), .clear],
-                            center: .center,
-                            startRadius: 0,
-                            endRadius: geo.size.height * 0.42
-                        )
-                        .frame(width: geo.size.width * 1.3, height: geo.size.height * 0.9)
-                        .position(x: geo.size.width / 2, y: geo.size.height * 0.46)
-                        Ellipse()
-                            .fill(DSColor.brand.opacity(0.28))
-                            .frame(width: geo.size.width * 0.62, height: 26)
-                            .blur(radius: 14)
-                            .position(x: geo.size.width / 2, y: geo.size.height * 0.865)
-                    }
-                    FaintGrid()
-                }
-                .blendMode(.multiply)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
+                FaintGrid()
+                    .blendMode(.multiply)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
             }
             .overlay {
                 // Read from the model too, so the cover is already up on the frame the tab switches.
@@ -687,11 +669,11 @@ struct FullScreenTryOnView: View {
         if closetPlayback != nil { finishClosetTryOn() }
     }
 
-    /// Runs `apply` straight away when `proposed` is already rendered; otherwise generates it first.
-    /// With `base`, only the changed region is redrawn and the rest of the on-screen outfit is kept.
+    /// Runs `apply` straight away when `proposed` is already rendered; otherwise generates a full
+    /// outfit from the original avatar plus every piece's photo. Never edits a previous AI render —
+    /// chaining those made each swap look worse and less consistent.
     private func wearWhenReady(
         _ proposed: [ClothingCategory: ClothingItem],
-        base: AlignedOutfitSwapBase? = nil,
         apply: @escaping () -> Void
     ) {
         cancelGeneration()
@@ -704,7 +686,7 @@ struct FullScreenTryOnView: View {
         tryOn.activity = "Generating outfit…"
         pendingWorn = proposed
         generationTask = Task {
-            let failure = await generate(ids, base: base)
+            let failure = await generate(ids)
             guard !Task.isCancelled else { return }
             pendingWorn = nil
             if tryOn.activity == "Generating outfit…" { tryOn.activity = nil }
@@ -797,7 +779,7 @@ struct FullScreenTryOnView: View {
         return !tryOn.canApplyAlignedCombo(garmentIds: garmentIds)
     }
 
-    private func generate(_ ids: [String], base: AlignedOutfitSwapBase? = nil) async -> String? {
+    private func generate(_ ids: [String]) async -> String? {
         tryOn.updateAlignedCacheContext(closet: items) { id in
             guard let item = items.first(where: { $0.id == id }) else { return nil }
             return photo(for: item)
@@ -808,8 +790,7 @@ struct FullScreenTryOnView: View {
             resolvePhoto: { id in
                 guard let item = items.first(where: { $0.id == id }) else { return nil }
                 return photo(for: item)
-            },
-            base: base
+            }
         )
         tryOn.reconcileOutfitCompositeIfNeeded()
         return failure
@@ -888,28 +869,15 @@ struct FullScreenTryOnView: View {
         }
     }
 
-    /// The on-screen render, only when it shows exactly the pieces being worn; a stale render would
-    /// carry its other pieces into the new outfit.
-    private func swapBaseMatchingWorn() -> AlignedOutfitSwapBase? {
-        guard let base = tryOn.alignedOutfitSwapBase() else { return nil }
-        let worn = TryOnEditorModel.alignedCacheGarmentIds(from: model.worn)
-        guard Set(base.garmentIds) == Set(worn) else {
-            DebugLog.log("[TryOn] swap base skipped: on-screen render \(base.garmentIds) != worn \(worn); full render instead")
-            return nil
-        }
-        return base
-    }
-
     /// Wears a piece, or takes it off when it is already on.
     private func pick(_ item: ClothingItem) {
         let zone = Zone.wearing(item)
         let category = zone.categories.contains(item.category) ? item.category : zone.category
-        let base = swapBaseMatchingWorn()
         if model.worn[category]?.id == item.id {
             cancelGeneration()
             let proposed = wornAfterClearing(zone)
             if needsAlignedOutfitGeneration(garmentIds: TryOnEditorModel.alignedCacheGarmentIds(from: proposed)) {
-                wearWhenReady(proposed, base: base) { clear(zone) }
+                wearWhenReady(proposed) { clear(zone) }
             } else {
                 clear(zone)
             }
@@ -927,7 +895,7 @@ struct FullScreenTryOnView: View {
             return photo(for: item)
         }
         if needsAlignedOutfitGeneration(garmentIds: ids) {
-            wearWhenReady(proposed, base: base) { wear(placed, in: zone) }
+            wearWhenReady(proposed) { wear(placed, in: zone) }
         } else {
             wear(placed, in: zone)
         }
