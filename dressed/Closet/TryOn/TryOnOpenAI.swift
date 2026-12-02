@@ -8,8 +8,8 @@ enum TryOnAPIKey {
     nonisolated static var openAI: String {
         #if DEBUG
         ProcessInfo.processInfo.environment["OPENAI_API_KEY"] ?? ""
-                #else
-        ProcessInfo.processInfo.environment["OPENAI_API_KEY"] ?? ""
+        #else
+        ""
         #endif
     }
 
@@ -80,7 +80,8 @@ struct TryOnImageClient: Sendable {
         prompt: String,
         images: [Data],
         quality: String,
-        ownerId: String
+        ownerId: String,
+        mask: Data? = nil
     ) async throws -> Data {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw TryOnImageError.missingAPIKey }
@@ -101,7 +102,7 @@ struct TryOnImageClient: Sendable {
             body.append(value.data(using: .utf8)!)
             body.append("\r\n".data(using: .utf8)!)
         }
-        field("model", TryOnVersions.provider)
+        field("model", TryOnVersions.imageModel)
         field("prompt", prompt)
         field("size", "1024x1536")
         field("background", "transparent")
@@ -117,6 +118,14 @@ struct TryOnImageClient: Sendable {
             )
             body.append("Content-Type: image/png\r\n\r\n".data(using: .utf8)!)
             body.append(image)
+            body.append("\r\n".data(using: .utf8)!)
+        }
+        // Transparent pixels mark where the first image may change; OpenAI treats it as guidance.
+        if let mask {
+            body.append("--\(boundary)\r\n".data(using: .utf8)!)
+            body.append("Content-Disposition: form-data; name=\"mask\"; filename=\"mask.png\"\r\n".data(using: .utf8)!)
+            body.append("Content-Type: image/png\r\n\r\n".data(using: .utf8)!)
+            body.append(mask)
             body.append("\r\n".data(using: .utf8)!)
         }
         body.append("--\(boundary)--\r\n".data(using: .utf8)!)

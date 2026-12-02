@@ -15,6 +15,7 @@ struct MyProfileView: View {
     var userProfiles: UserProfileStore? = nil
     var follows: FollowViewModel? = nil
     var onDeletePost: ((Post) async throws -> Void)? = nil
+    var onOpenConnections: ((FollowListTab) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingSignOut = false
@@ -25,7 +26,15 @@ struct MyProfileView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DSBackHeader(title: "Profile") { (onBack ?? { dismiss() })() }
+            DSBackHeader(title: "Profile", onBack: { (onBack ?? { dismiss() })() }) {
+                DSCircleButton(
+                    content: .icon("TablerSettings"),
+                    accessibilityLabel: "Settings"
+                ) {
+                    confirmingSignOut = true
+                }
+                .accessibilityIdentifier("profile.settings")
+            }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.top, DSSpacing.sm)
                 .padding(.bottom, DSSpacing.md)
@@ -35,29 +44,23 @@ struct MyProfileView: View {
                     headerSection
 
                     if userProfiles != nil, ownerId != nil {
-                        Button {
-                            isEditingProfile = true
-                        } label: {
-                            Text("Edit Profile").frame(maxWidth: .infinity)
+                        HStack {
+                            Spacer()
+                            Button {
+                                isEditingProfile = true
+                            } label: {
+                                Text("Edit Profile")
+                            }
+                            .buttonStyle(.ds(.secondary))
+                            .accessibilityIdentifier("profile.editProfile")
+                            Spacer()
                         }
-                        .buttonStyle(.ds(.secondary))
                         .padding(.horizontal, DSSpacing.lg)
-                        .accessibilityIdentifier("profile.editProfile")
                     }
 
                     statsSection
 
                     postsSection
-
-                    Button(role: .destructive) {
-                        confirmingSignOut = true
-                    } label: {
-                        Text("Sign Out").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.ds(.secondary))
-                    .padding(.horizontal, DSSpacing.lg)
-                    .padding(.top, DSSpacing.sm)
-                    .accessibilityIdentifier("profile.signOut")
                 }
                 .padding(.top, DSSpacing.sm)
                 .padding(.bottom, DSSpacing.lg)
@@ -68,7 +71,7 @@ struct MyProfileView: View {
         .foregroundStyle(DSColor.textPrimary)
         .toolbar(.hidden, for: .navigationBar)
         .task { await loadAll() }
-        .confirmationDialog("Sign out of Dressed?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Settings", isPresented: $confirmingSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive, action: onSignOut)
             Button("Cancel", role: .cancel) {}
         }
@@ -139,7 +142,9 @@ struct MyProfileView: View {
             ObservedFollowStats(
                 follows: follows,
                 ownerId: ownerId,
-                postCount: model.postCount
+                postCount: model.postCount,
+                onTapFollowers: onOpenConnections.map { cb in { cb(.followers) } },
+                onTapFollowing: onOpenConnections.map { cb in { cb(.following) } }
             )
         } else {
             ProfileStatsRow(
@@ -241,12 +246,16 @@ private struct ObservedFollowStats: View {
     @ObservedObject var follows: FollowViewModel
     let ownerId: String
     let postCount: Int?
+    var onTapFollowers: (() -> Void)? = nil
+    var onTapFollowing: (() -> Void)? = nil
 
     var body: some View {
         ProfileStatsRow(
             postCount: postCount,
             followerCount: follows.followerCounts[ownerId],
-            followingCount: follows.followingCounts[ownerId]
+            followingCount: follows.followingCounts[ownerId],
+            onTapFollowers: onTapFollowers,
+            onTapFollowing: onTapFollowing
         )
     }
 }
@@ -256,20 +265,23 @@ struct ProfileStatsRow: View {
     let followerCount: Int?
     let followingCount: Int?
     var idPrefix = "profile"
+    var onTapFollowers: (() -> Void)? = nil
+    var onTapFollowing: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 0) {
-            stat(value: postCount.map(String.init), label: "Posts", id: "posts")
-            stat(value: followerCount.map(String.init), label: "Followers", id: "followers")
-            stat(value: followingCount.map(String.init), label: "Following", id: "following")
+            stat(value: postCount.map(String.init), label: "Posts", id: "posts", action: nil)
+            stat(value: followerCount.map(String.init), label: "Followers", id: "followers", action: onTapFollowers)
+            stat(value: followingCount.map(String.init), label: "Following", id: "following", action: onTapFollowing)
         }
         .padding(.vertical, DSSpacing.md)
         .overlay(alignment: .top) { Rectangle().fill(DSColor.divider).frame(height: 1) }
         .overlay(alignment: .bottom) { Rectangle().fill(DSColor.divider).frame(height: 1) }
     }
 
-    private func stat(value: String?, label: String, id: String) -> some View {
-        VStack(spacing: DSSpacing.xxs) {
+    @ViewBuilder
+    private func stat(value: String?, label: String, id: String, action: (() -> Void)?) -> some View {
+        let cell = VStack(spacing: DSSpacing.xxs) {
             Text(value ?? "–")
                 .font(DSFont.bodyEmphasis)
                 .monospacedDigit()
@@ -278,10 +290,23 @@ struct ProfileStatsRow: View {
                 .font(DSFont.search)
                 .foregroundStyle(DSColor.textMuted)
         }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(value.map { "\($0) \(label)" } ?? "\(label), not available yet")
-        .accessibilityIdentifier("\(idPrefix).stat.\(id)")
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .contentShape(Rectangle())
+
+        if let action {
+            Button(action: action) {
+                cell
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(value.map { "\($0) \(label)" } ?? label)
+            .accessibilityHint("View \(label.lowercased())")
+            .accessibilityIdentifier("\(idPrefix).stat.\(id)")
+        } else {
+            cell
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(value.map { "\($0) \(label)" } ?? "\(label), not available yet")
+                .accessibilityIdentifier("\(idPrefix).stat.\(id)")
+        }
     }
 }
 

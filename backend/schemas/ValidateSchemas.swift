@@ -45,6 +45,7 @@ struct ValidateSchemas {
         try check(AppNotification.self, "AppNotification")
         try check(Challenge.self, "Challenge")
         try check(ChallengeSubmission.self, "ChallengeSubmission")
+        try check(StudioWornRecord.self, "StudioWorn")
 
         var invalidItem = fixtures["ClothingItem"] as! [String: Any]
         invalidItem["category"] = "unknown-category"
@@ -58,6 +59,6 @@ struct ValidateSchemas {
         guard (try? decoder.decode(ClothingItem.self, from: missingOwner)) == nil else {
             fatalError("Item without owner unexpectedly decoded")
         }
-        print("15 fixture round-trips and 2 invalid-input checks passed.")
+        print("16 fixture round-trips and 2 invalid-input checks passed.")
     }
 }

@@ -73,3 +73,30 @@ struct StoredProfileHeader: View {
             .task(id: path) { await photo.load(path: path) }
     }
 }
+
+/// Compact circular avatar that loads an approved community profile photo, falling back to an initial.
+struct StoredAvatarCircle: View {
+    let path: String?
+    let name: String
+    var size: CGFloat = 40
+    @StateObject private var photo = ProfilePhotoModel()
+
+    var body: some View {
+        Circle()
+            .fill(DSColor.tile)
+            .frame(width: size, height: size)
+            .overlay {
+                if let image = photo.image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    Text(profileInitial(name))
+                        .font(.system(size: size * 0.42, weight: .medium))
+                        .foregroundStyle(DSColor.textMuted)
+                }
+            }
+            .clipShape(Circle())
+            .overlay(Circle().stroke(DSColor.brand.opacity(0.25), lineWidth: 1))
+            .accessibilityHidden(true)
+            .task(id: path) { await photo.load(path: path) }
+    }
+}

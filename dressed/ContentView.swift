@@ -93,14 +93,15 @@ private struct AppTabs: View {
     @State private var discoverySection = 0
     @State private var discoveryFilter = DiscoveryContentFilter.posts
     @State private var isSearchingDiscovery = false
-    @State private var isShowingProfile = false
-    @State private var selectedAuthorId: String?
+    @State private var discoveryPath: [DiscoveryRoute] = []
     @State private var deletedPostIds: Set<String> = []
     @State private var isSearchingCloset = false
     @State private var closetSearchText = ""
     /// Goes up with each outfit import; the closet restarts on its Outfits chip.
     @State private var outfitImports = 0
-    @State private var discoverySearchQuery: String?
+    /// Set when an import is saved; applied once the review cover has closed, because a tab
+    /// change made while the full-screen cover is still up doesn't stick.
+    @State private var closetReturnAfterImport: ClosetReturn?
     @State private var signOutError: String?
     @State private var pendingSharedImage: ReviewImage?
     @State private var presentedSharedId: String?
@@ -146,15 +147,15 @@ private struct AppTabs: View {
         LocalPostCompositionSource(ownerId: userId, closet: closet, outfits: outfits)
     }
 
+    private func openProfile(_ authorId: String) {
+        let route: DiscoveryRoute = authorId == userId ? .myProfile : .authorProfile(authorId)
+        if discoveryPath.last != route {
+            discoveryPath.append(route)
+        }
+    }
+
     @ViewBuilder private var ootdFeed: some View {
         let categories = closet.items.map(\.category)
-        let openProfile: (String) -> Void = { authorId in
-            if authorId == userId {
-                isShowingProfile = true
-            } else {
-                selectedAuthorId = authorId
-            }
-        }
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if DiscoveryPostSource.isDemo {
@@ -246,13 +247,13 @@ private struct AppTabs: View {
 
                 // MARK: - Discovery
 
-                NavigationStack {
+                NavigationStack(path: $discoveryPath) {
                     VStack(spacing: 0) {
                         DiscoveryHeader(
                             section: $discoverySection,
                             filter: $discoveryFilter,
                             profileInitial: profileInitial(userProfiles.profile(for: userId)?.displayName ?? session.accountName),
-                            onProfile: { isShowingProfile = true },
+                            onProfile: { openProfile(userId) },
                             onCreatePost: {
                                 discoverySection = 1
                                 isCreatingPost = true
@@ -264,33 +265,51 @@ private struct AppTabs: View {
                     .toolbar(.hidden, for: .navigationBar)
                     // Hide on the navigation content too, so the system bar cannot intercept feed taps.
                     .toolbar(.hidden, for: .tabBar)
-                    .navigationDestination(item: $discoverySearchQuery) { query in
-                        DiscoveryIdeasView(initialQuery: query)
-                    }
-                    .navigationDestination(isPresented: $isShowingProfile) {
-                        MyProfileView(
-                            name: session.accountName,
-                            pieceCount: closet.items.count,
-                            outfitCount: outfits.outfits.count,
-                            model: profile,
-                            onSignOut: signOut,
-                            ownerId: userId,
-                            userProfiles: userProfiles,
-                            follows: follows,
-                            onDeletePost: { post in
-                                try await DiscoveryPostSource.current.deletePost(id: post.id)
-                                deletedPostIds.insert(post.id)
-                            }
-                        )
-                    }
-                    .navigationDestination(item: $selectedAuthorId) { authorId in
-                        AuthorProfileView(
-                            authorId: authorId,
-                            currentUserId: userId,
-                            userProfiles: userProfiles,
-                            follows: follows,
-                            moderation: moderation
-                        )
+                    .navigationDestination(for: DiscoveryRoute.self) { route in
+                        switch route {
+                        case .searchIdeas(let query):
+                            DiscoveryIdeasView(initialQuery: query)
+                        case .myProfile:
+                            MyProfileView(
+                                name: session.accountName,
+                                pieceCount: closet.items.count,
+                                outfitCount: outfits.outfits.count,
+                                model: profile,
+                                onSignOut: signOut,
+                                ownerId: userId,
+                                userProfiles: userProfiles,
+                                follows: follows,
+                                onDeletePost: { post in
+                                    try await DiscoveryPostSource.current.deletePost(id: post.id)
+                                    deletedPostIds.insert(post.id)
+                                },
+                                onOpenConnections: { tab in
+                                    discoveryPath.append(.connections(userId: userId, tab: tab))
+                                }
+                            )
+                        case .authorProfile(let authorId):
+                            AuthorProfileView(
+                                authorId: authorId,
+                                currentUserId: userId,
+                                userProfiles: userProfiles,
+                                follows: follows,
+                                moderation: moderation,
+                                onOpenConnections: { tab in
+                                    discoveryPath.append(.connections(userId: authorId, tab: tab))
+                                }
+                            )
+                        case .connections(let targetUserId, let tab):
+                            FollowListView(
+                                userId: targetUserId,
+                                initialTab: tab,
+                                currentUserId: userId,
+                                userProfiles: userProfiles,
+                                follows: follows,
+                                moderation: moderation,
+                                onOpenProfile: openProfile,
+                                onFindPeople: targetUserId == userId ? { isSearchingDiscovery = true } : nil
+                            )
+                        }
                     }
                 }
                 .toolbar(.hidden, for: .tabBar)
@@ -356,17 +375,16 @@ private struct AppTabs: View {
             if isSearchingDiscovery {
                 DiscoverySearchOverlay(
                     userProfiles: userProfiles,
+                    currentUserId: userId,
+                    follows: follows,
+                    moderation: moderation,
                     onSearch: { query in
                         isSearchingDiscovery = false
-                        discoverySearchQuery = query
+                        discoveryPath.append(.searchIdeas(query))
                     },
                     onOpenProfile: { authorId in
                         isSearchingDiscovery = false
-                        if authorId == userId {
-                            isShowingProfile = true
-                        } else {
-                            selectedAuthorId = authorId
-                        }
+                        openProfile(authorId)
                     },
                     onClose: { isSearchingDiscovery = false }
                 )
@@ -403,9 +421,11 @@ private struct AppTabs: View {
             await moderation.loadBlockedUsers()
         }
         .task(id: userId) {
-            AlignedOutfitCloudCache.resetSessionHydrateGate(ownerId: userId)
+            studio.beginRemoteWornRestore()
+            defer { studio.finishRemoteWornRestore(closet: closet.items) }
+            studio.receiveRemoteWorn(await StudioWornCloudSync.fetch(ownerId: userId))
             await ClosetCloudSync.restoreClosetFromCloudIfNeeded(closet: closet, ownerId: userId)
-            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2(ownerId: userId, reason: "sign-in")
+            _ = await AlignedOutfitCloudCache.reinstallHydrateFromL2OncePerSession(ownerId: userId, reason: "sign-in")
         }
         .onChange(of: selectedTab) { old, new in
             if new == 2 && old != 2 { tabBeforeCamera = old }
@@ -463,6 +483,12 @@ private struct AppTabs: View {
         .fullScreenCover(
             item: $pendingSharedImage,
             onDismiss: {
+                if let destination = closetReturnAfterImport {
+                    closetReturnAfterImport = nil
+                    closetSearchText = ""
+                    if destination == .outfits { outfitImports += 1 }
+                    selectedTab = 0
+                }
                 if let presentedSharedId {
                     deferredSharedId = presentedSharedId
                     self.presentedSharedId = nil
@@ -487,12 +513,11 @@ private struct AppTabs: View {
                     SharedImageInbox.remove(id: image.id)
                     presentedSharedId = nil
                     deferredSharedId = nil
+                    if closetReturnAfterImport == nil { closetReturnAfterImport = .pieces }
                     pendingSharedImage = nil
                 },
                 onSavedOutfit: {
-                    closetSearchText = ""
-                    outfitImports += 1
-                    selectedTab = 0
+                    closetReturnAfterImport = .outfits
                 }
             )
         }
@@ -659,6 +684,18 @@ private struct AppTabs: View {
             }
         }
     }
+}
+
+/// Which closet view a saved import lands on.
+private enum ClosetReturn {
+    case pieces, outfits
+}
+
+private enum DiscoveryRoute: Hashable {
+    case myProfile
+    case authorProfile(String)
+    case connections(userId: String, tab: FollowListTab)
+    case searchIdeas(String)
 }
 
 // MARK: - Previews

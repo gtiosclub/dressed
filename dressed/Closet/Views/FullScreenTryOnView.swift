@@ -37,6 +37,11 @@ struct FullScreenTryOnView: View {
     /// The avatar as it looked when generation started, and the finished render to reveal.
     @State private var generatingFigure: UIImage?
     @State private var revealImage: UIImage?
+    /// Closet "Try on outfit" playback: its own overlay, task, starting figure and finished render.
+    @State private var closetPlayback: ClosetTryOnRequest?
+    @State private var closetTask: Task<Void, Never>?
+    @State private var closetFigure: UIImage?
+    @State private var closetResult: UIImage?
     @State private var shareSnapshot: UIImage?
     @State private var showsAvatarPhotoFlow = false
 
@@ -162,8 +167,27 @@ struct FullScreenTryOnView: View {
     var body: some View {
         avatarArea
             .background(DSColor.background.ignoresSafeArea())
+            // The figure's canvas paints opaque white, so the grid multiplies over it instead of sitting behind.
             .overlay {
-                if showsGenerating, showsFullOutfitGenerating, tryOn.avatar != nil {
+                FaintGrid()
+                    .blendMode(.multiply)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                // Read from the model too, so the cover is already up on the frame the tab switches.
+                if let request = model.pendingClosetTryOn ?? closetPlayback, tryOn.avatar != nil {
+                    TryOnGeneratingOverlay(
+                        closet: items,
+                        look: Array(request.worn.values),
+                        image: image,
+                        figure: closetFigure,
+                        result: closetResult,
+                        figureSize: { Self.figureSize(in: $0) }
+                    )
+                    .id(request.id)
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity))
+                } else if showsGenerating, showsFullOutfitGenerating, tryOn.avatar != nil {
                     TryOnGeneratingOverlay(
                         closet: items,
                         look: Array((pendingWorn ?? model.worn).values),
@@ -192,9 +216,14 @@ struct FullScreenTryOnView: View {
                 await generateWornIfNeeded()
                 refreshShareSnapshot()
             }
+            .task(id: model.pendingClosetTryOn?.id) { startClosetTryOn() }
             .task(id: showsFullOutfitGenerating) { await updateGeneratingOverlay() }
             // Undo, redo or a pick from elsewhere replaces whatever was still generating.
-            .onChange(of: wornSignature) { _, _ in cancelGeneration() }
+            // The closet playback putting its own outfit on is not such a change.
+            .onChange(of: wornSignature) { _, new in
+                if let closetPlayback, Self.signature(of: closetPlayback.worn) == new { return }
+                cancelGeneration()
+            }
             .fullScreenCover(item: $picker) { tab in
                 TryOnPickerSheet(
                     initialTab: tab,
@@ -248,8 +277,10 @@ struct FullScreenTryOnView: View {
         }
     }
 
-    private var wornSignature: String {
-        model.worn
+    private var wornSignature: String { Self.signature(of: model.worn) }
+
+    private static func signature(of worn: [ClothingCategory: ClothingItem]) -> String {
+        worn
             .map { "\($0.key.rawValue):\($0.value.id)" }
             .sorted()
             .joined(separator: "|")
@@ -607,7 +638,11 @@ struct FullScreenTryOnView: View {
             if tryOn.message == nil, Date().timeIntervalSince(generatingSince) > 2,
                let finished = currentFigureImage() {
                 revealImage = finished
-                try? await Task.sleep(for: .seconds(2))
+                let revealAt = max(Date(), generatingSince.addingTimeInterval(TryOnGeneratingOverlay.introDuration))
+                let end = revealAt.addingTimeInterval(
+                    TryOnGeneratingOverlay.revealDuration + TryOnGeneratingOverlay.holdDuration
+                )
+                try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
                 guard !Task.isCancelled else { return }
             }
             showsGenerating = false
@@ -631,10 +666,16 @@ struct FullScreenTryOnView: View {
         generationTask?.cancel()
         generationTask = nil
         pendingWorn = nil
+        if closetPlayback != nil { finishClosetTryOn() }
     }
 
-    /// Runs `apply` straight away when `proposed` is already rendered; otherwise generates it first.
-    private func wearWhenReady(_ proposed: [ClothingCategory: ClothingItem], apply: @escaping () -> Void) {
+    /// Runs `apply` straight away when `proposed` is already rendered; otherwise generates a full
+    /// outfit from the original avatar plus every piece's photo. Never edits a previous AI render —
+    /// chaining those made each swap look worse and less consistent.
+    private func wearWhenReady(
+        _ proposed: [ClothingCategory: ClothingItem],
+        apply: @escaping () -> Void
+    ) {
         cancelGeneration()
         let ids = TryOnEditorModel.alignedCacheGarmentIds(from: proposed)
         guard tryOn.avatar != nil, !tryOn.canApplyAlignedCombo(garmentIds: ids) else {
@@ -657,7 +698,60 @@ struct FullScreenTryOnView: View {
         }
     }
 
-    /// Covers outfits set outside the picker, such as Try On from the closet.
+    /// Closet "Try on outfit" always plays the full animation, even when the look is cached:
+    /// pieces spin past, the chosen ones merge into a blurred figure, then the outfit sharpens in.
+    /// The overlay covers the avatar from the first frame, so the outfit is put on underneath it.
+    /// A cached outfit takes about `TryOnGeneratingOverlay.cachedPlaybackDuration`; an uncached
+    /// one waits in the blurred stage until its render is ready.
+    private func startClosetTryOn() {
+        guard let request = model.pendingClosetTryOn else { return }
+        cancelGeneration()
+        model.clearPendingClosetTryOn()
+        guard tryOn.avatar != nil else {
+            model.worn = request.worn
+            return
+        }
+        tryOn.message = nil
+        closetPlayback = request
+        closetFigure = currentFigureImage()
+        closetResult = nil
+        let started = Date()
+        closetTask = Task {
+            let ids = TryOnEditorModel.alignedCacheGarmentIds(from: request.worn)
+            if needsAlignedOutfitGeneration(garmentIds: ids), let failure = await generate(ids) {
+                guard !Task.isCancelled else { return }
+                tryOn.message = failure
+                finishClosetTryOn()
+                return
+            }
+            guard !Task.isCancelled else { return }
+            model.worn = request.worn
+            // The outfit fewer than two pieces has no render of its own; draw what the avatar shows.
+            var result = tryOn.alignedOutfitImage(garmentIds: ids)
+            if result == nil {
+                try? await Task.sleep(for: .milliseconds(150))
+                result = currentFigureImage()
+            }
+            guard !Task.isCancelled else { return }
+            closetResult = result
+            let revealAt = max(Date(), started.addingTimeInterval(TryOnGeneratingOverlay.introDuration))
+            let end = revealAt.addingTimeInterval(TryOnGeneratingOverlay.revealDuration + TryOnGeneratingOverlay.holdDuration)
+            try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
+            guard !Task.isCancelled else { return }
+            finishClosetTryOn()
+            refreshShareSnapshot()
+        }
+    }
+
+    private func finishClosetTryOn() {
+        closetTask?.cancel()
+        closetTask = nil
+        withAnimation(.easeOut(duration: 0.35)) { closetPlayback = nil }
+        closetFigure = nil
+        closetResult = nil
+    }
+
+    /// Covers outfits worn without a render, such as a single piece tried on from the closet.
     private func generateWornIfNeeded() async {
         guard tryOn.avatar != nil, tryOn.draft != nil, pendingWorn == nil else { return }
         let worn = model.worn
@@ -667,7 +761,6 @@ struct FullScreenTryOnView: View {
             guard let item = items.first(where: { $0.id == id }) else { return nil }
             return photo(for: item)
         }
-        _ = model.consumeFullOutfitGeneratingUX()
         wornGenerations += 1
         defer { wornGenerations -= 1 }
         let failure = await generate(ids)
@@ -727,6 +820,23 @@ struct FullScreenTryOnView: View {
         model.withoutWornHistory { clearUnbatched(zone) }
     }
 
+    /// `model.worn` as it will be after `clear(zone)`.
+    private func wornAfterClearing(_ zone: Zone) -> [ClothingCategory: ClothingItem] {
+        var worn = model.worn
+        switch zone {
+        case .hat:
+            if worn[.accessories]?.isHeadwearLike == true { worn[.accessories] = nil }
+        case .shirt:
+            for category in zone.categories { worn[category] = nil }
+            if let accessory = worn[.accessories], accessory.isScarfLike || accessory.isTorsoAccessoryLike {
+                worn[.accessories] = nil
+            }
+        default:
+            for category in zone.categories { worn[category] = nil }
+        }
+        return worn
+    }
+
     private func clearUnbatched(_ zone: Zone) {
         switch zone {
         case .hat:
@@ -765,7 +875,12 @@ struct FullScreenTryOnView: View {
         let category = zone.categories.contains(item.category) ? item.category : zone.category
         if model.worn[category]?.id == item.id {
             cancelGeneration()
-            clear(zone)
+            let proposed = wornAfterClearing(zone)
+            if needsAlignedOutfitGeneration(garmentIds: TryOnEditorModel.alignedCacheGarmentIds(from: proposed)) {
+                wearWhenReady(proposed) { clear(zone) }
+            } else {
+                clear(zone)
+            }
             return
         }
         var placed = item
@@ -855,4 +970,26 @@ struct FullScreenTryOnView: View {
         items: ClothingItem.previewSamples,
         image: { _ in Image("TablerPhoto") }
     )
+}
+
+/// A hairline grid so the empty space around the avatar does not read as blank.
+private struct FaintGrid: View {
+    var spacing: CGFloat = 32
+
+    var body: some View {
+        Canvas { context, size in
+            var lines = Path()
+            for x in stride(from: 0, through: size.width, by: spacing) {
+                lines.move(to: CGPoint(x: x, y: 0))
+                lines.addLine(to: CGPoint(x: x, y: size.height))
+            }
+            for y in stride(from: 0, through: size.height, by: spacing) {
+                lines.move(to: CGPoint(x: 0, y: y))
+                lines.addLine(to: CGPoint(x: size.width, y: y))
+            }
+            context.stroke(lines, with: .color(.black.opacity(0.09)), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }

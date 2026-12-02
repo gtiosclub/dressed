@@ -85,13 +85,29 @@ final class PrototypeClosetStore: ObservableObject {
 
     func belongs(to userID: String) -> Bool { ownerId == userID }
 
+    func itemIdsWithLocalImages() -> Set<String> {
+        var ids: Set<String> = []
+        let fileManager = FileManager.default
+        for item in items where item.ownerId == ownerId {
+            let path = directory.appendingPathComponent(item.imagePath).path
+            if fileManager.fileExists(atPath: path) {
+                ids.insert(item.id)
+            }
+        }
+        return ids
+    }
+
     /// Union cloud Firestore items into local closet; cloud row wins on id clash. Writes JPEG/PNG under `images/`.
     func mergeRestoredCloudItems(_ cloud: [ClothingItem], imageBytes: [String: Data]) throws {
         var merged = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
         let imageDirectory = directory.appendingPathComponent("images", isDirectory: true)
         try FileManager.default.createDirectory(at: imageDirectory, withIntermediateDirectories: true)
         for var item in cloud where item.ownerId == ownerId {
-            if let data = imageBytes[item.id], !data.isEmpty {
+            // The cloud copy is a flattened JPEG (white background); never replace a local cutout with it.
+            if let local = merged[item.id],
+               FileManager.default.fileExists(atPath: directory.appendingPathComponent(local.imagePath).path) {
+                item.imagePath = local.imagePath
+            } else if let data = imageBytes[item.id], !data.isEmpty {
                 let isPNG = data.starts(with: [0x89, 0x50, 0x4E, 0x47])
                 let rel = "images/\(item.id).\(isPNG ? "png" : "jpg")"
                 try data.write(to: directory.appendingPathComponent(rel), options: .atomic)
@@ -167,7 +183,7 @@ final class PrototypeClosetStore: ObservableObject {
     func updateDetails(id: String, name: String, category: ClothingCategory) throws {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { throw PrototypeImportError.emptyName }
-        guard let index = items.firstIndex(where: { $0.id == id && $0.ownerId == ownerId }) else {
+        guard let index = items.firstIndex(where: { $0.id == id && $0.ownerId == self.ownerId }) else {
             throw PrototypeImportError.missingItem
         }
         var updated = items
@@ -176,6 +192,16 @@ final class PrototypeClosetStore: ObservableObject {
         try persist(updated)
         items = updated
         error = nil
+        #if !RECOGNITION_LAB
+        Task {
+            await ClosetCloudSync.updateItemDetails(
+                ownerId: self.ownerId,
+                itemId: id,
+                name: trimmedName,
+                category: category
+            )
+        }
+        #endif
     }
 
     func delete(id: String) throws {
@@ -200,6 +226,10 @@ final class PrototypeClosetStore: ObservableObject {
         imageCache.removeObject(forKey: item.imagePath as NSString)
         #if !RECOGNITION_LAB
         GarmentPresetStore.remove(for: id)
+        let ownerId = self.ownerId
+        Task {
+            await ClosetCloudSync.deleteItem(ownerId: ownerId, itemId: id)
+        }
         #endif
         if hadPhoto {
             do {
@@ -467,3 +497,4 @@ enum SharedImageInbox {
     }
     #endif
 }
+

@@ -40,6 +40,22 @@ capped (e.g. 20 outfits), storing metadata under
 and [garment-body-part.md](../backend/schemas/garment-body-part.md). Full combinatorial
 generation on every upload is explicitly **not** done on the client.
 
+**L1/L2 sync (December 1, 2026):** each sign-in lists every `outfitComposites` record in
+one query, downloads the ready renders for the current avatar that L1 lacks (four at a time),
+then uploads any L1 render Firebase does not hold (`AlignedOutfitCloudCache.backupL1ToL2`).
+Uploads write the Storage PNG before the Firestore record, so a ready record always has an
+image; the `outfitCacheIndex` key list is best effort. Renders drawn on other avatars are
+backed up but not downloaded. Not yet verified on a simulator or device.
+
+**Worn outfit sync (December 1, 2026):** the avatar's current outfit (`StudioWornRecord`:
+closet item id per category plus `updatedAt`) is written to `users/{uid}/tryOn/worn`
+about two seconds after each of the owner's own picks (`StudioWornCloudSync`). At sign-in
+the app reads it, waits for the closet restore and L1 hydrate, then applies it when it is
+newer than this device's pick (last write wins on device clocks), so the cached render
+shows without a new OpenAI call. Starter outfits are never pushed and wait for that read.
+Items missing from the closet are dropped. The owner-only rule is deployed and passes
+emulator tests. Not yet verified on a simulator or device.
+
 Per-item **body-region** layers still cache locally/Firestore for reuse as references.
 See [garment-body-part.md](../backend/schemas/garment-body-part.md). Firestore/Storage
 rule changes are in-repo and not deployed unless published separately.
@@ -97,6 +113,12 @@ the app's configured Firebase project. Normal Debug and Release launches use liv
 posts; `-demoPosts` and fixture-backed mock-session tests use isolated demo data
 (unless `-livePosts` is supplied). Demo comments are labeled and never written to
 Firestore. The older `OOTDFeedView` still contains its historical local prototype.
+
+While the comment sheet is open, `CommentsViewModel` consumes a Firestore snapshot
+stream for the latest 50 comments. Remote creates and deletes therefore update all
+open viewers without requiring a local submission or manual refresh. The listener
+ignores cache-only snapshots, preserves the explicit server refresh path, and is
+removed when SwiftUI cancels the sheet task.
 
 The user's request authorizes this implementation, superseding the proposal-only
 scope of #215 for this work. Assumptions for this bounded implementation: signed-in

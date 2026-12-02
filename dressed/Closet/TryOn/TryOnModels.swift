@@ -67,7 +67,10 @@ enum TryOnVersions {
     static let bodyPartPrompt = "body-part-prompt-v2"
     static let bodyPartGeneration = "body-part-v2"
     static let poseSet = "poses-v1"
+    /// Tag stored on generated assets; changing it invalidates saved body-part layers.
     static let provider = "gpt-image-2.5-sunburst"
+    /// Model sent to OpenAI images/edits. Keep in sync with `MODEL` in `backend/functions/openai.js`.
+    static let imageModel = "gpt-image-2.6-sunburst"
     static let processing = 8
     /// Outfit composite baked from per-item body-part layers instead of overlay fitting.
     static let bodyPartProcessing = 14
@@ -85,8 +88,8 @@ enum TryOnVersions {
     static let outfitBackfillMaxCombos = 36
     /// Concurrent OpenAI aligned-outfit renders per prefetch batch.
     static let outfitPrefetchParallelLimit = 3
-    /// Max combos per Firebase `prefetchDefaultOutfits` callable (server default from `OUTFIT_DEFAULT_MAX_COMBOS`).
-    static let cloudDefaultOutfitPrefetchMaxCombos = 8
+    /// Max combos per Firebase `prefetchDefaultOutfits` callable (matches server `OUTFIT_DEFAULT_MAX_COMBOS`).
+    static let cloudDefaultOutfitPrefetchMaxCombos = 4
     static let maxLocalDisplacement = 0.02
 }
 

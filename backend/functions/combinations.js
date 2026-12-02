@@ -42,13 +42,16 @@ export function slotForItem(item) {
   return null;
 }
 
+export const DEFAULT_MAX_COMBOS = 4;
+
 /**
  * All outfit combinations that include `newItemId`, one garment per active slot.
  * @param {Array<{id:string,name:string,category:string}>} closet
  * @param {string} newItemId
- * @param {number} maxCombos 0 = unlimited
+ * @param {number} maxCombos non-positive values fall back to DEFAULT_MAX_COMBOS
  */
-export function combinationsIncluding(closet, newItemId, maxCombos = 0) {
+export function combinationsIncluding(closet, newItemId, maxCombos = DEFAULT_MAX_COMBOS) {
+  const cap = Number.isFinite(maxCombos) && maxCombos > 0 ? Math.floor(maxCombos) : DEFAULT_MAX_COMBOS;
   const newItem = closet.find((i) => i.id === newItemId);
   if (!newItem) return [];
   const anchor = slotForItem(newItem);
@@ -66,7 +69,7 @@ export function combinationsIncluding(closet, newItemId, maxCombos = 0) {
   const seen = new Set();
 
   function walk(idx, picked) {
-    if (maxCombos > 0 && results.length >= maxCombos) return;
+    if (results.length >= cap) return;
     if (idx >= active.length) {
       const ids = picked.map((i) => i.id).sort();
       const key = ids.join(",");

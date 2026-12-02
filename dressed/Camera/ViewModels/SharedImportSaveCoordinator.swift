@@ -56,8 +56,10 @@ struct SharedImportSaveCoordinator {
                     layer: index
                 )
             }
-            return try outfits.save(id: outfitID, name: outfitName,
-                                    placements: placements, availableItems: closet.items)
+            let saved = try outfits.save(id: outfitID, name: outfitName,
+                                         placements: placements, availableItems: closet.items)
+            AlignedOutfitPrefetchCoordinator.renderSavedOutfit(saved, closet: closet)
+            return saved
         } catch {
             // The draft remains queued for a stable-ID retry. Never leave an outfit
             // pointing at pieces that failed to save.

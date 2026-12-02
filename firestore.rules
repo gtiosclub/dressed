@@ -6,9 +6,7 @@ service cloud.firestore {
     }
 
     function validClosetImagePath(uid, itemId, imagePath) {
-      // Legacy Firebase Storage paths, or public HTTPS URLs (e.g. ImgBB client upload).
-      return imagePath.matches('users/' + uid + '/items/' + itemId + '/original\\.jpg')
-        || imagePath.matches('https://.+');
+      return imagePath == 'users/' + uid + '/items/' + itemId + '/original.jpg';
     }
 
     function validItem(uid, itemId) {
@@ -49,15 +47,16 @@ service cloud.firestore {
             && row.storagePath == 'users/' + uid + '/outfits/' + cacheKey + '.png'));
     }
 
-    function validOutfitCacheIndex(uid, docId) {
+    function validTryOnProfile(uid) {
       let row = request.resource.data;
-      return docId == 'index'
-        && row.keys().hasAll(['id', 'schemaVersion', 'ownerId', 'cachedKeys', 'updatedAt'])
-        && row.id == 'index'
-        && row.schemaVersion == 1
-        && row.ownerId == uid
-        && row.cachedKeys is list && row.cachedKeys.size() <= 500
-        && row.updatedAt is timestamp;
+      return row.keys().hasOnly([
+          'avatarId', 'avatarVersion', 'canonicalStoragePath', 'avatarJSONStoragePath', 'updatedAt'
+        ])
+        && (!('avatarId' in row) || row.avatarId == null || (row.avatarId is string && row.avatarId.size() <= 128))
+        && (!('avatarVersion' in row) || row.avatarVersion is int)
+        && (!('canonicalStoragePath' in row) || row.canonicalStoragePath == 'users/' + uid + '/tryOn/canonical.png')
+        && (!('avatarJSONStoragePath' in row) || row.avatarJSONStoragePath == 'users/' + uid + '/tryOn/avatar.json')
+        && (!('updatedAt' in row) || row.updatedAt is timestamp);
     }
 
     function validOutfit(uid, outfitId) {
@@ -214,13 +213,13 @@ service cloud.firestore {
     match /users/{uid}/following/{targetUid} {
       allow get, list: if request.auth != null;
       allow create, update: if owns(uid) && validFollow(uid, targetUid, targetUid);
-      allow delete: if owns(uid);
+      allow delete: if owns(uid) || owns(targetUid);
     }
 
     match /users/{uid}/followers/{followerUid} {
       allow get, list: if request.auth != null;
       allow create, update: if owns(followerUid) && validFollow(followerUid, uid, followerUid);
-      allow delete: if owns(followerUid);
+      allow delete: if owns(followerUid) || owns(uid);
     }
 
     match /users/{uid}/blockedUsers/{targetUid} {
@@ -253,15 +252,22 @@ service cloud.firestore {
       allow delete: if owns(uid);
     }
 
-    match /users/{uid}/outfitCacheIndex/{docId} {
-      allow get, list: if owns(uid);
-      allow create, update: if owns(uid) && validOutfitCacheIndex(uid, docId);
-      allow delete: if owns(uid);
+    function validStudioWorn(uid, docId) {
+      let row = request.resource.data;
+      return docId == 'worn'
+        && row.keys().hasAll(['schemaVersion', 'ownerId', 'itemIdsByCategory', 'updatedAt'])
+        && row.keys().hasOnly(['schemaVersion', 'ownerId', 'itemIdsByCategory', 'updatedAt'])
+        && row.schemaVersion == 1
+        && row.ownerId == uid
+        && row.itemIdsByCategory is map
+        && row.itemIdsByCategory.keys().hasOnly(['tops', 'pants', 'skirts', 'dresses', 'shoes', 'outerwear', 'accessories', 'other'])
+        && row.updatedAt is timestamp;
     }
 
     match /users/{uid}/tryOn/{docId} {
       allow get, list: if owns(uid);
-      allow create, update: if owns(uid) && docId == 'profile';
+      allow create, update: if owns(uid)
+        && ((docId == 'profile' && validTryOnProfile(uid)) || validStudioWorn(uid, docId));
       allow delete: if false;
     }
 
@@ -282,7 +288,8 @@ service cloud.firestore {
         && validPostLike(uid, postId)
         && postCountChangesBy(postId, 1);
       allow update: if false;
-      allow delete: if owns(uid) && postCountChangesBy(postId, -1);
+      allow delete: if owns(uid)
+        && (!exists(/databases/$(database)/documents/posts/$(postId)) || postCountChangesBy(postId, -1));
     }
 
     // Immutable published copies; private closet paths are never valid post media.

@@ -56,7 +56,8 @@ actor AlignedOutfitPrefetchService {
     garmentIds: [String],
     closet: [ClothingItem],
     photo: (String) -> UIImage?,
-    apiKey: String
+    apiKey: String,
+    base: AlignedOutfitSwapBase? = nil
   ) async -> String? {
     let snapshot = await library.snapshot()
     guard let avatar = snapshot.avatar else { return "Create your avatar before trying on outfits." }
@@ -75,7 +76,8 @@ actor AlignedOutfitPrefetchService {
 
     if await library.findAlignedOutfitCacheRelative(
       garmentIds: sortedIds,
-      avatarVersion: avatar.version
+      avatarVersion: avatar.version,
+      avatarId: avatar.id
     ) != nil {
       #if DEBUG
       await MainActor.run {
@@ -87,7 +89,7 @@ actor AlignedOutfitPrefetchService {
 
     if OutfitCompositeFunctions.isOwnerSignedIn(ownerId),
        let remoteMissing = await missingAfterCloudCacheCheck(
-         avatarVersion: avatar.version,
+         avatar: avatar,
          sortedIds: sortedIds
        ),
        remoteMissing.isEmpty {
@@ -175,20 +177,47 @@ actor AlignedOutfitPrefetchService {
     outfit.placements = readyIds.map { TryOnGarmentPlacement.identity(garmentID: $0) }
 
     do {
-      let composite = try await pipeline.composeAlignedOutfit(
-        avatar: avatar,
-        outfit: outfit,
-        garments: garments,
-        key: apiKey,
-        progress: { _ in }
-      )
+      var swapped: CGImage?
+      if let base, let plan = swapPlan(base: base, target: readyIds, garments: garments) {
+        swapped = try await pipeline.composeAlignedOutfitSwap(
+          avatar: avatar,
+          baseImagePath: base.imagePath,
+          changed: plan.changed,
+          removed: plan.removed,
+          kept: plan.kept,
+          key: apiKey
+        )
+        #if DEBUG
+        let used = swapped == nil ? "no" : "yes"
+        let counts = (plan.changed.count, plan.removed.count, plan.kept.count)
+        await MainActor.run {
+          NSLog(
+            "[TryOn] prefetch swap cacheKey=%@ changed=%ld removed=%ld kept=%ld used=%@",
+            cacheKey, counts.0, counts.1, counts.2, used
+          )
+        }
+        #endif
+      }
+      let composite: CGImage
+      if let swapped {
+        composite = swapped
+      } else {
+        composite = try await pipeline.composeAlignedOutfit(
+          avatar: avatar,
+          outfit: outfit,
+          garments: garments,
+          key: apiKey,
+          progress: { _ in }
+        )
+      }
       let relative = try await library.saveAlignedOutfitCache(
         composite,
         cacheKey: cacheKey,
         meta: AlignedOutfitCacheMeta(
           garmentIds: readyIds,
           avatarVersion: avatar.version,
-          processingVersion: TryOnVersions.alignedOutfitProcessing
+          processingVersion: TryOnVersions.alignedOutfitProcessing,
+          avatarId: avatar.id
         )
       )
       if let pngData = TryOnBitmap.pngData(from: composite),
@@ -225,12 +254,45 @@ actor AlignedOutfitPrefetchService {
   }
 
   /// Hydrates from L2 when possible; returns remaining combos (nil when not signed in).
-  private func missingAfterCloudCacheCheck(avatarVersion: Int, sortedIds: [String]) async -> [[String]]? {
-    guard OutfitCompositeFunctions.isOwnerSignedIn(ownerId) else { return nil }
+  private func missingAfterCloudCacheCheck(avatar: TryOnAvatar, sortedIds: [String]) async -> [[String]]? {
+    guard await OutfitCompositeFunctions.isOwnerSignedIn(ownerId) else { return nil }
     return await AlignedOutfitCloudCache.filterCombosNeedingServerRender(
       ownerId: ownerId,
-      avatarVersion: avatarVersion,
+      avatarVersion: avatar.version,
+      avatarId: avatar.id,
       combos: [sortedIds]
     )
+  }
+
+  /// Slot-by-slot difference between the outfit on screen and the requested one.
+  /// Nil when nothing on screen can be kept, so a full render is the better choice.
+  private func swapPlan(
+    base: AlignedOutfitSwapBase,
+    target: [String],
+    garments: [TryOnGarmentAsset]
+  ) -> (changed: [TryOnGarmentAsset], removed: [TryOnBodySlot], kept: [TryOnGarmentAsset])? {
+    func bySlot(_ ids: [String]) -> [TryOnBodySlot: TryOnGarmentAsset]? {
+      var slots: [TryOnBodySlot: TryOnGarmentAsset] = [:]
+      for id in ids {
+        guard let garment = garments.first(where: { $0.id == id }),
+              let slot = garment.tryOnBodySlot else { return nil }
+        slots[slot] = garment
+      }
+      return slots
+    }
+    guard let before = bySlot(base.garmentIds), let after = bySlot(target) else { return nil }
+    var changed: [TryOnGarmentAsset] = []
+    var removed: [TryOnBodySlot] = []
+    var kept: [TryOnGarmentAsset] = []
+    for slot in TryOnBodySlot.allCases {
+      switch (before[slot], after[slot]) {
+      case let (old?, new?) where old.id == new.id: kept.append(new)
+      case let (_, new?): changed.append(new)
+      case (_?, nil): removed.append(slot)
+      case (nil, nil): break
+      }
+    }
+    guard !kept.isEmpty, !(changed.isEmpty && removed.isEmpty) else { return nil }
+    return (changed, removed, kept)
   }
 }

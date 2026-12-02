@@ -14,8 +14,8 @@ struct DSShadow {
 
     static let postCard = DSShadow(color: .black.opacity(0.18), radius: 16, x: 0, y: 6)                     // front Friends card
 
-    static let selectedGlow = DSShadow(color: DSColor.brandLight.opacity(0.3), radius: 30, x: 1, y: 1) // selected closet tile
-    static let selectedRow = DSShadow(color: DSColor.brandLight.opacity(0.5), radius: 5, x: 1, y: 1)   // selected candidate row
+    static let selectedGlow = DSShadow(color: DSColor.brand.opacity(0.3), radius: 30, x: 1, y: 1) // selected closet tile
+    static let selectedRow = DSShadow(color: DSColor.brand.opacity(0.5), radius: 5, x: 1, y: 1)   // selected candidate row
 
     // Inner shadows for pressed and recessed surfaces.
     static let pressedInner = ShadowStyle.inner(color: .black.opacity(0.4), radius: 1, x: 0, y: 2)

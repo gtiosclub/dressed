@@ -86,7 +86,7 @@ struct AvatarStudioView: View {
                 Button {
                     showingTakePic = true
                 } label: {
-                    Image(systemName: "camera")
+                    DSIcon("TablerCamera", size: 22)
                 }
                 .accessibilityLabel("Take photo of avatar")
             }
@@ -95,7 +95,7 @@ struct AvatarStudioView: View {
                 Button {
                     showingFullScreen = true
                 } label: {
-                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    DSIcon("TablerArrowsDiagonal", size: 22)
                 }
                 .accessibilityLabel("Full screen try-on")
             }
@@ -288,15 +288,7 @@ struct AvatarStudioView: View {
             if model.worn[category]?.id == item.id {
                 model.worn[category] = nil
             } else {
-                var proposed = model.worn
-                proposed[category] = item
-                if !tryOn.canApplyStudioWorn(proposed) {
-                    #if DEBUG
-                    NSLog("[TryOn] tray skipped — aligned combo not cached")
-                    #endif
-                    return
-                }
-                // Replace whatever is currently worn in this category.
+                // Replace whatever is currently worn in this category; `syncFits` generates uncached combos.
                 model.worn[category] = item
             }
         }
@@ -482,7 +474,7 @@ struct AvatarStudioView: View {
         .overlay(alignment: .bottom) {
             HStack(spacing: 16) {
                 StudioBarButton(
-                    symbol: isCurrentOutfitSaved ? "heart.fill" : "heart",
+                    symbol: isCurrentOutfitSaved ? "TablerHeartFilled" : "TablerHeart",
                     tint: isCurrentOutfitSaved ? .red : .primary,
                     label: isCurrentOutfitSaved ? "Remove from saved outfits" : "Save outfit",
                     value: isCurrentOutfitSaved ? "Saved" : "Not saved",
@@ -493,7 +485,7 @@ struct AvatarStudioView: View {
                 .symbolEffect(.bounce, value: isCurrentOutfitSaved)
 
                 StudioBarButton(
-                    symbol: "camera.viewfinder",
+                    symbol: "TablerScan",
                     tint: .primary,
                     label: "Screenshot",
                     value: nil,
@@ -531,7 +523,10 @@ struct AvatarStudioView: View {
             }
             let typedName = draftOutfitName.trimmingCharacters(in: .whitespacesAndNewlines)
             let name = typedName.isEmpty ? "Unnamed Outfit \(outfits.outfits.count + 1)" : typedName
-            try outfits.save(name: name, placements: placements, availableItems: items)
+            let saved = try outfits.save(
+                id: UUID().uuidString, name: name, placements: placements, availableItems: items
+            )
+            if let closet { AlignedOutfitPrefetchCoordinator.renderSavedOutfit(saved, closet: closet) }
             draftOutfitName = ""
         } catch {
             saveError = error.localizedDescription
@@ -551,8 +546,7 @@ private struct StudioBarButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.title3.weight(.semibold))
+            DSIcon(symbol, size: 24)
                 .foregroundStyle(tint)
                 .frame(width: 56, height: 56)
                 .background(.thinMaterial, in: Circle())

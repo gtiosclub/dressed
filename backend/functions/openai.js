@@ -1,7 +1,8 @@
 import { createHash } from "crypto";
 
 export const ALIGNED_OUTFIT_PV = 18;
-const MODEL = "gpt-image-2.5-sunburst";
+// Keep in sync with `TryOnVersions.imageModel` in the app. GPT-Image-2.6 edits must omit `input_fidelity`.
+const MODEL = "gpt-image-2.6-sunburst";
 
 export function cacheKey(garmentIds, avatarVersion, processingVersion = ALIGNED_OUTFIT_PV) {
   const sorted = [...new Set(garmentIds)].sort();
@@ -9,30 +10,26 @@ export function cacheKey(garmentIds, avatarVersion, processingVersion = ALIGNED_
   return createHash("sha256").update(payload).digest("hex");
 }
 
+/** Same wording as `TryOnPrompts.alignedOutfit` in the app; `wornPieces[i]` is image i + 2. */
 export function alignedOutfitPrompt(wornPieces, avatarVersion) {
-  const garmentLine = wornPieces.length
-    ? wornPieces.map((p) => `• ${p.slot}: ${p.label} (${p.category})`).join("\n")
-    : "No separate garments.";
-  return `TASK
-Create one realistic front-facing full-body figure wearing every listed garment at once on the same person.
+  const imageLines = wornPieces
+    .map((p, index) => `Image ${index + 2}: ${p.slot} — ${p.label} (${p.category}).`)
+    .join("\n");
+  return `Dress the person in image 1 in the garments shown in the other images. Replace only the clothing.
 
-AVATAR (image 1)
-Use the canonical avatar as the identity anchor: preserve face, hair, skin tone, body shape, proportions, and pose. Change clothing only — do not alter facial features, hairstyle, skin, or body. Avatar version ${avatarVersion}. Do not replace the person or change the pose.
-The figure must face the camera squarely (front view); no turned hips, no over-the-shoulder, no profile.
+IMAGES
+Image 1: the person. Identity, body and pose reference (avatar version ${avatarVersion}). The clothes worn in image 1 are placeholders: replace every one of them, and keep no color or piece from them.
+${imageLines}
+Use each garment image only for the piece named for it. Ignore any person, background, props or other clothing visible in that image.
 
-WORN GARMENTS
-Additional images are cutouts or photos of a person wearing each exact piece (backgrounds may be transparent). Match colors, patterns, logos, construction, fit, and natural drape on this avatar body. Wear all slots together — top, bottom, shoes, and headwear when listed.
-${garmentLine}
+GARMENTS
+Copy each garment exactly from its own image: same color and shade, wash, pattern, print, logos, texture, cut, length and fit. Color matters most: blue denim stays the same blue denim, never gray, black or faded; a white shirt stays white. Do not recolor, redesign, restyle, merge or swap garments between images. Wear every listed piece together, fitted naturally to this body with realistic drape.
 
-CONTINUITY (when avatar already shows an outfit)
-Do not change anything about garment pieces that stay the same as on the canonical avatar — same colors, folds, wrinkles, hem lines, and fit. Only update the slot(s) you are replacing from the reference images; leave every unchanged slot visually identical to image 1, including fine wrinkles and fabric detail.
+PRESERVE
+Do not change the face, facial features, expression, skin tone, hair, body shape, proportions or pose of the person in image 1. Front view facing the camera, neutral standing pose, arms relaxed, empty hands.
 
 OUTPUT
-One 1024 wide by 1536 tall PNG: complete dressed figure with face clearly visible, both feet on canvas, transparent background, single neutral standing pose facing front. No text, no garment-only layers, no letterboxing or empty bands.
-
-DO NOT
-Return flat overlays, cropped regions, missing face, or cleared white rectangles above or below the torso.
-Do not draw props from the source photos (phones, bags, cups, accessories not listed as worn garments, pets, etc.). Empty hands unless a listed garment requires otherwise.`;
+One 1024 wide by 1536 tall PNG of the complete figure: face visible, both feet on the canvas, transparent background. No text, watermarks, props, bags or accessories that are not listed. No cropped or empty bands.`;
 }
 
 function imageFilePart(buf, index) {
@@ -44,6 +41,22 @@ function imageFilePart(buf, index) {
     blob: new Blob([buf], { type: mime }),
     filename: `image-${index}.${ext}`,
   };
+}
+
+/** "OpenAI 400 (moderation_blocked): message" from OpenAI's `{ error: { message, code, type } }` body. */
+async function openAIErrorMessage(response) {
+  const text = await response.text();
+  let detail = text.slice(0, 400);
+  try {
+    const error = JSON.parse(text)?.error;
+    if (error?.message) {
+      const code = error.code || error.type;
+      detail = code ? `(${code}): ${error.message}` : error.message;
+    }
+  } catch {
+    // Not JSON: keep the raw body.
+  }
+  return `OpenAI ${response.status} ${detail}`;
 }
 
 function safetyIdentifier(uid) {
@@ -83,8 +96,7 @@ export async function generateAlignedOutfit(apiKey, prompt, images, ownerId) {
     body: form,
   });
   if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`OpenAI ${response.status}: ${text.slice(0, 400)}`);
+    throw new Error(await openAIErrorMessage(response));
   }
   const json = await response.json();
   const b64 = json?.data?.[0]?.b64_json;

@@ -33,4 +33,17 @@ final class UserSearchTests: XCTestCase {
         let found = try await store.searchPeople(matching: "wide leg")
         XCTAssertTrue(found.isEmpty)
     }
+
+    func testSuggestedPeopleExcludesProvidedIdsAndCachesProfiles() async throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "UserSearchTests.Suggested.\(UUID().uuidString)"))
+        let store = UserProfileStore(service: DemoUserProfileFunctions(defaults: defaults))
+
+        let suggested = try await store.suggestedPeople(excluding: ["preview_user", "jane", "alex"], limit: 3)
+
+        XCTAssertEqual(suggested.count, 3)
+        XCTAssertFalse(suggested.contains { ["preview_user", "jane", "alex"].contains($0.id) })
+        if let first = suggested.first {
+            XCTAssertEqual(store.profile(for: first.id)?.username, first.username)
+        }
+    }
 }

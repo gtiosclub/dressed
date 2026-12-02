@@ -64,6 +64,7 @@ nonisolated struct CatalogIndex: Sendable {
     /// The most similar products to a unit-length query. The piece's category is searched first;
     /// other categories only fill in when it has fewer than `limit` products. With the piece's colour,
     /// products of the same colour rank above visually similar ones in a different colour.
+    /// Shoes rank on looks alone: a worn shoe's crop is largely the trouser hem, so its colour misleads.
     func nearest(to query: [Float], category: ClothingCategory, color: GarmentColor.Lab? = nil,
                  limit: Int = 3) -> [Entry] {
         guard query.count == dimension else { return [] }
@@ -71,7 +72,7 @@ nonisolated struct CatalogIndex: Sendable {
             var score: Float = 0
             let start = index * dimension
             for offset in 0..<dimension { score += vectors[start + offset] * query[offset] }
-            if let color, let colors {
+            if let color, let colors, category != .shoes {
                 score += Self.colorWeight * GarmentColor.similarity(color, colors[index])
             }
             return (index, category == .other || entries[index].product.category == category, score)

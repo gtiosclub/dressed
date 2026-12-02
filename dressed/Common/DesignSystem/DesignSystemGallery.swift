@@ -77,8 +77,11 @@ struct DesignSystemGallery: View {
                         }
                     }
                     ForEach(names, id: \.self) { name in
-                        DSItemRow(title: "Lorem Ipsum", trailing: {
-                            DSMoreMenu(accessibilityLabel: "More options") { Button("Try On") {} }
+                        DSItemRow(title: "Lorem Ipsum", subtitle: "Tops", trailing: {
+                            DSMoreMenu(accessibilityLabel: "More options") {
+                                Button("Try On") {}
+                                Button("Delete", role: .destructive) {}
+                            }
                         }) { Image(name).resizable().scaledToFit() }
                     }
                 }

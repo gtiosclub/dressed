@@ -11,7 +11,7 @@ The Figma file has no published variables, so token values were read from the fr
 
 | File | Contents |
 | --- | --- |
-| `DSColor` | Brand purple `#9D83EB`, `brandLight` `#A98BFF` (selected outlines), `destructive` `#D93025` (validation/errors), scrim, camera bar, `aurora*` colour clouds (try-on generating animation), text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
+| `DSColor` | Brand purple `#9D83EB` (fills, text, outlines and glows; white on it is 3.05:1, kept by product decision), `destructive` `#D93025` (validation/errors), `warning` `#B45309` (non-blocking notices), `iconSubtle` `#949494` (••• menus), scrim, camera bar, `aurora*` colour clouds (try-on generating animation), text, `iconMuted` `#6D6D6D` (inactive tabs, circle-button icons), surface and stroke colors |
 | `DSSpacing` | 2, 4, 8, 12, 20 pt |
 | `DSRadius` | 5, 8, 12 (crop frame), 16, 26 pt |
 | `DSFont` | 16 regular/medium, 14 medium button, 13 medium search, 20 nav title, 11 badge, 10 tab and field label |
@@ -33,6 +33,7 @@ The downward offset is intentional; do not center it. The segment thumb fills it
 | Instead of | Use |
 | --- | --- |
 | `Color(hex: 0x9D83EB)`, purple accents | `DSColor.brand` |
+| `.red` / `.orange` messages | `DSColor.destructive` / `DSColor.warning` |
 | `Color.red`, validation or error text | `DSColor.destructive` |
 | `.secondary`, grey captions and dates | `DSColor.textMuted` |
 | `Color(.secondarySystemBackground)`, grey tile fill | `DSColor.tile` |
@@ -62,7 +63,7 @@ shows every component on one screen: preview it, or launch a Debug build with
 | `DSBadge` | "New" on closet tiles, "3 of 3" counter on the share photo |
 | `DSSelectionMark` | 24 pt select circle (ring or black check; `tint` recolours it for the try-on picker) |
 | `DSOutfitCollage` | 2 x 2 outfit preview: closet Outfits grid, outfit detail (empty cells add a piece), import review |
-| `DSItemRow` | Piece row with bordered thumbnail and "more" dots: outfit detail, import |
+| `DSItemRow` | Piece row: light card, inset white thumbnail, title with optional muted subtitle, light grey "more" dots: outfit detail, import, published outfit details |
 | `DSFloatingActionButton` | Purple 56 pt new-outfit button beside the floating search pill |
 | `DSBackHeader` | Chevron and 20 pt title for pushed screens (Outfit Name, Select Items) |
 | `DSLabeledField` | Outline text field with small label (Outfit Name, sign-in email and password; `isSecure` for passwords) |
@@ -87,11 +88,11 @@ Components are presentational: callers own state, data and actions.
 | Screen | Figma | Notes |
 | --- | --- | --- |
 | Discovery For You grid (`InfiniteDiscoveryFeed`) | `1380:337` | Photos only: outfit photos plus retailer product photos (no titles or prices; the product page opens on tap), floating "Search Styles & People" above the tab bar on both For You and Friends. The For You segment doubles as an All / Posts / Products dropdown. Friends cards expose comments, likes and outfit details; saving posts is not part of the design. |
-| My Closet (`PrototypeClosetView`), outfit detail and Create Outfit (`PrototypeOutfitViews`) | `915:526`, `973:5888`, `1280:421`, `1273:173` | Chip row (Outfits, All, Wishlist, then one per category), `DSTile` piece grid with a "New" badge on the newest piece (added in the last 24 h), `DSOutfitCollage` outfit tiles, floating `Search Your Closet` plus a purple new-outfit button on the Outfits chip, search via `DSSearchSheet`. Outfit detail uses `DSBackHeader` with a trailing `DSMoreMenu` (Delete Outfit, with confirmation; pieces stay in the closet), `DSOutfitCollage` (all four cells; empty ones show a plus that opens an Add a Piece sheet, one piece per category; a deviation from `1280:421`) and `DSItemRow` with a `DSMoreMenu` (Try On). Create Outfit: `DSLabeledField`, flat `DSChip`s, `DSTile(isChecked:)`, a Create Outfit button. Tapping a piece still opens `PrototypeItemDetailView` (not restyled). |
+| My Closet (`PrototypeClosetView`), outfit detail and Create Outfit (`PrototypeOutfitViews`) | `915:526`, `973:5888`, `1280:421`, `1273:173` | Chip row (Outfits, All, then one per category; the Wishlist chip was removed on December 1, 2026, and saved product links stay on the device without a closet view), `DSTile` piece grid with a "New" badge on the newest piece (added in the last 24 h), `DSOutfitCollage` outfit tiles, floating `Search Your Closet` plus a purple new-outfit button on the Outfits chip, search via `DSSearchSheet`. Outfit detail uses `DSBackHeader` with a trailing `DSMoreMenu` (Delete Outfit, with confirmation; pieces stay in the closet), `DSOutfitCollage` (all four cells; empty ones show a plus that opens an Add a Piece sheet, one piece per category; a deviation from `1280:421`) and `DSItemRow` rows showing the category under the name, with a `DSMoreMenu` (Try On; Delete removes the piece from the outfit, keeps it in the closet, and refuses the last piece). A purple Try On Outfit button floats above the tab bar. Create Outfit: `DSLabeledField`, flat `DSChip`s, `DSTile(isChecked:)`, a Create Outfit button. Tapping a piece still opens `PrototypeItemDetailView` (not restyled). |
 | Camera (`CameraCaptureView`, `PrototypeImportView`) | `1012:388` | Full-screen live camera with `DSCameraControls`. Close returns to the previous tab; Upload offers photos (one item or full outfit) or a product link, and goes straight to the existing review sheets. Flip switches front and back cameras. |
 | Discovery (`DiscoveryHeader`, `DiscoveryIdeasView`) | `915:933` | For You / Friends header, photo tiles, floating "Search Styles & People". The one top switch controls `InfiniteDiscoveryFeed`: ranked outfit grid / chronological outfit cards. Its body is not fully migrated yet. |
 
-| My profile (`MyProfileView`) | none yet | Opened from the Discovery header's initial circle (`DSCircleButton(.initial)`, first letter of the account name). `DSBackHeader`, `ProfileHeader` with an initial avatar and closet summary, Posts / Followers / Following row, a 3-column grid of the user's posts, and Sign Out (`.ds(.secondary)` with a confirmation). No Figma frame exists; the name comes from the Firebase account (display name, else the email before "@") until a UserProfile service exists. Followers and Following show "–" placeholders, and posts are filtered from the 20 most recent until `PostFunctions` has an author query. |
+| My profile (`MyProfileView`) | none yet | Opened from the Discovery header's initial circle (`DSCircleButton(.initial)`, first letter of the account name). `DSBackHeader` has a top-right settings cog (`DSCircleButton(.icon)`) whose action sheet contains Sign Out. The page also has `ProfileHeader` with an initial avatar and closet summary, Posts / Followers / Following row, and a 3-column grid of the user's posts. No Figma frame exists; the name comes from the Firebase account (display name, else the email before "@") until a UserProfile service exists. Followers and Following show "–" placeholders, and posts are filtered from the 20 most recent until `PostFunctions` has an author query. |
 
 The asset-catalog `AccentColor` matches `DSColor.brand`, so system controls (alerts, links, toggles, form buttons) are purple instead of blue.
 
@@ -166,14 +167,14 @@ below it compile but were not compared to their frames.
 - The Friends feed is a horizontal stack of `DSPostCard`s (`ClosetRail`, `Drape.metal`) that follows frame `922:1100`, with these product decisions from November 28: no page dots, no purple outline or shadow on the waiting cards, and a swing and fabric ripple while swiping (off with Reduce Motion). The post menu is a button and dialog because the shader cannot draw a `Menu`. Building the shader needs Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`).
 - `DSColor.brand` text on white (system links and form buttons) is about 3:1 contrast, below 4.5:1 for small text. A darker text accent is TBD.
 - Raised chips and the segment thumb have a thin white edge (and a faint inner highlight) in `915:526` and `915:933` that the app does not draw.
-- Closet screens are migrated except `PrototypeItemDetailView` (Form layout) and the Wishlist list. Camera and shared-image review follow `777:6352`, `1012:282` and `1253:449`; the multi-photo import review still uses its own styling. Deviations: those frames have no close control, so review places the camera's `DSCloseButton` over the top-left corner (it discards the photo); the outfit name field was dropped to match the import frame (outfits save as "Shared outfit"); a piece with no catalog match shows one "Your photo" row.
+- Closet screens are migrated except `PrototypeItemDetailView` (Form layout). Camera and shared-image review follow `777:6352`, `1012:282` and `1253:449`; the multi-photo import review still uses its own styling. Deviations: those frames have no close control, so review places the camera's `DSCloseButton` over the top-left corner (it discards the photo); the outfit name field was dropped to match the import frame (outfits save as "Shared outfit"); a piece with no catalog match shows one "Your photo" row. The import summary uses the closet outfit detail's collage gaps, spacing and category rows instead of the 7 pt gaps in `1253:449`.
 - Create Outfit drops the old drag-and-resize arranger: pieces are placed automatically. The Figma filter row starts with "Outfits"; this uses "All" instead because there is nothing to pick from an outfit. Outfit detail keeps a "Try On Outfit" button that is not in the frame. The camera screen uses `DSCameraControls`.
 - The camera needs a real device to show a live preview; the simulator shows the "unavailable" message.
   Capture, flip and the live preview were not exercised.
 - The camera frame flips with an SF Symbol (`arrow.trianglehead.2.clockwise.rotate.90`); `DSCameraControls`
   uses Tabler Refresh. The mockup's "store" shop button, search-icon glyph in the share frame and the
   `x`/`plus`/`check`/`dots` marks were matched by name to Tabler, not compared pixel by pixel.
-- The mockup uses `#A98BFF` for selected outlines and `#9D83EB` elsewhere; both are tokens.
+- The mockup uses `#A98BFF` for selected outlines and `#9D83EB` elsewhere. The December 1, 2026 contrast audit folded `#A98BFF` into `brand` (a deeper purple for text contrast was tried and rejected; white on `#9D83EB` stays 3.05:1), darkened `textMuted` from `#808080` to `#6B6B6B`, made the grey fills neutral, raised `DSFont.button` to 16 pt semibold and `navTitle` to semibold, and locked the app to light mode (`UIUserInterfaceStyle`) until dark values exist. These deviate from the frames on purpose.
 - Closet frames show a floating search pill 293 pt wide beside the FAB; the pill takes the remaining width.
 
 - The Data integration preserves the four-tab navigation and direct Avatar Studio entry, adds outfit persistence to that studio, and uses Tabler icons in the incoming import and saved-post views. These prototype layouts have not had an independent Figma comparison.

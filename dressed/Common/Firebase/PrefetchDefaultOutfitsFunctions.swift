@@ -72,28 +72,25 @@ enum PrefetchDefaultOutfitsFunctions {
         errors: dict["errors"] as? Int ?? Int("\(dict["errors"] ?? "")") ?? 0,
         errorMessages: dict["errorMessages"] as? [String] ?? []
       )
-      #if DEBUG
       if stats.errors > 0, !stats.errorMessages.isEmpty {
-        NSLog(
-          "[PrefetchDefaultOutfits] errors=%@ sample=%@",
-          "\(stats.errors)",
-          stats.errorMessages.prefix(3).joined(separator: " | ")
+        DebugLog.log(
+          "[PrefetchDefaultOutfits] errors=\(stats.errors) reasons=\(stats.errorMessages.joined(separator: " | "))"
         )
       } else {
-        NSLog(
-          "[PrefetchDefaultOutfits] ok rendered=%@ skipped=%@ errors=%@",
-          "\(stats.rendered)",
-          "\(stats.skipped)",
-          "\(stats.errors)"
+        DebugLog.log(
+          "[PrefetchDefaultOutfits] ok rendered=\(stats.rendered) skipped=\(stats.skipped) errors=\(stats.errors)"
         )
       }
-      #endif
       return stats
     } catch {
-      #if DEBUG
-      NSLog("[PrefetchDefaultOutfits] failed %@", error.localizedDescription)
-      #endif
-      return PrefetchStats(errors: 1, errorMessages: [error.localizedDescription])
+      let nsError = error as NSError
+      var reason = error.localizedDescription
+      if let details = nsError.userInfo[FunctionsErrorDetailsKey] as? [String: Any],
+         let detail = details["reason"] as? String, !reason.contains(detail) {
+        reason += " (\(detail))"
+      }
+      DebugLog.log("[PrefetchDefaultOutfits] call failed code=\(nsError.code) reason=\(reason)")
+      return PrefetchStats(errors: 1, errorMessages: [reason])
     }
   }
 }

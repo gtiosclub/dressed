@@ -144,6 +144,7 @@ enum TryOnVision {
               let alpha = personAlphaMask(matching: image),
               alpha.count == source.width * source.height else { return nil }
         var bytes = source.bytes
+        var kept = 0
         for row in 0..<source.height {
             for column in 0..<source.width {
                 let pixel = row * source.width + column
@@ -155,9 +156,13 @@ enum TryOnVision {
                     bytes[index] = 0
                     bytes[index + 1] = 0
                     bytes[index + 2] = 0
+                } else {
+                    kept += 1
                 }
             }
         }
+        // Person segmentation finds nothing in a flat product photo; a blank cutout would hide the garment.
+        guard Double(kept) / Double(source.width * source.height) >= 0.03 else { return nil }
         return TryOnBitmap.cgImage(width: source.width, height: source.height, bytes: bytes)
     }
 

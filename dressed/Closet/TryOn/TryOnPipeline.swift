@@ -510,28 +510,37 @@ actor TryOnPipeline {
                   garment.status == .ready || garment.status == .needsReview,
                   let category = ClothingCategory(rawValue: garment.sourceCategory),
                   let slot = garment.tryOnBodySlot else { continue }
+            let name = garment.sourceName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             worn.append(WornPiece(
                 slot: slot,
                 category: category,
-                label: category.rawValue.capitalized,
+                label: name.isEmpty ? category.rawValue.capitalized : name,
                 garment: garment
             ))
         }
         guard !worn.isEmpty else { throw TryOnImageError.emptyImage }
         progress("Rendering aligned outfit on avatar")
         var payloads = [try referencePayloadPNG(avatarImage, stripBackground: false)]
-        for piece in worn where payloads.count < 4 {
+        // Only pieces whose photo was attached are listed, so each image number names the right piece.
+        var promptPieces: [(slot: TryOnBodySlot, category: ClothingCategory, label: String)] = []
+        for piece in worn where payloads.count < 5 {
+            let reference: CGImage?
             if let original = await image(at: piece.garment.originalImagePath) {
-                payloads.append(try referencePayloadPNG(original, stripBackground: true))
+                reference = original
             } else if let bodyPartPath = piece.garment.bodyPartImagePath,
                       let bodyPart = await image(at: bodyPartPath) {
-                payloads.append(try referencePayloadPNG(bodyPart, stripBackground: true))
+                reference = bodyPart
             } else if let fittedPath = piece.garment.fittedReferencePath,
                       let fitted = await image(at: fittedPath) {
-                payloads.append(try referencePayloadPNG(fitted, stripBackground: true))
+                reference = fitted
+            } else {
+                reference = nil
             }
+            guard let reference else { continue }
+            payloads.append(try referencePayloadPNG(reference, stripBackground: true))
+            promptPieces.append((slot: piece.slot, category: piece.category, label: piece.label))
         }
-        let promptPieces = worn.map { (slot: $0.slot, category: $0.category, label: $0.label) }
+        guard !promptPieces.isEmpty else { throw TryOnImageError.emptyImage }
         let prompt = TryOnPrompts.alignedOutfit(worn: promptPieces, avatarVersion: avatar.version)
         let generated = try await generatedImage(key: key, prompt: prompt, images: payloads, quality: "high")
         let keyed = TryOnBitmap.keyedIfNeeded(generated).image
@@ -539,6 +548,82 @@ actor TryOnPipeline {
             throw TryOnImageError.provider("The aligned outfit image came back nearly empty.")
         }
         return keyed
+    }
+
+    /// Swaps one or more pieces on an outfit image that is already on the avatar.
+    /// Sends the current outfit plus only the new pieces (and the bare avatar when a piece comes off),
+    /// with a mask over the changing body regions so the rest of the outfit stays as it is.
+    /// Returns nil, before calling OpenAI, when the base or a new piece's photo is missing.
+    func composeAlignedOutfitSwap(
+        avatar: TryOnAvatar,
+        baseImagePath: String,
+        changed: [TryOnGarmentAsset],
+        removed: [TryOnBodySlot],
+        kept: [TryOnGarmentAsset],
+        key: String
+    ) async throws -> CGImage? {
+        guard let base = await image(at: baseImagePath) else { return nil }
+        func piece(_ garment: TryOnGarmentAsset) -> (slot: TryOnBodySlot, category: ClothingCategory, label: String)? {
+            guard let slot = garment.tryOnBodySlot,
+                  let category = ClothingCategory(rawValue: garment.sourceCategory) else { return nil }
+            let name = garment.sourceName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return (slot, category, name.isEmpty ? category.rawValue.capitalized : name)
+        }
+        let changedPieces = changed.compactMap(piece)
+        let keptPieces = kept.compactMap(piece)
+
+        var payloads = [try referencePayloadPNG(base, stripBackground: false)]
+        for garment in changed {
+            guard let original = await image(at: garment.originalImagePath) else { return nil }
+            payloads.append(try referencePayloadPNG(original, stripBackground: true))
+        }
+        var avatarImageIndex: Int?
+        if !removed.isEmpty, let avatarImage = await image(at: avatar.canonicalImagePath) {
+            payloads.append(try referencePayloadPNG(avatarImage, stripBackground: false))
+            avatarImageIndex = payloads.count
+        }
+
+        let regions = changedPieces.map(\.slot) + removed
+        let mask = swapMask(width: base.width, height: base.height, slots: regions, landmarks: avatar.fittingMap.landmarks)
+        let prompt = TryOnPrompts.alignedOutfitSwap(
+            changed: changedPieces,
+            removed: removed,
+            kept: keptPieces,
+            avatarImageIndex: avatarImageIndex
+        )
+        let generated = try await generatedImage(
+            key: key,
+            prompt: prompt,
+            images: payloads,
+            quality: "high",
+            mask: mask.flatMap { TryOnBitmap.pngData(from: $0) }
+        )
+        let keyed = TryOnBitmap.keyedIfNeeded(generated).image
+        guard TryOnBitmap.stats(of: keyed)?.opaqueFraction ?? 0 > 0.08 else {
+            throw TryOnImageError.provider("The outfit image came back nearly empty.")
+        }
+        return keyed
+    }
+
+    /// Opaque everywhere except the body regions that are allowed to change.
+    private func swapMask(width: Int, height: Int, slots: [TryOnBodySlot], landmarks: TryOnLandmarks) -> CGImage? {
+        guard width > 0, height > 0, !slots.isEmpty else { return nil }
+        var bytes = [UInt8](repeating: 255, count: width * height * 4)
+        let pad = 0.03
+        for slot in Set(slots) {
+            let frame = slot.figureFrame(landmarks: landmarks)
+            let minX = max(0, Int((frame.x - pad) * Double(width)))
+            let maxX = min(width, Int((frame.x + frame.width + pad) * Double(width)))
+            let minY = max(0, Int((frame.y - pad) * Double(height)))
+            let maxY = min(height, Int((frame.y + frame.height + pad) * Double(height)))
+            guard minX < maxX, minY < maxY else { continue }
+            for y in minY..<maxY {
+                for x in minX..<maxX {
+                    bytes[(y * width + x) * 4 + 3] = 0
+                }
+            }
+        }
+        return TryOnBitmap.cgImage(width: width, height: height, bytes: bytes)
     }
 
     private func aiFittedGarment(
@@ -589,8 +674,21 @@ actor TryOnPipeline {
         return TryOnSourceFit.widenToShoulderSpan(image: placed.image, avatar: avatar)
     }
 
-    private func generatedImage(key: String, prompt: String, images: [Data], quality: String) async throws -> CGImage {
-        let data = try await client.edit(key: key, prompt: prompt, images: images, quality: quality, ownerId: ownerId)
+    private func generatedImage(
+        key: String,
+        prompt: String,
+        images: [Data],
+        quality: String,
+        mask: Data? = nil
+    ) async throws -> CGImage {
+        let data = try await client.edit(
+            key: key,
+            prompt: prompt,
+            images: images,
+            quality: quality,
+            ownerId: ownerId,
+            mask: mask
+        )
         guard let image = UIImage(data: data), let placed = TryOnBitmap.aspectFit(image, canvas: .canonical) else {
             throw TryOnImageError.emptyImage
         }

@@ -7,6 +7,7 @@
 
 import Foundation
 import FirebaseFirestore
+import FirebaseStorage
 
 enum PostFunctionsError: LocalizedError {
     case invalidPostId
@@ -26,6 +27,7 @@ protocol PostFunctions {
     /// The posts that can be shown for these IDs. A missing post is left out, not an error.
     func fetchPosts(ids: [String]) async throws -> [Post]
     func fetchPosts(authorId: String) async throws -> [Post]
+    func fetchPosts(authorIds: [String]) async throws -> [Post]
     func deletePost(id: String) async throws
 }
 
@@ -48,6 +50,12 @@ extension PostFunctions {
 
     func fetchPosts(authorId: String) async throws -> [Post] {
         try await fetchRecentPosts().filter { $0.authorId == authorId }
+    }
+
+    func fetchPosts(authorIds: [String]) async throws -> [Post] {
+        let wanted = Set(authorIds)
+        guard !wanted.isEmpty else { return [] }
+        return try await fetchRecentPosts().filter { wanted.contains($0.authorId) }
     }
 
     func deletePost(id: String) async throws {}
@@ -138,13 +146,53 @@ struct FirebasePostFunctions: PostFunctions {
         return snapshot.documents.compactMap { try? $0.data(as: Post.self) }
     }
 
+    func fetchPosts(authorIds: [String]) async throws -> [Post] {
+        let validIds = Array(Set(authorIds.filter(isValidFirestoreDocumentId))).sorted()
+        guard !validIds.isEmpty else { return [] }
+        let batchSize = 30
+        var postsById: [String: Post] = [:]
+        for start in stride(from: 0, to: validIds.count, by: batchSize) {
+            let batch = Array(validIds[start..<min(start + batchSize, validIds.count)])
+            let snapshot = try await db
+                .collection("posts")
+                .whereField("authorId", in: batch)
+                .order(by: "createdAt", descending: true)
+                .limit(to: 50)
+                .getDocuments()
+            for document in snapshot.documents {
+                if let post = try? document.data(as: Post.self) {
+                    postsById[post.id] = post
+                }
+            }
+        }
+        return postsById.values.sorted {
+            if $0.createdAt == $1.createdAt {
+                return $0.id < $1.id
+            }
+            return $0.createdAt > $1.createdAt
+        }
+    }
+
     func deletePost(id: String) async throws {
         guard isValidFirestoreDocumentId(id) else {
             throw PostFunctionsError.invalidPostId
         }
-        try await db
-            .collection("posts")
-            .document(id)
-            .delete()
+        let docRef = db.collection("posts").document(id)
+        let existing = try? await docRef.getDocument().data(as: Post.self)
+        try await docRef.delete()
+        if let existing {
+            let storage = Storage.storage()
+            let mediaPaths = [existing.mediaPath] + existing.outfitSnapshot.items.map(\.mediaPath)
+            for path in Set(mediaPaths) where path.hasPrefix("posts/\(existing.authorId)/\(id)/") {
+                do {
+                    try await storage.reference(withPath: path).delete()
+                } catch let error as NSError where error.domain == StorageErrorDomain
+                    && error.code == StorageErrorCode.objectNotFound.rawValue {
+                    continue
+                } catch {
+                    continue
+                }
+            }
+        }
     }
 }

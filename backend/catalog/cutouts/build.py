@@ -44,8 +44,16 @@ STORES = {
     'www.mansurgavriel.com': ('mansur-gavriel', 'Mansur Gavriel', {'accessories', 'shoes'}),
     'www.gorjana.com': ('gorjana', 'gorjana', {'accessories'}),
     'www.hillhousehome.com': ('hill-house', 'Hill House Home', {'skirts', 'dresses'}),
-    'www.kith.com': ('kith', 'Kith', {'skirts'}),
+    'www.kith.com': ('kith', 'Kith', {'skirts', 'shoes'}),
     'www.outdoorvoices.com': ('outdoor-voices', 'Outdoor Voices', {'skirts'}),
+    '3sixteen.com': ('3sixteen', '3sixteen', {'pants', 'tops'}),
+    'leftfieldnyc.com': ('left-field', 'Left Field NYC', {'pants'}),
+    'www.taylorstitch.com': ('taylor-stitch', 'Taylor Stitch', {'outerwear'}),  # shirts and pants are shot folded
+    'corridornyc.com': ('corridor', 'Corridor', {'tops'}),
+    'www.a-ma-maniere.com': ('a-ma-maniere', 'A Ma Maniere', {'shoes'}),
+    'www.notre-shop.com': ('notre', 'Notre', {'shoes'}),
+    'shoepalace.com': ('shoe-palace', 'Shoe Palace', {'shoes'}),
+    'www.socialstatuspgh.com': ('social-status', 'Social Status', {'shoes'}),
 }
 
 EXCLUDE = re.compile(r'\b(test|kids?|baby|toddler|dog|pet|earrings?|\d+[- ]?pack|gift card|socks?|underwear|boxers?|briefs?|bras?|bralette|candle|mug|towel|sheet|pillow|'

@@ -47,6 +47,19 @@ Keep downloaded feeds and images outside the repository.
    This command never creates, modifies or deletes posts. Existing demo posts remain
    unchanged until the owner provides real-author mappings; no arbitrary reassignment.
 
+## Adding to the existing pack
+
+The work directory is not kept in the repository, so a full `pack.py` run would need every
+earlier product again. To grow the catalog, run steps 1–4 for the new products only, list the
+approved ids in a JSON array, then:
+
+```sh
+venv/bin/python append.py WORK approved.json ../../../dressed/Resources/CatalogPack.bundle \
+    --vision-tool ./vision_tool
+```
+
+For step 6, the manifest is the `products` array of the bundle's `index.json`.
+
 ## Why the images ship in the app
 
 The `out-fitted` project is on the Spark plan with billing off, so it has no Cloud Storage

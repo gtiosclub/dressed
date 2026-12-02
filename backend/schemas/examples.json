@@ -172,5 +172,11 @@
     "challengeId": "challenge_001",
     "postId": "post_001",
     "createdAt": "2026-09-28T19:00:00Z"
+  },
+  "StudioWorn": {
+    "schemaVersion": 1,
+    "ownerId": "user_a",
+    "itemIdsByCategory": { "tops": "item_001", "pants": "item_002" },
+    "updatedAt": "2026-12-01T19:00:00Z"
   }
 }

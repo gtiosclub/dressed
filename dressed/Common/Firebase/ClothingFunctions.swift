@@ -7,6 +7,8 @@ protocol ClothingFunctions {
     func updateClothingDetails(ownerId: String, itemId: String, name: String, category: ClothingCategory) async throws
     /// Save the supplied record at users/{ownerId}/items/{id}; throw on failure.
     func saveClothingItem(_ item: ClothingItem) async throws
+    /// Delete users/{ownerId}/items/{itemId}; throw on failure.
+    func deleteClothingItem(ownerId: String, itemId: String) async throws
 
     /// Read and decode users/{ownerId}/items; throw on read or decoding failure.
     func fetchClothingItems(ownerId: String) async throws -> [ClothingItem]
@@ -96,5 +98,15 @@ extension ClothingFunctions {
             "name": name,
             "category": category.rawValue
         ])
+    }
+
+    func deleteClothingItem(ownerId: String, itemId: String) async throws {
+        guard isValidFirestoreDocumentId(ownerId), isValidFirestoreDocumentId(itemId) else { return }
+        try await Firestore.firestore()
+            .collection("users")
+            .document(ownerId)
+            .collection("items")
+            .document(itemId)
+            .delete()
     }
 }

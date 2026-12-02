@@ -25,10 +25,12 @@ protocol UserProfileFunctions {
     func upsert(_ profile: UserProfile) async throws
     /// Profiles whose username starts with `prefix` (lowercased, without "@").
     func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile]
+    func fetchRecent(limit: Int) async throws -> [UserProfile]
 }
 
 extension UserProfileFunctions {
     func search(usernamePrefix prefix: String, limit: Int) async throws -> [UserProfile] { [] }
+    func fetchRecent(limit: Int) async throws -> [UserProfile] { [] }
 }
 
 enum UserSearchQuery {
@@ -109,6 +111,16 @@ struct FirebaseUserProfileFunctions: UserProfileFunctions {
             .whereField("username", isGreaterThanOrEqualTo: prefix)
             .whereField("username", isLessThan: prefix + "\u{f8ff}")
             .order(by: "username")
+            .limit(to: limit)
+            .getDocuments()
+        return snapshot.documents.compactMap { try? $0.data(as: UserProfile.self) }
+    }
+
+    func fetchRecent(limit: Int) async throws -> [UserProfile] {
+        guard limit > 0 else { return [] }
+        let snapshot = try await db
+            .collection("users")
+            .order(by: "createdAt", descending: true)
             .limit(to: limit)
             .getDocuments()
         return snapshot.documents.compactMap { try? $0.data(as: UserProfile.self) }
@@ -196,6 +208,19 @@ final class DemoUserProfileFunctions: UserProfileFunctions {
             .map { $0 }
     }
 
+    func fetchRecent(limit: Int) async throws -> [UserProfile] {
+        try Task.checkCancellation()
+        guard limit > 0 else { return [] }
+        var all = Self.seededProfiles
+        for id in all.keys {
+            if let stored = try await fetch(userId: id) { all[id] = stored }
+        }
+        return all.values
+            .sorted { $0.username < $1.username }
+            .prefix(limit)
+            .map { $0 }
+    }
+
     private func storageKey(for userId: String) -> String {
         "demoUserProfile.\(userId)"
     }
@@ -243,6 +268,14 @@ final class UserProfileStore: ObservableObject {
         let found = try await service.search(usernamePrefix: prefix, limit: limit)
         for profile in found { profiles[profile.id] = profile }
         return found
+    }
+
+    func suggestedPeople(excluding excludedIds: Set<String>, limit: Int = 6) async throws -> [UserProfile] {
+        guard limit > 0 else { return [] }
+        let fetchLimit = min(40, limit + excludedIds.count + 6)
+        let recent = try await service.fetchRecent(limit: fetchLimit)
+        for profile in recent { profiles[profile.id] = profile }
+        return Array(recent.filter { !excludedIds.contains($0.id) }.prefix(limit))
     }
 
     func loadIfNeeded(userIds: [String]) async {

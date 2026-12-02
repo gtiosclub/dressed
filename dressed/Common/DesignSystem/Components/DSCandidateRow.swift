@@ -33,7 +33,7 @@ struct DSCandidateRow<Thumbnail: View>: View {
         .overlay {
             if isSelected {
                 RoundedRectangle(cornerRadius: DSRadius.md, style: .continuous)
-                    .stroke(DSColor.brandLight, lineWidth: 1)
+                    .stroke(DSColor.brand, lineWidth: 1)
             }
         }
         .dsShadow(isSelected ? .selectedRow : .card)

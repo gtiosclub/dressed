@@ -34,6 +34,7 @@ final class FirestoreCatalogTests: XCTestCase {
         XCTAssertEqual(cursors[1], "199")
         let last = try await service.search(query: "286", category: .tops)
         XCTAssertEqual(last.products.map(\.id), ["286"])
+        XCTAssertEqual(cursors.count, 2, "Subsequent searches must reuse the session catalog cache")
     }
 
     func testOnlyActiveFirestoreRecordsAppearAndErrorsDoNotFallBackToBundle() async throws {

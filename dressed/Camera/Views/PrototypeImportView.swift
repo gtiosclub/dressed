@@ -291,7 +291,7 @@ struct ImportReviewView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 Label("Possible missing piece", tabler: "TablerHelpCircle")
                                     .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(DSColor.warning)
                                 Text(hint.reason)
                                     .foregroundStyle(.secondary)
                                 PhotosPicker(selection: $additionalPhoto, matching: .images) {
@@ -458,7 +458,7 @@ struct ImportReviewView: View {
                 if let saveError {
                     Section {
                         Text(saveError)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(DSColor.destructive)
                     }
                 }
             }

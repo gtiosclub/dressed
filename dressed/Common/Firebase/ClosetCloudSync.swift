@@ -3,47 +3,23 @@ import FirebaseStorage
 import Foundation
 import UIKit
 
-/// Push/pull closet rows + images for signed-in Blaze users (Storage + Firestore).
+/// Push/pull closet rows + private images for signed-in users (owner-only Storage + Firestore).
 enum ClosetCloudSync {
-    private static var useFirebaseStorageItems: Bool {
+    private static var uploadReferenceCutouts: Bool {
         ProcessInfo.processInfo.environment["FIREBASE_BLAZE_PREFETCH"] == "1"
     }
 
     static func canSync(ownerId: String) -> Bool {
-        guard Auth.auth().currentUser?.uid == ownerId else { return false }
-        return true
+        Auth.auth().currentUser?.uid == ownerId
     }
 
     static func syncSavedItem(_ item: ClothingItem, imageData: Data) async {
         guard canSync(ownerId: item.ownerId) else { return }
         guard let jpeg = jpegData(from: imageData) else { return }
-        if useFirebaseStorageItems {
-            await syncSavedItemToStorage(item, jpeg: jpeg)
-            return
-        }
-        guard ImgBBAPIKey.isConfigured else {
-            #if DEBUG
-            NSLog("[ClosetCloudSync] skipped item=%@ — IMGBB_API_KEY not set in Run scheme", item.id)
-            #endif
-            return
-        }
-        do {
-            let publicImageURL = try await ImgBBClient.uploadJPEG(jpeg)
-            var cloudItem = item
-            cloudItem.imagePath = publicImageURL
-            let sync = FirebaseClothingFunctions()
-            try await sync.saveClothingItem(cloudItem)
-            #if DEBUG
-            NSLog("[ClosetCloudSync] synced item=%@", item.id)
-            #endif
-        } catch {
-            #if DEBUG
-            NSLog("[ClosetCloudSync] sync failed item=%@ %@", item.id, error.localizedDescription)
-            #endif
-        }
+        await syncSavedItemToStorage(item, jpeg: jpeg)
     }
 
-    /// Blaze: JPEG at `users/{uid}/items/{id}/original.jpg` for Cloud Functions prefetch.
+    /// Uploads JPEG at `users/{uid}/items/{id}/original.jpg` and saves the Firestore item row.
     static func syncSavedItemToStorage(_ item: ClothingItem, jpeg: Data) async {
         guard canSync(ownerId: item.ownerId), !jpeg.isEmpty else { return }
         let storagePath = "users/\(item.ownerId)/items/\(item.id)/original.jpg"
@@ -67,7 +43,48 @@ enum ClosetCloudSync {
         }
     }
 
-    /// Merges Firestore closet rows + images into local `items.json` (after reinstall or new device).
+    static func updateItemDetails(ownerId: String, itemId: String, name: String, category: ClothingCategory) async {
+        guard canSync(ownerId: ownerId) else { return }
+        do {
+            try await FirebaseClothingFunctions().updateClothingDetails(
+                ownerId: ownerId,
+                itemId: itemId,
+                name: name,
+                category: category
+            )
+        } catch {
+            #if DEBUG
+            NSLog("[ClosetCloudSync] update failed item=%@ %@", itemId, error.localizedDescription)
+            #endif
+        }
+    }
+
+    static func deleteItem(ownerId: String, itemId: String) async {
+        guard canSync(ownerId: ownerId) else { return }
+        do {
+            try await FirebaseClothingFunctions().deleteClothingItem(ownerId: ownerId, itemId: itemId)
+        } catch {
+            #if DEBUG
+            NSLog("[ClosetCloudSync] delete doc failed item=%@ %@", itemId, error.localizedDescription)
+            #endif
+        }
+        let storage = Storage.storage()
+        for suffix in ["original.jpg", "reference-cutout.png"] {
+            let path = "users/\(ownerId)/items/\(itemId)/\(suffix)"
+            do {
+                try await storage.reference(withPath: path).delete()
+            } catch let error as NSError where error.domain == StorageErrorDomain
+                && error.code == StorageErrorCode.objectNotFound.rawValue {
+                continue
+            } catch {
+                #if DEBUG
+                NSLog("[ClosetCloudSync] delete media failed path=%@ %@", path, error.localizedDescription)
+                #endif
+            }
+        }
+    }
+
+    /// Merges Firestore closet rows + missing images into local `items.json` (after reinstall or new device).
     static func restoreClosetFromCloudIfNeeded(closet: PrototypeClosetStore, ownerId: String) async {
         guard canSync(ownerId: ownerId) else { return }
         do {
@@ -78,17 +95,28 @@ enum ClosetCloudSync {
                 #endif
                 return
             }
+            let localImageIds = await MainActor.run { closet.itemIdsWithLocalImages() }
+            let missingImages = cloud.filter { !localImageIds.contains($0.id) }
             var imageBytes: [String: Data] = [:]
-            for item in cloud {
-                if let data = try? await downloadItemImage(for: item) {
-                    imageBytes[item.id] = data
+            if !missingImages.isEmpty {
+                await withTaskGroup(of: (String, Data?).self) { group in
+                    var queue = missingImages.makeIterator()
+                    func enqueueNext() {
+                        guard let item = queue.next() else { return }
+                        group.addTask { (item.id, try? await downloadItemImage(for: item)) }
+                    }
+                    for _ in 0..<4 { enqueueNext() }
+                    for await (id, data) in group {
+                        if let data, !data.isEmpty { imageBytes[id] = data }
+                        enqueueNext()
+                    }
                 }
             }
             try await MainActor.run {
                 try closet.mergeRestoredCloudItems(cloud, imageBytes: imageBytes)
             }
             #if DEBUG
-            NSLog("[ClosetCloudSync] cloud restore merged %ld items (%ld images)", cloud.count, imageBytes.count)
+            NSLog("[ClosetCloudSync] cloud restore merged %ld items (%ld downloaded)", cloud.count, imageBytes.count)
             #endif
         } catch {
             #if DEBUG
@@ -99,22 +127,15 @@ enum ClosetCloudSync {
 
     private static func downloadItemImage(for item: ClothingItem) async throws -> Data {
         let path = item.imagePath.trimmingCharacters(in: .whitespacesAndNewlines)
-        if path.hasPrefix("users/") {
+        if path.hasPrefix("users/\(item.ownerId)/") {
             return try await Storage.storage().reference(withPath: path).data(maxSize: 10 * 1024 * 1024)
-        }
-        if path.hasPrefix("http://") || path.hasPrefix("https://"), let url = URL(string: path) {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard let http = response as? HTTPURLResponse, http.statusCode < 400, !data.isEmpty else {
-                throw NSError(domain: "ClosetCloudSync", code: 1)
-            }
-            return data
         }
         throw NSError(domain: "ClosetCloudSync", code: 2, userInfo: [NSLocalizedDescriptionKey: "Unsupported imagePath"])
     }
 
     /// Ensures Firestore rows exist for server prefetch (e.g. after local demo seed).
     static func ensureCloudItemsForPrefetch(items: [ClothingItem], imageData: (ClothingItem) -> Data?) async {
-        guard useFirebaseStorageItems else { return }
+        guard uploadReferenceCutouts else { return }
         for item in items {
             guard let data = imageData(item), let jpeg = jpegData(from: data) else { continue }
             await syncSavedItemToStorage(item, jpeg: jpeg)
@@ -130,7 +151,7 @@ enum ClosetCloudSync {
 
     /// Person cutout for server OpenAI refs (`reference-cutout.png` beside `original.jpg`).
     private static func uploadReferenceCutoutIfNeeded(item: ClothingItem, sourceJPEG: Data) async {
-        guard useFirebaseStorageItems else { return }
+        guard uploadReferenceCutouts else { return }
         guard let ui = UIImage(data: sourceJPEG), let cg = ui.cgImage,
               let isolated = TryOnVision.isolatedSubject(cg),
               let png = TryOnBitmap.pngData(from: isolated) else { return }
