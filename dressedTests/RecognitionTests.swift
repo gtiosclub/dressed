@@ -6,6 +6,28 @@ import Vision
 @testable import dressed
 
 final class RecognitionTests: XCTestCase {
+    func testJeansClassificationCannotTurnEveryBodyRegionIntoPants() {
+        let jeans = PrototypeGarmentRecognition.Suggestion(name: "Pants", category: .pants, confidence: 0.99)
+        for (part, expected) in [("upper", ClothingCategory.tops), ("lower", .pants), ("shoes", .shoes)] {
+            var piece = candidate(region: NormalizedImageRegion(x: 0.1, y: 0.1, width: 0.4, height: 0.4))
+            piece.category = expected
+            let result = OnDeviceGarmentRegions.refinedCandidate(piece, part: part, suggestion: jeans)
+            XCTAssertEqual(result.category, expected, "A jeans label must not override the \(part) region")
+            if expected != .pants { XCTAssertEqual(result.name, piece.name) }
+        }
+    }
+
+    func testCompatibleRegionClassificationCanStillRefineGarmentType() {
+        var upper = candidate(region: nil)
+        upper.category = .tops
+        let jacket = PrototypeGarmentRecognition.Suggestion(name: "Jacket", category: .outerwear, confidence: 0.8)
+        XCTAssertEqual(OnDeviceGarmentRegions.refinedCandidate(upper, part: "upper", suggestion: jacket).category, .outerwear)
+        var lower = upper
+        lower.category = .pants
+        let skirt = PrototypeGarmentRecognition.Suggestion(name: "Skirt", category: .skirts, confidence: 0.8)
+        XCTAssertEqual(OnDeviceGarmentRegions.refinedCandidate(lower, part: "lower", suggestion: skirt).category, .skirts)
+    }
+
     #if targetEnvironment(simulator)
     @MainActor
     func testSimulatorClassifierRecordsFailureWithoutForcingDegenerateCPUOutput() async throws {

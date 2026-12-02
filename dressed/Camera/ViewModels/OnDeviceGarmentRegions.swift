@@ -48,14 +48,28 @@ nonisolated enum OnDeviceGarmentRegions {
             try Task.checkCancellation()
             // A head alone is not a piece.
             if part == "head" && suggestion?.category != .accessories { continue }
-            var candidate = prototype
-            if let suggestion {
-                candidate.name = suggestion.name
-                candidate.category = suggestion.category
-            }
-            candidates.append(candidate)
+            candidates.append(refinedCandidate(prototype, part: part, suggestion: suggestion))
         }
         return candidates
+    }
+
+    static func refinedCandidate(_ prototype: ImportCandidate, part: String,
+                                 suggestion: PrototypeGarmentRecognition.Suggestion?) -> ImportCandidate {
+        var candidate = prototype
+        // A crop can contain a neighboring garment (especially jeans above shoes).
+        // General image classification may refine a region, but must not erase its body location.
+        let allowed: Set<ClothingCategory> = switch part {
+        case "upper": [.tops, .outerwear, .dresses]
+        case "lower": [.pants, .skirts, .dresses]
+        case "shoes": [.shoes]
+        case "head": [.accessories]
+        default: [prototype.category]
+        }
+        if let suggestion, allowed.contains(suggestion.category) {
+            candidate.name = suggestion.name
+            candidate.category = suggestion.category
+        }
+        return candidate
     }
 
     /// Bounds of Vision's foreground subjects, used to frame a single product photo.
