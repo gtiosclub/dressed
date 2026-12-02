@@ -100,7 +100,6 @@ final class CatalogCutoutUITests: XCTestCase {
         let upload = app.buttons["Upload"]
         XCTAssertTrue(upload.waitForExistence(timeout: 10))
         upload.tap()
-        app.buttons["Photo"].tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo,")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 10))
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
