@@ -193,10 +193,9 @@ final class PrototypeClosetStore: ObservableObject {
         items = updated
         error = nil
         #if !RECOGNITION_LAB
-        let ownerId = self.ownerId
         Task {
             await ClosetCloudSync.updateItemDetails(
-                ownerId: ownerId,
+                ownerId: self.ownerId,
                 itemId: id,
                 name: trimmedName,
                 category: category
@@ -498,3 +497,4 @@ enum SharedImageInbox {
     }
     #endif
 }
+

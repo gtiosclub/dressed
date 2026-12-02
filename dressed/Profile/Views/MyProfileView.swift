@@ -16,7 +16,6 @@ struct MyProfileView: View {
     var follows: FollowViewModel? = nil
     var onDeletePost: ((Post) async throws -> Void)? = nil
     var onOpenConnections: ((FollowListTab) -> Void)? = nil
-    var onFindPeople: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingSignOut = false
@@ -45,22 +44,16 @@ struct MyProfileView: View {
                     headerSection
 
                     if userProfiles != nil, ownerId != nil {
-                        HStack(spacing: DSSpacing.sm) {
+                        HStack {
+                            Spacer()
                             Button {
                                 isEditingProfile = true
                             } label: {
-                                Text("Edit Profile").frame(maxWidth: .infinity)
+                                Text("Edit Profile")
                             }
                             .buttonStyle(.ds(.secondary))
                             .accessibilityIdentifier("profile.editProfile")
-
-                            if let onFindPeople {
-                                Button(action: onFindPeople) {
-                                    Text("Find People").frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.ds(.secondary))
-                                .accessibilityIdentifier("profile.findPeople")
-                            }
+                            Spacer()
                         }
                         .padding(.horizontal, DSSpacing.lg)
                     }

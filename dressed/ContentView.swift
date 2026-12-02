@@ -285,8 +285,7 @@ private struct AppTabs: View {
                                 },
                                 onOpenConnections: { tab in
                                     discoveryPath.append(.connections(userId: userId, tab: tab))
-                                },
-                                onFindPeople: { isSearchingDiscovery = true }
+                                }
                             )
                         case .authorProfile(let authorId):
                             AuthorProfileView(
