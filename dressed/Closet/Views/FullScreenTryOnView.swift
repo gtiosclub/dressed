@@ -485,6 +485,9 @@ struct FullScreenTryOnView: View {
             let height = size.height
 
             ZStack {
+                FaintGrid()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+
                 TryOnFittedFigure(model: tryOn)
                     .allowsHitTesting(false)
 
@@ -966,4 +969,26 @@ struct FullScreenTryOnView: View {
         items: ClothingItem.previewSamples,
         image: { _ in Image("TablerPhoto") }
     )
+}
+
+/// Hairline grid behind the figure; lives in the avatar `ZStack` under `TryOnFittedFigure`.
+private struct FaintGrid: View {
+    var spacing: CGFloat = 32
+
+    var body: some View {
+        Canvas { context, size in
+            var lines = Path()
+            for x in stride(from: 0, through: size.width, by: spacing) {
+                lines.move(to: CGPoint(x: x, y: 0))
+                lines.addLine(to: CGPoint(x: x, y: size.height))
+            }
+            for y in stride(from: 0, through: size.height, by: spacing) {
+                lines.move(to: CGPoint(x: 0, y: y))
+                lines.addLine(to: CGPoint(x: size.width, y: y))
+            }
+            context.stroke(lines, with: .color(.black.opacity(0.09)), lineWidth: 1)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 }
