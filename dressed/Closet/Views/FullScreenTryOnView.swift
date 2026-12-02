@@ -167,13 +167,6 @@ struct FullScreenTryOnView: View {
     var body: some View {
         avatarArea
             .background(DSColor.background.ignoresSafeArea())
-            // The figure's canvas paints opaque white, so the grid multiplies over it instead of sitting behind.
-            .overlay {
-                FaintGrid()
-                    .blendMode(.multiply)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
             .overlay {
                 // Read from the model too, so the cover is already up on the frame the tab switches.
                 if let request = model.pendingClosetTryOn ?? closetPlayback, tryOn.avatar != nil {
@@ -973,26 +966,4 @@ struct FullScreenTryOnView: View {
         items: ClothingItem.previewSamples,
         image: { _ in Image("TablerPhoto") }
     )
-}
-
-/// A hairline grid so the empty space around the avatar does not read as blank.
-private struct FaintGrid: View {
-    var spacing: CGFloat = 32
-
-    var body: some View {
-        Canvas { context, size in
-            var lines = Path()
-            for x in stride(from: 0, through: size.width, by: spacing) {
-                lines.move(to: CGPoint(x: x, y: 0))
-                lines.addLine(to: CGPoint(x: x, y: size.height))
-            }
-            for y in stride(from: 0, through: size.height, by: spacing) {
-                lines.move(to: CGPoint(x: 0, y: y))
-                lines.addLine(to: CGPoint(x: size.width, y: y))
-            }
-            context.stroke(lines, with: .color(.black.opacity(0.09)), lineWidth: 1)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
 }
