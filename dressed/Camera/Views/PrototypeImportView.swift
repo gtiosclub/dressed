@@ -18,11 +18,8 @@ struct PrototypeImportView: View {
     @State private var review: ReviewImage?
     @State private var showsUploadChoices = false
     @State private var showsPhotoPicker = false
-    @State private var showsLinkPrompt = false
     @State private var isLoadingSelectedPhoto = false
     @State private var importError: String?
-    @State private var productURLText = ""
-    @State private var productLink: ReviewProductLink?
 
     var body: some View {
         CameraCaptureView(
@@ -39,28 +36,9 @@ struct PrototypeImportView: View {
         .toolbar(.hidden, for: .navigationBar)
         .confirmationDialog("Upload", isPresented: $showsUploadChoices) {
             Button("Photo") { showsPhotoPicker = true }
-            Button("Product Link") { showsLinkPrompt = true }
             Button("Cancel", role: .cancel) {}
         }
         .photosPicker(isPresented: $showsPhotoPicker, selection: $selectedPhoto, matching: .images)
-        .alert("Add a product link", isPresented: $showsLinkPrompt) {
-            TextField("https://store.example/product", text: $productURLText)
-                .textContentType(.URL)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("productURLField")
-            Button("Review Product Link") {
-                guard let url = ProductLinkValidation.normalize(productURLText) else {
-                    importError = ProductLinkError.invalidURL.localizedDescription
-                    return
-                }
-                productLink = ReviewProductLink(id: UUID().uuidString, url: url, isShared: false)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You’ll review it before it’s saved to your Wishlist.")
-        }
         .onChange(of: selectedPhoto) { _, photo in
             photoLoadingTask?.cancel()
             photoLoadingTask = Task { await load(photo) }
@@ -73,14 +51,6 @@ struct PrototypeImportView: View {
                 onSaved: { review = nil },
                 onAnotherPhoto: { newImage in review = newImage }
             )
-        }
-        .sheet(item: $productLink) { link in
-            ProductLinkReviewView(link: link, ownerId: ownerId,
-                                  onLater: { productLink = nil },
-                                  onSaved: {
-                                      productLink = nil
-                                      productURLText = ""
-                                  })
         }
         .alert("Couldn’t import image", isPresented: Binding(
             get: { importError != nil },

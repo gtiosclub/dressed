@@ -132,7 +132,7 @@ struct CameraCaptureView: View {
                     DSIcon("TablerCamera", size: 48)
                     Text(camera.status == .denied
                          ? "Allow camera access in Settings to take photos."
-                         : "Camera is unavailable on this device. Use Upload to choose a photo or link.")
+                         : "Camera is unavailable on this device. Use Upload to choose a photo.")
                         .font(DSFont.body)
                         .multilineTextAlignment(.center)
                 }

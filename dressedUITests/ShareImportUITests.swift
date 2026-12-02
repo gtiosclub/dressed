@@ -394,52 +394,6 @@ final class ShareImportUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Run comparison"].isEnabled)
     }
 
-    func testReviewProductURLAndKeepWishlistAfterRelaunch() {
-        let app = XCUIApplication()
-        let suffix = String(UUID().uuidString.prefix(8))
-        let title = "Blue merino sweater \(suffix)"
-        app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showCamera"]
-        app.launch()
-
-        // A prior interrupted shared-image check can leave a queued draft.
-        if app.navigationBars["Review Shared Image"].waitForExistence(timeout: 2) {
-            app.buttons["Later"].tap()
-        }
-
-        app.buttons["Upload"].tap()
-        app.buttons["Product Link"].tap()
-        // Alert text fields do not keep their accessibility identifier, so find the field inside the alert.
-        let url = app.alerts.textFields.firstMatch
-        XCTAssertTrue(url.waitForExistence(timeout: 5))
-        url.typeText("https://www.uniqlo.com/us/en/products/E469395-000/00?test=\(suffix)")
-        app.alerts.buttons["Review Product Link"].tap()
-
-        XCTAssertTrue(app.navigationBars["Review Product Link"].waitForExistence(timeout: 5))
-        let reviewScreenshot = XCTAttachment(screenshot: app.screenshot())
-        reviewScreenshot.name = "Product-link review"
-        reviewScreenshot.lifetime = .keepAlways
-        add(reviewScreenshot)
-        let name = app.textFields["Product name"]
-        name.tap()
-        name.typeText(title)
-        app.keyboards.buttons["Done"].tap()
-        let confirmation = app.switches["Save this link to my Wishlist"]
-        confirmation.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        XCTAssertEqual(confirmation.value as? String, "1")
-        let save = app.buttons["Save to Wishlist"]
-        XCTAssertTrue(save.isEnabled)
-        save.tap()
-        let reviewDismissed = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == false"),
-            object: app.navigationBars["Review Product Link"]
-        )
-        XCTAssertEqual(XCTWaiter.wait(for: [reviewDismissed], timeout: 5), .completed)
-
-        // The closet no longer shows a Wishlist chip; saved links stay in ProductLinkStore.
-        openCloset(in: app)
-        XCTAssertFalse(app.buttons["Wishlist"].exists)
-    }
-
     func testManualPieceWhenNoSuggestions() {
         let app = launchSharedFixture(withCandidates: false)
         // With no detections, the whole photo is offered as one framed piece; skip it to add a piece by hand.
