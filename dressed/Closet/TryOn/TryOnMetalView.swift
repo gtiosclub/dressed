@@ -31,25 +31,47 @@ struct TryOnGPUUniforms {
 
 struct TryOnMetalCanvas: UIViewRepresentable {
     var scene: TryOnScene
+    /// When true the MTKView clears to transparent so a background (e.g. the avatar grid) shows through.
+    var transparentBackground = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
 
     func makeUIView(context: Context) -> MTKView {
+        context.coordinator.transparentBackground = transparentBackground
         let view = MTKView(frame: .zero, device: MTLCreateSystemDefaultDevice())
         view.isPaused = true
         view.enableSetNeedsDisplay = true
         view.framebufferOnly = true
         view.colorPixelFormat = .bgra8Unorm
-        // Matches DSColor.background, so the canvas blends into the screen.
-        view.clearColor = MTLClearColor(red: 1, green: 1, blue: 1, alpha: 1)
+        if transparentBackground {
+            view.isOpaque = false
+            view.backgroundColor = .clear
+            view.layer.isOpaque = false
+            view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        } else {
+            // Matches DSColor.background, so the canvas blends into the screen.
+            view.clearColor = MTLClearColor(red: 1, green: 1, blue: 1, alpha: 1)
+        }
         view.delegate = context.coordinator
         context.coordinator.prepare(device: view.device)
         return view
     }
 
     func updateUIView(_ view: MTKView, context: Context) {
+        context.coordinator.transparentBackground = transparentBackground
+        if transparentBackground {
+            view.isOpaque = false
+            view.backgroundColor = .clear
+            view.layer.isOpaque = false
+            view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+        } else {
+            view.isOpaque = true
+            view.backgroundColor = .white
+            view.layer.isOpaque = true
+            view.clearColor = MTLClearColor(red: 1, green: 1, blue: 1, alpha: 1)
+        }
         context.coordinator.scene = scene
         if context.coordinator.loadedEpoch != scene.textureEpoch {
             context.coordinator.loadedEpoch = scene.textureEpoch
@@ -59,6 +81,7 @@ struct TryOnMetalCanvas: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, MTKViewDelegate {
+        var transparentBackground = false
         var scene = TryOnScene(textureEpoch: 0, items: [])
         var loadedEpoch = -1
         var textures: [String: MTLTexture] = [:]

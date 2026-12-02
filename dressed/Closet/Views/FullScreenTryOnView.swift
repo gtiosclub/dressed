@@ -486,23 +486,24 @@ struct FullScreenTryOnView: View {
 
             ZStack {
                 FaintGrid()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                TryOnFittedFigure(model: tryOn)
-                    .allowsHitTesting(false)
+                ZStack {
+                    TryOnFittedFigure(model: tryOn, transparentCanvasBackground: true)
+                        .allowsHitTesting(false)
 
-                if tryOn.avatar != nil, outfitZonesAcceptTouches {
-                    ForEach(Zone.allCases) { zone in
-                        zoneButton(zone, in: size)
+                    if tryOn.avatar != nil, outfitZonesAcceptTouches {
+                        ForEach(Zone.allCases) { zone in
+                            zoneButton(zone, in: size)
+                        }
                     }
                 }
+                .scaleEffect(viewportScale)
+                .offset(viewportOffset)
+                .frame(width: size.width, height: size.height)
             }
-            .scaleEffect(viewportScale)
-            .offset(viewportOffset)
             .contentShape(Rectangle())
             .highPriorityGesture(viewportMagnification)
             .simultaneousGesture(viewportPan, including: .subviews)
-            .frame(width: size.width, height: size.height)
             .frame(width: geo.size.width, height: geo.size.height)
             .onAppear {
                 canvasHeight = height

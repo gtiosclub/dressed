@@ -1636,10 +1636,12 @@ final class TryOnEditorModel {
 struct TryOnFittedFigure: View {
     @Bindable var model: TryOnEditorModel
     var allowsPlacementGestures = false
+    /// Lets a background grid show through empty canvas pixels on the avatar tab.
+    var transparentCanvasBackground = false
 
     var body: some View {
         GeometryReader { geo in
-            TryOnMetalCanvas(scene: model.scene)
+            TryOnMetalCanvas(scene: model.scene, transparentBackground: transparentCanvasBackground)
                 .accessibilityIdentifier("tryon.canvas")
                 .allowsHitTesting(allowsPlacementGestures)
                 .modifier(PlacementGestures(enabled: allowsPlacementGestures, model: model, size: geo.size))
