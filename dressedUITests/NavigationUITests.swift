@@ -112,7 +112,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab.avatar"].isSelected)
     }
 
-    func testUploadOffersPhotoAndLinkAndPickerOpens() {
+    func testUploadOffersOnlyPhotoAndPickerOpens() {
         let app = XCUIApplication()
         app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showCamera"]
         allowCameraAccess()
@@ -122,7 +122,7 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(upload.waitForExistence(timeout: 10))
         upload.tap()
         XCTAssertTrue(app.buttons["Photo"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Product Link"].exists)
+        XCTAssertFalse(app.buttons["Product Link"].exists)
         XCTAssertFalse(app.buttons["Photos of One Item"].exists)
         XCTAssertFalse(app.buttons["Photos of a Full Outfit"].exists)
         let choices = XCTAttachment(screenshot: app.screenshot())
