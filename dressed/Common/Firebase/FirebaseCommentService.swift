@@ -21,6 +21,29 @@ struct FirebaseCommentService: CommentService {
         return try snapshot.documents.map { try $0.data(as: PostComment.self) }
     }
 
+    func observe(postId: String) -> AsyncThrowingStream<[PostComment], Error> {
+        AsyncThrowingStream { continuation in
+            let registration = firestore.collection("posts").document(postId)
+                .collection("comments")
+                .order(by: "createdAt", descending: true)
+                .order(by: FieldPath.documentID(), descending: true)
+                .limit(to: 50)
+                .addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+                    if let error {
+                        continuation.finish(throwing: error)
+                        return
+                    }
+                    guard let snapshot, !snapshot.metadata.isFromCache else { return }
+                    do {
+                        continuation.yield(try snapshot.documents.map { try $0.data(as: PostComment.self) })
+                    } catch {
+                        continuation.finish(throwing: error)
+                    }
+                }
+            continuation.onTermination = { _ in registration.remove() }
+        }
+    }
+
     func submit(postId: String, id: String, text: String) async throws {
         guard let authorId = currentUserId else { throw CommentError.signedOut }
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 1_000 else {
