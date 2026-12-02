@@ -49,6 +49,20 @@ final class CommentsViewModel: ObservableObject {
         }
     }
 
+    func observe() async {
+        await load()
+        guard hasLoaded, !isRemoved, !Task.isCancelled else { return }
+        do {
+            for try await fetched in service.observe(postId: postId) {
+                try Task.checkCancellation()
+                comments = fetched
+                errorMessage = nil
+            }
+        } catch {
+            handle(error)
+        }
+    }
+
     func send() async {
         guard canSend else { return }
         let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)

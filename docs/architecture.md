@@ -110,6 +110,12 @@ posts; `-demoPosts` and fixture-backed mock-session tests use isolated demo data
 (unless `-livePosts` is supplied). Demo comments are labeled and never written to
 Firestore. The older `OOTDFeedView` still contains its historical local prototype.
 
+While the comment sheet is open, `CommentsViewModel` consumes a Firestore snapshot
+stream for the latest 50 comments. Remote creates and deletes therefore update all
+open viewers without requiring a local submission or manual refresh. The listener
+ignores cache-only snapshots, preserves the explicit server refresh path, and is
+removed when SwiftUI cancels the sheet task.
+
 The user's request authorizes this implementation, superseding the proposal-only
 scope of #215 for this work. Assumptions for this bounded implementation: signed-in
 community reads; authenticated author creation; plain text of 1–1,000 characters;

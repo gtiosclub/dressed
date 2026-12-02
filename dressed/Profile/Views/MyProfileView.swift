@@ -16,7 +16,6 @@ struct MyProfileView: View {
     var follows: FollowViewModel? = nil
     var onDeletePost: ((Post) async throws -> Void)? = nil
     var onOpenConnections: ((FollowListTab) -> Void)? = nil
-    var onFindPeople: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var confirmingSignOut = false
@@ -27,7 +26,15 @@ struct MyProfileView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DSBackHeader(title: "Profile") { (onBack ?? { dismiss() })() }
+            DSBackHeader(title: "Profile", onBack: { (onBack ?? { dismiss() })() }) {
+                DSCircleButton(
+                    content: .icon("TablerSettings"),
+                    accessibilityLabel: "Settings"
+                ) {
+                    confirmingSignOut = true
+                }
+                .accessibilityIdentifier("profile.settings")
+            }
                 .padding(.horizontal, DSSpacing.lg)
                 .padding(.top, DSSpacing.sm)
                 .padding(.bottom, DSSpacing.md)
@@ -37,22 +44,16 @@ struct MyProfileView: View {
                     headerSection
 
                     if userProfiles != nil, ownerId != nil {
-                        HStack(spacing: DSSpacing.sm) {
+                        HStack {
+                            Spacer()
                             Button {
                                 isEditingProfile = true
                             } label: {
-                                Text("Edit Profile").frame(maxWidth: .infinity)
+                                Text("Edit Profile")
                             }
                             .buttonStyle(.ds(.secondary))
                             .accessibilityIdentifier("profile.editProfile")
-
-                            if let onFindPeople {
-                                Button(action: onFindPeople) {
-                                    Text("Find People").frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.ds(.secondary))
-                                .accessibilityIdentifier("profile.findPeople")
-                            }
+                            Spacer()
                         }
                         .padding(.horizontal, DSSpacing.lg)
                     }
@@ -60,16 +61,6 @@ struct MyProfileView: View {
                     statsSection
 
                     postsSection
-
-                    Button(role: .destructive) {
-                        confirmingSignOut = true
-                    } label: {
-                        Text("Sign Out").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.ds(.secondary))
-                    .padding(.horizontal, DSSpacing.lg)
-                    .padding(.top, DSSpacing.sm)
-                    .accessibilityIdentifier("profile.signOut")
                 }
                 .padding(.top, DSSpacing.sm)
                 .padding(.bottom, DSSpacing.lg)
@@ -80,7 +71,7 @@ struct MyProfileView: View {
         .foregroundStyle(DSColor.textPrimary)
         .toolbar(.hidden, for: .navigationBar)
         .task { await loadAll() }
-        .confirmationDialog("Sign out of Dressed?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+        .confirmationDialog("Settings", isPresented: $confirmingSignOut, titleVisibility: .visible) {
             Button("Sign Out", role: .destructive, action: onSignOut)
             Button("Cancel", role: .cancel) {}
         }

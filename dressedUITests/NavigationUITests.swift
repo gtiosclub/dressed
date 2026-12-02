@@ -82,7 +82,7 @@ final class NavigationUITests: XCTestCase {
         profileButton.tap()
         XCTAssertTrue(app.otherElements["profile.header"].waitForExistence(timeout: 5)
             || app.staticTexts["Preview"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["profile.signOut"].exists)
+        XCTAssertTrue(app.buttons["profile.settings"].exists)
         let profileShot = XCTAttachment(screenshot: app.screenshot())
         profileShot.name = "Profile screen"
         profileShot.lifetime = .keepAlways

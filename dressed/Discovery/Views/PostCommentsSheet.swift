@@ -94,10 +94,7 @@ struct PostCommentsSheet: View {
                 }
             }
             .task {
-                await model.load()
-                if hasProfiles {
-                    await userProfiles.loadIfNeeded(userIds: model.comments.map(\.authorId))
-                }
+                await model.observe()
             }
             .task(id: model.comments.map(\.authorId)) {
                 if hasProfiles {
