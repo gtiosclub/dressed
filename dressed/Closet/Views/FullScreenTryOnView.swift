@@ -627,6 +627,9 @@ struct FullScreenTryOnView: View {
             guard !showsGenerating else { return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
+            // The closet playback already covers the avatar. A second overlay would restart the animation
+            // and, while the two fade past each other, let the white avatar canvas show through.
+            guard closetPlayback == nil, model.pendingClosetTryOn == nil else { return }
             generatingFigure = currentFigureImage()
             generatingSince = Date()
             showsGenerating = true
