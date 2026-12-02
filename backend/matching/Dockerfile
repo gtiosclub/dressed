@@ -9,4 +9,4 @@ RUN python -c 'from encoder import load_encoder; load_encoder()'
 COPY index/ index/
 COPY server.py NOTICE.md MODEL-LICENSE.txt ./
 ENV HF_HUB_OFFLINE=1
-CMD exec gunicorn --bind :$PORT --workers 1 --threads 1 --timeout 120 server:app
+CMD exec gunicorn --bind :$PORT --workers 1 --threads 1 --timeout 0 server:app

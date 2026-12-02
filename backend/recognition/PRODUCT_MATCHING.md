@@ -37,12 +37,14 @@ The client caches rankings for five minutes per account/crop/category, while rec
 
 - Firebase project: `out-fitted`.
 - Callables: `catalogMatchingConfiguration`, `matchCatalogProducts` in `us-central1`.
-- Private worker: `dressed-fashion-matcher` in `us-central1`, with 2 CPU, 4 GiB, one maximum instance, one concurrent request and scale-to-zero. Only the existing Firebase runtime identity is granted invocation access.
-- Server parameters in `backend/functions/.env.out-fitted`: `CATALOG_MATCHING_URL`, `CATALOG_MATCHING_MIN_SCORE`, `CATALOG_MATCHING_ENABLED`. These are non-secret deployment settings; teammates do not configure them locally.
-- Shared server-only counters enforce one inference reservation/second globally, 100/day globally and 20/day per account during the pilot. Failures consume reservations. These bounds limit pilot use; capacity/quotas need review before wider usage. Existing Google Vision quotas were not increased.
+- Private worker: `dressed-fashion-matcher` in `us-central1`, with 2 CPU, 4 GiB, one maximum instance, one concurrent request and one warm instance for the demo. Only the existing Firebase runtime identity is granted invocation access.
+- Server parameters in `backend/functions/.env.out-fitted`: `CATALOG_MATCHING_URL`, `CATALOG_MATCHING_MIN_SCORE`, `CATALOG_MATCHING_ENABLED`, `CATALOG_MATCHING_USER_DAILY_LIMIT`, `CATALOG_MATCHING_GLOBAL_DAILY_LIMIT`. These are non-secret deployment settings; teammates do not configure them locally.
+- At the user’s explicit request for the demo, both daily limits are `0` (disabled), and the app-level burst restriction is disabled. Authenticated searches still update server-only usage counters. Nonzero daily settings can restore caps; Cloud Run remains bounded to one instance and one concurrent inference request. The old 20/account/day limit caused HTTP 429 responses after a few multi-garment uploads.
 - Disable `CATALOG_MATCHING_ENABLED` and redeploy the two callables to roll back to local matching. Keep the previous worker revision for rollback. No change to private closet data or catalog records is required.
 
-Hosting incurs Cloud Run compute, build and artifact-storage costs. There is no Marqo API bill or per-query model license fee. No monthly cost is claimed without measuring traffic and cold starts.
+The HTTP startup probe waits for `/health` after model loading; it does not mark the worker ready merely because Gunicorn opened its port. `backend/matching/configure_service.sh` reproduces the deployed settings. A minimum of one warm instance prevents ordinary idle scale-to-zero cold starts; restarts can still occur. Gunicorn uses `--timeout 0` so CPU throttling does not trigger its worker watchdog; Cloud Run’s request deadline remains enforced. This follows [Google’s Python guidance](https://docs.cloud.google.com/run/docs/tips/python).
+
+Hosting incurs Cloud Run compute, warm-instance, build and artifact-storage costs. There is no Marqo API bill or per-query model license fee. No monthly cost is claimed without measuring traffic and cold starts.
 
 ## Refreshing catalog coverage
 
