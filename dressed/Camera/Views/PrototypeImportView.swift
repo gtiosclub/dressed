@@ -16,7 +16,6 @@ struct PrototypeImportView: View {
     @State private var selectedPhoto: PhotosPickerItem?
     @State private var photoLoadingTask: Task<Void, Never>?
     @State private var review: ReviewImage?
-    @State private var showsUploadChoices = false
     @State private var showsPhotoPicker = false
     @State private var isLoadingSelectedPhoto = false
     @State private var importError: String?
@@ -24,7 +23,7 @@ struct PrototypeImportView: View {
     var body: some View {
         CameraCaptureView(
             onClose: onClose,
-            onUpload: { showsUploadChoices = true },
+            onUpload: { showsPhotoPicker = true },
             onPhoto: { data in
                 startReview(ReviewImage(id: UUID().uuidString, data: data, source: "Camera", isShared: false))
             },
@@ -34,10 +33,6 @@ struct PrototypeImportView: View {
             if isLoadingSelectedPhoto { ProgressView("Loading photo…").tint(.white).foregroundStyle(.white) }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .confirmationDialog("Upload", isPresented: $showsUploadChoices) {
-            Button("Photo") { showsPhotoPicker = true }
-            Button("Cancel", role: .cancel) {}
-        }
         .photosPicker(isPresented: $showsPhotoPicker, selection: $selectedPhoto, matching: .images)
         .onChange(of: selectedPhoto) { _, photo in
             photoLoadingTask?.cancel()

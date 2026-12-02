@@ -112,25 +112,27 @@ final class NavigationUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab.avatar"].isSelected)
     }
 
-    func testUploadOffersOnlyPhotoAndPickerOpens() {
+    func testUploadOpensPhotoPickerDirectlyOnRepeatedTaps() {
         let app = XCUIApplication()
         app.launchArguments = ["-mockSignedIn", "-skipDemoCloset", "-showCamera"]
         allowCameraAccess()
         app.launch()
 
         let upload = app.buttons["Upload"]
-        XCTAssertTrue(upload.waitForExistence(timeout: 10))
-        upload.tap()
-        XCTAssertTrue(app.buttons["Photo"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Product Link"].exists)
-        XCTAssertFalse(app.buttons["Photos of One Item"].exists)
-        XCTAssertFalse(app.buttons["Photos of a Full Outfit"].exists)
-        let choices = XCTAttachment(screenshot: app.screenshot())
-        choices.name = "Upload choices"; choices.lifetime = .keepAlways; add(choices)
-        app.buttons["Photo"].tap()
-        let cancelPicker = app.buttons["Cancel"]
-        XCTAssertTrue(cancelPicker.waitForExistence(timeout: 5))
-        cancelPicker.tap()
+        for attempt in 1...2 {
+            XCTAssertTrue(upload.waitForExistence(timeout: 10))
+            upload.tap()
+            XCTAssertFalse(app.buttons["Photo"].waitForExistence(timeout: 1), "No intermediate floating Photo menu")
+            let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo,")).firstMatch
+            XCTAssertTrue(photo.waitForExistence(timeout: 5), "Upload must open the library directly")
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "Direct photo picker attempt \(attempt)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            let cancel = app.buttons["Cancel"]
+            XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+            cancel.tap()
+        }
         XCTAssertTrue(upload.waitForExistence(timeout: 5))
     }
 
@@ -144,7 +146,6 @@ final class NavigationUITests: XCTestCase {
         let upload = app.buttons["Upload"]
         XCTAssertTrue(upload.waitForExistence(timeout: 10))
         upload.tap()
-        app.buttons["Photo"].tap()
         let photo = app.images.matching(NSPredicate(format: "label BEGINSWITH %@", "Photo,")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "Seed a synthetic photo in this test simulator first.")
         // The picker is hosted out of process and reports its photos as not hittable, so tap by coordinate.
