@@ -183,7 +183,7 @@ final class PrototypeClosetStore: ObservableObject {
     func updateDetails(id: String, name: String, category: ClothingCategory) throws {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { throw PrototypeImportError.emptyName }
-        guard let index = items.firstIndex(where: { $0.id == id && $0.ownerId == ownerId }) else {
+        guard let index = items.firstIndex(where: { $0.id == id && $0.ownerId == self.ownerId }) else {
             throw PrototypeImportError.missingItem
         }
         var updated = items

@@ -27,14 +27,14 @@ struct TryOnGeneratingOverlay: View {
     @State private var pixels: [UIImage] = []
     @State private var resultPixels: [UIImage] = []
 
-    static let wardrobeDuration: Double = 2.6
-    static let mergeDuration: Double = 1.0
+    static let wardrobeDuration: Double = 3.9
+    static let mergeDuration: Double = 1.5
     /// The reveal never starts before this, so the spin and merge always play in full.
     static let introDuration: Double = wardrobeDuration + mergeDuration
-    static let revealDuration: Double = 0.9
+    static let revealDuration: Double = 1.35
     /// How long the sharp result stays before the overlay is removed.
-    static let holdDuration: Double = 0.5
-    /// Start to finish for an outfit whose render is already cached (5 s).
+    static let holdDuration: Double = 0.75
+    /// Start to finish for an outfit whose render is already cached (7.5 s).
     static let cachedPlaybackDuration: Double = introDuration + revealDuration + holdDuration
     /// Where the merging pieces gather, as a fraction of the screen height.
     private static let mergeCenter: CGFloat = 0.49
