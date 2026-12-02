@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-02",
+  "project": "out-fitted",
+  "workerRevision": "dressed-fashion-matcher-00003-tmc",
+  "smoke": {
+    "anonymousStatus": 403,
+    "expected": "3sixteen-10305462337777",
+    "top": {
+      "id": "3sixteen-10305462337777",
+      "score": 0.9999998807907104
+    },
+    "indexTime": "2026-12-02T02:51:09.832531+00:00",
+    "seconds": 39.73
+  },
+  "scope": "Reference self-query and IAM boundary; not held-out recognition accuracy. First request included worker initialization.",
+  "ios": "Four RemoteCatalogMatcherTests passed in signed simulator build.",
+  "backend": "Seven unit tests, local emulator auth/quota checks, two real-model Flask tests passed."
+}

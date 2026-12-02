@@ -1,0 +1,14 @@
+{
+  "anonymousStatus": 401,
+  "configuration": {
+    "matchingEnabled": true,
+    "provider": "marqo-fashionSigLIP"
+  },
+  "top": {
+    "id": "3sixteen-10305462337777",
+    "score": 0.9999998807907104
+  },
+  "indexTime": "2026-12-02T02:51:09.832531+00:00",
+  "seconds": 1.4,
+  "scope": "Disposable synthetic Firebase account; catalog reference query, no user media."
+}

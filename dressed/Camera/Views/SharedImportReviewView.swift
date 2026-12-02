@@ -43,7 +43,7 @@ struct SharedImportReviewView: View {
         self.ownerId = ownerId
         self.closet = closet
         self.recognizer = recognizer
-        self.matcher = matcher ?? CatalogVisualMatcher.shared
+        self.matcher = matcher ?? ConfiguredProductMatcher.shared
         self.onDiscard = onDiscard
         self.onSaved = onSaved
         self.onSavedOutfit = onSavedOutfit

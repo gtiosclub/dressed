@@ -1,5 +1,7 @@
 # Garment recognition experiment
 
+The authenticated fashion-specific catalog matcher, reference-image exporter, deployment controls and quality evidence are documented in [Catalog matching](PRODUCT_MATCHING.md). Google Product Search rejected new-project onboarding on December 1; the historical Google experiments below remain available but are not the live matching provider.
+
 ## Apple Vision on the Mac (free, local)
 
 `python3 backend/recognition/local_service.py --apple-vision` compiles `apple_vision.swift` with the app's `GarmentPoseRegions.swift` and returns Top, Bottom and Shoes regions (plus Headwear when the classifier sees a hat or scarf) on `127.0.0.1:8765`. Debug simulator builds use it automatically for new imports, because the simulator cannot run the body-pose model. No cloud calls or credentials. Requires Xcode command line access (`DEVELOPER_DIR` may need to point at Xcode.app).

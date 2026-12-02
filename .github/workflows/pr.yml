@@ -32,7 +32,9 @@ jobs:
       - name: Test existing product link reader
         run: python3 -m unittest discover -s backend/links -p 'test_*.py'
       - name: Test recognition helpers
-        run: python3 -m unittest discover -s backend/recognition -p 'test_*.py'
+        run: |
+          python3 -m pip install Pillow==11.3.0
+          python3 -m unittest discover -s backend/recognition -p 'test_*.py'
 
   functions:
     name: Cloud Functions Tests
