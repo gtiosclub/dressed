@@ -623,8 +623,7 @@ private struct AppTabs: View {
             return NoProductMatches()
         }
         #endif
-        if let indexed = CatalogIndexMatcher.configured { return indexed }
-        return CatalogVisualMatcher.shared
+        return ConfiguredProductMatcher.shared
     }
 
     private func signOut() {

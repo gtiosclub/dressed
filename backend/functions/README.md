@@ -57,3 +57,7 @@ When a signed-in user saves a closet item to `users/{uid}/items/{itemId}` (via `
 Use `OUTFIT_MAX_COMBOS` in production until budget is approved.
 
 The iOS client still prefetches up to 24 combos locally when offline from cloud; the function is the authoritative parallel batch for signed-in users.
+
+## Catalog matching
+
+`catalogMatchingConfiguration` controls rollout and `matchCatalogProducts` validates Firebase Auth, applies shared pilot limits, invokes a private FashionSigLIP worker using Google service identity, and filters results against active Firestore catalog records. No client API keys are required. Deploy only these callables when changing matching. See [setup, evaluation and rollback](../recognition/PRODUCT_MATCHING.md).
