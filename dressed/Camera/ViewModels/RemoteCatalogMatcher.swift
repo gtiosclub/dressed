@@ -62,7 +62,7 @@ final class RemoteCatalogMatcher: ProductMatching {
                   let url = product.cutoutImageURL, let image = try await loadImage(url) else { continue }
             guard ownerID() == owner else { throw CancellationError() }
             matches.append(ProductMatch(product: product, image: image))
-            if matches.count == 5 { break }
+            if matches.count == 3 { break }
         }
         try Task.checkCancellation()
         return matches
