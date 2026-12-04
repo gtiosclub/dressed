@@ -121,3 +121,67 @@ copy or synthetic records, never approve real image rights as a test.
   the Docker daemon is unavailable. No hosted deployment or cloud write was made.
 - All browser mutations used a disposable database copy and synthetic test records;
   the original 100 review candidates were not approved or removed.
+
+## Minimal admin interface (December 1)
+
+The web interface follows the native app's white background, neutral image tiles,
+rounded search and segmented controls, and `#9D83EB` / `#A98BFF` accents. Small
+accent text uses a darker purple for legibility. Review is the default view;
+provider usage and scheduler details live in Activity. Evidence and review
+history are collapsed until requested. At widths up to 700 px, opening a product
+switches to a focused detail view with a Back to products control.
+
+### Why scheduled searches do not immediately repeat
+
+- `poll_queries` hashes the exact query, US/English context and optional retailer
+  ID into a persistent schedule key. Duplicate specs within a tick run once.
+- SQLite atomically reserves the next due time **before** the provider call.
+  Polling or restarting before that time does not call the provider again. The
+  PacSun/Hollister preset uses a weekly interval; the synthetic fixture is daily.
+- Products converge on a normalized merchant URL. Tracking parameters are removed,
+  variant parameters are preserved, and repeat discoveries reuse the existing
+  candidate. Approved or removed candidates are not silently reset by discovery.
+- Each search/detail attempt reserves the shared monthly budget first. Per-tick
+  and detail limits also bound spending. All workers must share the same database.
+
+The hosted worker prioritizes never-run queries, then the oldest due query. It
+records new/known counts per run, caches detail responses for seven days, and
+backs off empty searches up to four weeks. A daily Firestore URL sync avoids
+requeuing known catalog items. Novelty is measured, not guaranteed.
+
+### Verification
+
+Playwright MCP exercised synthetic login, product selection, image preview,
+approval/history, status filters, pagination, empty search, submission retry,
+link intake, Activity, mobile return navigation and locking. All three views
+were checked at 375, 768 and 1440 px without horizontal overflow. Product images
+were fulfilled from a bundled test asset; an unavailable source image was also
+observed. The 115 catalog tests pass, including scheduler restart/budget and
+operator authorization tests; JavaScript syntax checks pass. The test server
+used a disposable fixture database and the existing non-secret unit-test token.
+No live provider calls, review decisions or Firestore writes were made.
+
+
+## Hosted Google review (December 1 update)
+
+The live admin is https://dressed-admin.35-231-117-159.sslip.io. The current hosted
+implementation supersedes the earlier local-only verification notes above.
+See [deployment setup and limits](deploy/README.md) for the account, worker,
+publisher, Gemini authentication, and budget configuration.
+
+The interface uses the actual app icon and web mappings of native design tokens.
+Approved pieces show cutout review first; source photos and editable details are
+collapsed. Gemini compares the original with the cutout on white and dark
+backgrounds. Its structured findings are advisory and never change metadata or
+publish automatically. Errors and incomplete responses fail closed. Explicit
+operator approval remains mandatory. No OpenAI key or SDK is used.
+
+132 catalog tests pass, including durable Gemini attempt limits, malformed
+responses, conflicting visual flags, review caching and publication gates.
+Playwright exercised synthetic account login, cutout review, explicit publication,
+expanded details, all tabs and logout at 375/768/1440. The live HTTPS login and
+app icon were checked at those widths; unauthenticated overview returns 401.
+Authenticated browser mutations used synthetic fixtures, not production records.
+
+Live Gemini activation is pending the OAuth-scope approval recorded in the deploy
+runbook. The real CPU cutout test passed; a real model review has not yet passed.

@@ -1,0 +1,9 @@
+[Unit]
+Description=Check due Dressed catalog searches hourly
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=60
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,6 @@
+gunicorn==23.0.0
+requests==2.32.5
+rembg[cpu]==2.0.82
+Pillow==12.1.0
+numpy==2.3.5
+scipy==1.16.3

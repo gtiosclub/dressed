@@ -1,357 +1,163 @@
-:root{
-  font-family:"Avenir Next",Avenir,"Segoe UI",sans-serif;
-  color:#252939;
-  background:#f6f7fb;
-  font-size:15px;
-  --accent:#4e43b7;
-  --line:#dfe2ed;
-  --muted:#62687b}
-  *{
-    box-sizing:border-box}
-    body{
-      margin:0}
-      button,input,select{
-        font:inherit}
-        button,a,input,select{
-          outline-offset:4px}
-          button{
-            cursor:pointer;
-            border:1px solid var(--line);
-            background:white;
-            border-radius:8px;
-            padding:10px 15px;
-            color:inherit}
-            button:hover{
-              border-color:var(--accent)}
-              button:disabled{
-                opacity:.45;
-                cursor:default}
-                .primary{
-                  background:var(--accent);
-                  color:white;
-                  border-color:var(--accent)}
-                  [hidden]{
-                    display:none!important}
-                    header{
-                      display:flex;
-                      align-items:center;
-                      gap:24px;
-                      padding:23px 36px;
-                      background:white;
-                      border-bottom:1px solid var(--line)}
-                      .brand{
-                        font-size:28px;
-                        letter-spacing:-1px;
-                        font-weight:700;
-                        color:inherit;
-                        text-decoration:none}
-                        .brand span{
-                          font-size:14px;
-                          letter-spacing:0;
-                          font-weight:400;
-                          margin-left:24px;
-                          color:var(--muted)}
-                          .connection{
-                            margin-left:auto;
-                            font-size:13px;
-                            color:var(--muted)}
-                            .dot{
-                              display:inline-block;
-                              width:6px;
-                              height:6px;
-                              border-radius:50%;
-                              background:#9b9caf;
-                              margin:0 10px}
-                              main{
-                                max-width:1500px;
-                                margin:auto;
-                                padding:30px 36px}
-                                h1{
-                                  font-size:34px;
-                                  letter-spacing:-1px;
-                                  line-height:1.15;
-                                  margin:0 0 12px}
-                                  h2{
-                                    font-size:23px;
-                                    letter-spacing:-.5px;
-                                    margin:0 0 16px}
-                                    h3{
-                                      font-size:15px;
-                                      margin:24px 0 10px}
-                                      p{
-                                        line-height:1.6;
-                                        max-width:70ch;
-                                        color:var(--muted)}
-                                        .muted{
-                                          color:var(--muted);
-                                          font-size:13px}
-                                          .heading{
-                                            display:flex;
-                                            align-items:center;
-                                            justify-content:space-between}
-                                            .heading p{
-                                              margin:0}
-                                              .summary{
-                                                display:flex;
-                                                gap:38px;
-                                                padding:24px 0 28px;
-                                                flex-wrap:wrap}
-                                                .metric strong{
-                                                  font-size:25px;
-                                                  display:block;
-                                                  font-weight:600}
-                                                  .metric span{
-                                                    color:var(--muted);
-                                                    font-size:13px}
-                                                    .tabs{
-                                                      display:flex;
-                                                      gap:24px;
-                                                      border-bottom:1px solid var(--line)}
-                                                      .tabs button{
-                                                        border:0;
-                                                        background:none;
-                                                        border-radius:0;
-                                                        padding:12px 0}
-                                                        .tabs button.active{
-                                                          border-bottom:3px solid var(--accent);
-                                                          color:var(--accent)}
-                                                          .filters{
-                                                            display:flex;
-                                                            gap:16px;
-                                                            margin:22px 0}
-                                                            .filters label:first-child{
-                                                              flex:1}
-                                                              .filters label:last-child{
-                                                                width:220px}
-                                                                label{
-                                                                  display:block;
-                                                                  font-size:13px;
-                                                                  font-weight:600}
-                                                                  input:not([type=checkbox]),select{
-                                                                    display:block;
-                                                                    width:100%;
-                                                                    min-width:0;
-                                                                    border:1px solid var(--line);
-                                                                    border-radius:7px;
-                                                                    padding:12px;
-                                                                    background:white;
-                                                                    color:inherit;
-                                                                    margin-top:7px}
-                                                                    input[type=checkbox]{
-                                                                      accent-color:var(--accent);
-                                                                      width:18px;
-                                                                      height:18px;
-                                                                      flex-shrink:0}
-                                                                      .studio{
-                                                                        display:grid;
-                                                                        grid-template-columns:300px minmax(0,1fr);
-                                                                        border:1px solid var(--line);
-                                                                        border-radius:12px;
-                                                                        overflow:hidden;
-                                                                        background:white}
-                                                                        aside{
-                                                                          border-right:1px solid var(--line);
-                                                                          padding:16px}
-                                                                          #list{
-                                                                            max-height:740px;
-                                                                            overflow:auto}
-                                                                            .product{
-                                                                              width:100%;
-                                                                              border:0;
-                                                                              border-radius:6px;
-                                                                              background:transparent;
-                                                                              text-align:left;
-                                                                              margin-top:8px;
-                                                                              padding:14px 12px}
-                                                                              .product.selected{
-                                                                                background:#eeecfc;
-                                                                                box-shadow:inset 3px 0 var(--accent)}
-                                                                                .product strong{
-                                                                                  display:block;
-                                                                                  line-height:1.4;
-                                                                                  font-weight:500;
-                                                                                  overflow-wrap:anywhere}
-                                                                                  .product small{
-                                                                                    display:block;
-                                                                                    color:var(--muted);
-                                                                                    margin-top:6px}
-                                                                                    .paging{
-                                                                                      display:flex;
-                                                                                      justify-content:space-between;
-                                                                                      gap:8px;
-                                                                                      margin-top:18px}
-                                                                                      .paging button{
-                                                                                        font-size:13px;
-                                                                                        padding:8px}
-                                                                                        article{
-                                                                                          padding:28px;
-                                                                                          min-width:0}
-                                                                                          .empty{
-                                                                                            padding:70px 25px;
-                                                                                            text-align:center}
-                                                                                            .review-layout{
-                                                                                              display:grid;
-                                                                                              grid-template-columns:minmax(0,1fr) minmax(240px,1fr);
-                                                                                              gap:28px}
-                                                                                              .photo{
-                                                                                                background:#f3f4f8;
-                                                                                                min-height:320px;
-                                                                                                border-radius:10px;
-                                                                                                display:flex;
-                                                                                                align-items:center;
-                                                                                                justify-content:center;
-                                                                                                overflow:hidden}
-                                                                                                .photo img{
-                                                                                                  width:100%;
-                                                                                                  height:360px;
-                                                                                                  object-fit:contain}
-                                                                                                  .photo p{
-                                                                                                    padding:24px;
-                                                                                                    text-align:center}
-                                                                                                    .photo-caption{
-                                                                                                      font-size:12px;
-                                                                                                      color:var(--muted);
-                                                                                                      margin:10px 0}
-                                                                                                      .review-form label{
-                                                                                                        margin-bottom:16px}
-                                                                                                        .check{
-                                                                                                          display:flex;
-                                                                                                          gap:10px;
-                                                                                                          align-items:flex-start;
-                                                                                                          line-height:1.5;
-                                                                                                          font-weight:400;
-                                                                                                          margin:15px 0}
-                                                                                                          .review-form a{
-                                                                                                            color:var(--accent);
-                                                                                                            overflow-wrap:anywhere}
-                                                                                                            .status{
-                                                                                                              display:inline-block;
-                                                                                                              background:#eeecfc;
-                                                                                                              color:var(--accent);
-                                                                                                              border-radius:5px;
-                                                                                                              padding:5px 8px;
-                                                                                                              font-size:12px;
-                                                                                                              margin-bottom:14px}
-                                                                                                              .actions{
-                                                                                                                display:flex;
-                                                                                                                gap:10px;
-                                                                                                                flex-wrap:wrap}
-                                                                                                                .evidence{
-                                                                                                                  margin-top:24px;
-                                                                                                                  border-top:1px solid var(--line);
-                                                                                                                  padding-top:16px}
-                                                                                                                  .evidence pre{
-                                                                                                                    white-space:pre-wrap;
-                                                                                                                    overflow-wrap:anywhere;
-                                                                                                                    font-size:12px;
-                                                                                                                    max-height:300px;
-                                                                                                                    overflow:auto;
-                                                                                                                    background:#f6f7fb;
-                                                                                                                    padding:16px}
-                                                                                                                    .history{
-                                                                                                                      font-size:13px;
-                                                                                                                      line-height:1.8}
-                                                                                                                      .intake-grid{
-                                                                                                                        display:grid;
-                                                                                                                        grid-template-columns:1fr 1fr;
-                                                                                                                        gap:48px;
-                                                                                                                        padding:28px 0}
-                                                                                                                        .submission{
-                                                                                                                          border-bottom:1px solid var(--line);
-                                                                                                                          padding:14px 0;
-                                                                                                                          overflow-wrap:anywhere}
-                                                                                                                          .submission button{
-                                                                                                                            margin-top:8px}
-                                                                                                                            footer{
-                                                                                                                              display:flex;
-                                                                                                                              flex-wrap:wrap;
-                                                                                                                              gap:18px;
-                                                                                                                              padding:24px 0;
-                                                                                                                              font-size:12px;
-                                                                                                                              color:var(--muted)}
-                                                                                                                              #notice:not(:empty){
-                                                                                                                                background:#eeecfc;
-                                                                                                                                padding:14px;
-                                                                                                                                border-radius:8px;
-                                                                                                                                color:#3b347e}
-                                                                                                                                #login{
-                                                                                                                                  max-width:580px;
-                                                                                                                                  margin:70px auto}
-                                                                                                                                  #login h1{
-                                                                                                                                    font-size:48px}
-                                                                                                                                    #login form{
-                                                                                                                                      display:flex;
-                                                                                                                                      gap:12px;
-                                                                                                                                      align-items:flex-end;
-                                                                                                                                      margin-top:28px}
-                                                                                                                                      #login label{
-                                                                                                                                        flex:1}
-                                                                                                                                        #login button{
-                                                                                                                                          padding:12px 16px}
-                                                                                                                                          details summary{
-                                                                                                                                            cursor:pointer;
-                                                                                                                                            color:var(--accent)}
-                                                                                                                                            @media(max-width:1000px){
-                                                                                                                                              .studio{
-                                                                                                                                                grid-template-columns:240px minmax(0,1fr)}
-                                                                                                                                                .review-layout{
-                                                                                                                                                  grid-template-columns:1fr}
-                                                                                                                                                  .photo img{
-                                                                                                                                                    height:300px}
-                                                                                                                                                    .connection{
-                                                                                                                                                      max-width:200px}
-                                                                                                                                                      .intake-grid{
-                                                                                                                                                        gap:24px}
-                                                                                                                                                      }
-                                                                                                                                                      @media(max-width:600px){
-                                                                                                                                                        header{
-                                                                                                                                                          padding:18px;
-                                                                                                                                                          flex-wrap:wrap;
-                                                                                                                                                          gap:12px}
-                                                                                                                                                          .brand span{
-                                                                                                                                                            margin-left:14px}
-                                                                                                                                                            .connection{
-                                                                                                                                                              margin-left:0;
-                                                                                                                                                              max-width:none;
-                                                                                                                                                              width:100%;
-                                                                                                                                                              order:3}
-                                                                                                                                                              main{
-                                                                                                                                                                padding:24px 16px}
-                                                                                                                                                                .heading{
-                                                                                                                                                                  gap:12px;
-                                                                                                                                                                  align-items:flex-start}
-                                                                                                                                                                  h1{
-                                                                                                                                                                    font-size:28px}
-                                                                                                                                                                    .heading button{
-                                                                                                                                                                      font-size:12px}
-                                                                                                                                                                      .summary{
-                                                                                                                                                                        gap:24px}
-                                                                                                                                                                        .filters{
-                                                                                                                                                                          flex-direction:column}
-                                                                                                                                                                          .filters label:last-child{
-                                                                                                                                                                            width:auto}
-                                                                                                                                                                            .studio{
-                                                                                                                                                                              grid-template-columns:1fr}
-                                                                                                                                                                              aside{
-                                                                                                                                                                                border-right:0;
-                                                                                                                                                                                border-bottom:1px solid var(--line)}
-                                                                                                                                                                                #list{
-                                                                                                                                                                                  max-height:235px}
-                                                                                                                                                                                  article{
-                                                                                                                                                                                    padding:20px}
-                                                                                                                                                                                    .intake-grid{
-                                                                                                                                                                                      grid-template-columns:1fr}
-                                                                                                                                                                                      .photo{
-                                                                                                                                                                                        min-height:220px}
-                                                                                                                                                                                        .photo img{
-                                                                                                                                                                                          height:260px}
-                                                                                                                                                                                          #login{
-                                                                                                                                                                                            margin:30px auto}
-                                                                                                                                                                                            #login h1{
-                                                                                                                                                                                              font-size:38px}
-                                                                                                                                                                                              #login form{
-                                                                                                                                                                                                flex-direction:column;
-                                                                                                                                                                                                align-items:stretch}
-                                                                                                                                                                                                footer{
-                                                                                                                                                                                                  gap:12px}
-                                                                                                                                                                                                }
+/* Web counterparts of Dressed's white surfaces, lavender selection and soft pills. */
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  color: #171717;
+  background: #fff;
+  font-size: 15px;
+  --brand: #9d83eb;
+  --selection: #a98bff;
+  --surface: #f2f2f2;
+  --line: #ebebeb;
+  --muted: #686868;
+  --accent-text: #6846ac;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button, input, select, a, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; }
+button { border: 1px solid var(--line); background: white; border-radius: 999px; padding: 11px 20px; cursor: pointer; min-height: 44px; }
+button:hover { background: var(--surface); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--brand); border-color: transparent; color: #171717; font-weight: 600; }
+button.primary:hover { background: #b19aef; }
+button.quiet { border-color: transparent; }
+a { color: var(--accent-text); text-underline-offset: 4px; }
+header { max-width: 1240px; margin: auto; display: flex; align-items: center; justify-content: space-between; padding: 28px 48px; }
+.brand { color: #171717; text-decoration: none; font-size: 28px; letter-spacing: -1.5px; font-weight: 650; }
+.brand span { display: inline-block; font-size: 14px; font-weight: 400; letter-spacing: 0; margin-left: 18px; color: var(--muted); }
+main { max-width: 1240px; padding: 32px 48px 64px; margin: auto; }
+h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -1.3px; line-height: 1.15; }
+h2 { margin: 0 0 16px; font-size: 20px; font-weight: 550; letter-spacing: -.6px; line-height: 1.3; overflow-wrap: anywhere; }
+h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+p { color: var(--muted); line-height: 1.6; max-width: 65ch; }
+.muted, .connection { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.heading p { margin: 10px 0 0; }
+.workspace-nav { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 30px 0 24px; border-bottom: 1px solid var(--line); }
+.tabs { display: inline-flex; gap: 4px; background: var(--surface); padding: 5px; border-radius: 999px; }
+.tabs button { background: transparent; border-color: transparent; padding: 9px 22px; }
+.tabs button.active { background: #fff; box-shadow: 0 1px 5px #00000017; }
+.filters { display: flex; gap: 12px; margin: 24px 0; }
+.filters label:first-child { flex: 1; }
+.filters label:last-child { width: 205px; }
+label { display: block; font-size: 13px; font-weight: 500; }
+input:not([type=checkbox]), select { display: block; width: 100%; min-width: 0; border: 1px solid #e0e0e0; background: #fff; border-radius: 8px; padding: 13px 15px; margin-top: 8px; font-weight: 400; }
+.filters input, .filters select { border-radius: 999px; margin-top: 0; }
+.filters input { background: var(--surface); border-color: transparent; padding-left: 22px; }
+.studio { display: grid; grid-template-columns: 270px minmax(0, 1fr); align-items: start; }
+aside { padding: 6px 22px 0 0; min-width: 0; }
+#count { padding: 0 12px 12px; }
+#list { max-height: 680px; overflow-y: auto; padding: 2px; }
+.product { width: 100%; text-align: left; margin: 0 0 6px; padding: 16px 14px; border: 1px solid transparent; border-radius: 16px; }
+.product.selected { background: #f5f1ff; border-color: var(--selection); }
+.product strong { display: block; font-size: 14px; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+.product small { display: block; margin-top: 7px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.paging { display: flex; justify-content: space-between; gap: 8px; padding-top: 16px; }
+.paging button { font-size: 13px; padding: 8px 14px; }
+.detail-pane { border-left: 1px solid var(--line); min-width: 0; }
+article { padding: 6px 0 16px 32px; min-width: 0; }
+#back-to-queue { display: none; }
+.empty { min-height: 450px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.empty p { max-width: 30ch; margin: 0; }
+.status { display: inline-block; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.review-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; }
+.photo { aspect-ratio: 4 / 5; background: var(--surface); border-radius: 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.photo img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.photo p { text-align: center; font-size: 14px; padding: 24px; }
+.photo-caption { font-size: 12px; line-height: 1.5; margin: 12px 0 20px; }
+.review-form > a { display: inline-block; font-size: 13px; margin: 0 0 24px; }
+.review-form label { margin-bottom: 18px; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; font-size: 13px; line-height: 1.55; margin: 20px 0; }
+input[type=checkbox] { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--accent-text); margin: 1px 0 0; }
+.actions { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; }
+.actions button { width: 100%; }
+.actions button:not(.primary) { border-color: transparent; color: var(--muted); font-size: 13px; }
+details { border-top: 1px solid var(--line); padding: 20px 0; margin-top: 24px; }
+summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface); border-radius: 8px; padding: 18px; max-height: 360px; overflow: auto; font-size: 12px; }
+.history { font-size: 13px; color: var(--muted); line-height: 1.7; overflow-wrap: anywhere; padding-top: 14px; }
+.intake-grid, .activity-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; padding: 40px 0; }
+.intake-grid > div { min-width: 0; }
+#submit-link { margin-top: 28px; }
+.submission { border-bottom: 1px solid var(--line); padding: 18px 0; }
+.submission strong { font-size: 13px; font-weight: 500; }
+.submission p { font-size: 13px; overflow-wrap: anywhere; }
+#activity { padding-top: 40px; }
+.summary { display: flex; flex-wrap: wrap; gap: 36px; padding: 16px 0; }
+.metric strong { display: block; font-size: 24px; font-weight: 500; margin-bottom: 6px; }
+.metric span { color: var(--muted); font-size: 13px; }
+.activity-grid { border-top: 1px solid var(--line); margin-top: 24px; }
+.pipeline-note { margin: 0; }
+#notice:empty { display: none; }
+#notice:not(:empty) { padding: 14px 18px; background: #f5f1ff; border-radius: 8px; color: #4a366d; font-size: 14px; }
+#login { max-width: 400px; margin: 54px auto 100px; }
+.login-mark { width: 64px; height: 64px; border-radius: 22px; background: #f0eaff; color: var(--accent-text); display: grid; place-items: center; font-size: 32px; font-weight: 600; letter-spacing: -2px; margin-bottom: 32px; }
+#login h1 { font-size: 38px; }
+#login form { margin: 32px 0 18px; }
+#login form button { width: 100%; margin-top: 16px; }
+#login .muted { font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 1100px) {
+  header { padding: 24px 28px; }
+  main { padding: 24px 28px 48px; }
+  .studio { grid-template-columns: 230px minmax(0, 1fr); }
+  .review-layout { grid-template-columns: 1fr; }
+  .photo { aspect-ratio: 1; max-height: 430px; }
+  .connection { max-width: 170px; text-align: right; }
+  .intake-grid, .activity-grid { gap: 36px; }
+}
+@media (max-width: 700px) {
+  header { padding: 20px; }
+  main { padding: 20px 20px 40px; }
+  h1 { font-size: 30px; }
+  .heading p { font-size: 14px; }
+  .workspace-nav { flex-direction: column; align-items: stretch; gap: 16px; padding-top: 24px; }
+  .tabs { justify-content: space-between; }
+  .tabs button { flex: 1; padding: 9px 12px; }
+  .connection { max-width: none; text-align: left; font-size: 12px; }
+  .filters { flex-wrap: wrap; }
+  .filters label:first-child { flex-basis: 100%; }
+  .filters label:last-child { width: 100%; }
+  .studio { display: block; }
+  aside { padding: 0; }
+  #list { max-height: none; }
+  .detail-pane { display: none; border: 0; }
+  #queue.reviewing aside, #queue.reviewing .filters { display: none; }
+  #queue.reviewing .detail-pane { display: block; }
+  #back-to-queue { display: block; margin: 16px 0; padding-left: 0; }
+  article { padding: 0; }
+  .photo { max-height: none; aspect-ratio: 4 / 5; }
+  .intake-grid, .activity-grid { grid-template-columns: 1fr; gap: 40px; padding: 28px 0; }
+  .summary { gap: 24px; }
+  .metric { flex-basis: calc(50% - 24px); }
+  #login { margin: 30px auto 60px; }
+  #login h1 { font-size: 34px; }
+}
+#account-login-form label + label { margin-top: 18px; }
+.search-run { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.search-run strong { font-weight: 500; }
+.search-run p { margin: 5px 0 0; font-size: 12px; }
+.cutout-review { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--line); }
+.cutout-preview { max-width: 420px; background: var(--surface); border-radius: 16px; margin: 16px 0; }
+.cutout-preview.dark { background: #242424; }
+.cutout-preview img { display: block; width: 100%; }
+.cutout-review form { max-width: 500px; }
+
+/* Web mapping of DSColor, DSFont and DSRadius; no admin-specific illustration. */
+.brand { display: inline-flex; align-items: center; gap: 12px; letter-spacing: -.4px; }
+.brand img { border-radius: 8px; }
+.brand span { margin: 0; color: #222; font-size: 16px; font-weight: 500; }
+.login-mark { display: block; border-radius: 16px; background: none; margin-bottom: 24px; }
+#login h1 { font-size: 28px; letter-spacing: -.7px; }
+.heading p { font-size: 13px; }
+.connection { display: none; }
+.workspace-nav { padding-top: 24px; }
+.tabs { background: #e9e8e7; border: 1px solid #ddd; box-shadow: inset 0 1px 2px #00000012; padding: 4px; }
+.tabs button { font-size: 14px; min-height: 43px; }
+.tabs button.active { background: #f8f8f8; box-shadow: 0 2px 3px #00000020; }
+.product.selected { background: #f8f8f8; }
+.ai-review { border-left: 2px solid var(--brand); padding-left: 12px; margin: 20px 0; font-size: 13px; }
+.ai-review strong { font-weight: 500; }
+.ai-review p { margin: 8px 0 0; }

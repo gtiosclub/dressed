@@ -57,6 +57,14 @@ class LinkMetadataTests(unittest.TestCase):
         self.assertNotIn("imageURL", result["fields"])
         self.assertNotIn("price", result["fields"])
 
-
-if __name__ == "__main__":
-    unittest.main()
+    def test_pacsun_variants_match_sku_url_without_market_parameters(self):
+        url = 'https://www.pacsun.com/pacsun/hat-123.html?glCountry=US&glCurrency=USD'
+        variants = [{'@type': 'Product', 'sku': sku, 'image': ['https://www.pacsun.com/' + sku + '.jpg'],
+                     'offers': {'@type': 'Offer', 'url': 'https://www.pacsun.com/pacsun/hat-' + sku + '.html', 'price': price}}
+                    for sku, price in [('999', 99), ('123', 12)]]
+        result = extract_metadata(html({'@type': 'ProductGroup', 'name': 'Hat', 'variants': variants}), url)
+        self.assertEqual(result['fields']['identifiers']['sku'], '123')
+        self.assertEqual(result['fields']['imageURLs'], ['https://www.pacsun.com/123.jpg'])
+        self.assertEqual(result['fields']['price'], '12')
+        ambiguous = extract_metadata(html({'@type': 'ProductGroup', 'name': 'Hat', 'variants': variants}), url.replace('123.html', '456.html'))
+        self.assertNotIn('imageURLs', ambiguous['fields'])

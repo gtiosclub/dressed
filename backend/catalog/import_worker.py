@@ -74,6 +74,8 @@ def fetch_page(url, allowed_hosts, resolver=socket.getaddrinfo, connection= Pinn
                 if remaining <= 0:
                     raise AcquisitionError('fetch_timeout')
                 # Set each read deadline on the live response socket, including connection-close responses.
+                if response.fp is None:
+                    break
                 response.fp.raw._sock.settimeout(min(10, remaining))
                 chunk = response.read1(min(65536, 2_000_001-size))
                 if not chunk:
@@ -166,7 +168,16 @@ def poll_queries(store, config, client):
         store.archive_response(method.__name__, value, response, getattr(client, 'api_key', None))
         return response
 
-    for query, retailer_id, hosts in dict.fromkeys(specs):
+    # Prefer never-run queries, then the least recently attempted query.
+    with store.db() as db:
+        last_runs = dict(db.execute('SELECT schedule_id,max(started) FROM search_runs GROUP BY schedule_id'))
+    specs = sorted(dict.fromkeys(specs), key=lambda spec: last_runs.get(identity('serpapi:us:en:' + spec[0] + (':' + spec[1] if spec[1] else '')), 0))
+    max_queries = config.get('maxQueriesPerTick', len(specs))
+    if type(max_queries) is not int or not 1 <= max_queries <= 20:
+        raise ValueError('maxQueriesPerTick must be 1–20')
+    for query, retailer_id, hosts in specs:
+        if len(report) >= max_queries:
+            break
         if attempts >= tick_limit:
             break  # Leave unattempted queries due for the next bounded tick.
         key = identity('serpapi:us:en:' + query + (':' + retailer_id if retailer_id else ''))
@@ -174,10 +185,14 @@ def poll_queries(store, config, client):
         if token is None:
             continue
         ids, unresolved, excluded, error = [], 0, 0, None
+        new_ids, known_ids, before_attempts = set(), set(), attempts
         try:
             raw = call(client.search, query)
             source_names = retailers.get(retailer_id, {}).get('searchSourceNames') if retailer_id else None
-            candidates = normalize_search(raw, lambda value: call(client.details, value), max_details, 10,
+            def details(value):
+                cached = store.cached_response('details', value)
+                return cached if cached is not None else call(client.details, value)
+            candidates = normalize_search(raw, details, max_details, 10,
                                           preferred_sources=source_names)
             for candidate in candidates:
                 # One canonical listing per merchant URL. Retain only that merchant's offer.
@@ -190,14 +205,22 @@ def poll_queries(store, config, client):
                         excluded += 1
                         continue
                     listing = dict(product, offers=[offer])
-                    ids.append(store.stage(listing, offer['productURL'], 'serpapi'))
+                    cloud_id = store.cloud_product_for_url(offer['productURL'])
+                    if cloud_id:
+                        known_ids.add(cloud_id)
+                        continue
+                    existing = store.candidate_for_url(offer['productURL'])
+                    cid = store.stage(listing, offer['productURL'], 'serpapi')
+                    ids.append(cid)
+                    (known_ids if existing else new_ids).add(cid)
                 if candidate.get('resolution') not in ('merchant_url_found', 'unresolved', 'merchant_redirect_pending'):
                     error = candidate['resolution']
         except Exception as exc:
             error = str(exc) if isinstance(exc, ProviderError) else type(exc).__name__
-        store.schedule_finish(key, token, error)
+        store.record_search_run(key, token, query, retailer_id, len(new_ids), len(known_ids - new_ids), attempts - before_attempts, error, interval)
         report.append({'query': query, 'retailerId': retailer_id, 'candidateIds': sorted(set(ids)),
-                       'unresolved': unresolved, 'excludedMerchantOffers': excluded, 'error': error})
+                       'unresolved': unresolved, 'excludedMerchantOffers': excluded, 'error': error,
+                       'newCount': len(new_ids), 'knownCount': len(known_ids - new_ids), 'attempts': attempts - before_attempts})
     return report
 
 
